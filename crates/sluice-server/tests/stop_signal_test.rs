@@ -1,3 +1,5 @@
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -56,6 +58,46 @@ fn a_running_server_stops_when_asked() {
     std::thread::sleep(Duration::from_millis(500));
     stop.stop();
     assert_eq!(finished.recv_timeout(Duration::from_secs(10)), Ok(true));
+}
+
+#[test]
+fn a_server_stops_while_a_page_is_open() {
+    let folder = TempDir::new().unwrap();
+    let config = folder.path().join("server.json");
+    let address = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .to_string();
+    let line = CommandLine::parse_from([
+        "sluice-server",
+        "--web",
+        folder.path().to_str().unwrap(),
+        "--config",
+        config.to_str().unwrap(),
+        "--listen",
+        &address,
+        "--s3-listen",
+        "127.0.0.1:0",
+    ]);
+    let stop = StopSignal::new();
+    let server_stop = stop.clone();
+    let (done, finished) = mpsc::channel();
+    std::thread::spawn(move || done.send(ServerProgram::serve(line, server_stop).is_ok()));
+    std::thread::sleep(Duration::from_millis(1500));
+    let mut page = TcpStream::connect(&address).unwrap();
+    write!(
+        page,
+        "GET /api/mirrors/watch HTTP/1.1\r\nHost: {address}\r\n\r\n"
+    )
+    .unwrap();
+    let mut start = [0; 15];
+    page.read_exact(&mut start).unwrap();
+    stop.stop();
+    assert_eq!(
+        (start, finished.recv_timeout(Duration::from_secs(20))),
+        (*b"HTTP/1.1 200 OK", Ok(true))
+    );
 }
 
 #[cfg(unix)]

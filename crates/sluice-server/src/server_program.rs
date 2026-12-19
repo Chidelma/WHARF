@@ -23,6 +23,7 @@ pub struct ServerProgram;
 impl ServerProgram {
     const CONTAINER_VARIABLE: &'static str = "SLUICE_IN_CONTAINER";
     const BUCKET_REFRESH: Duration = Duration::from_secs(60);
+    const LONGEST_STOP: Duration = Duration::from_secs(5);
 
     pub fn run() -> ExitCode {
         let line = CommandLine::parse();
@@ -102,11 +103,22 @@ impl ServerProgram {
         let web_app = WebApp::shared_router(&options, Arc::clone(&shared));
         let s3_app = S3App::router(options.s3_listen, &options.hosts, shared);
         let web_service = web_app.into_make_service_with_connect_info::<SocketAddr>();
-        tokio::try_join!(
-            axum::serve(web, web_service).with_graceful_shutdown(stop.clone().wait()),
-            axum::serve(s3, s3_app).with_graceful_shutdown(stop.wait())
-        )?;
+        let serving = async {
+            tokio::try_join!(
+                axum::serve(web, web_service).with_graceful_shutdown(stop.clone().wait()),
+                axum::serve(s3, s3_app).with_graceful_shutdown(stop.clone().wait())
+            )
+        };
+        tokio::select! {
+            served = serving => served.map(drop)?,
+            () = Self::stop_is_late(stop.clone()) => {}
+        }
         Ok(())
+    }
+
+    async fn stop_is_late(stop: StopSignal) {
+        stop.wait().await;
+        tokio::time::sleep(Self::LONGEST_STOP).await;
     }
 
     async fn refresh_buckets(state: Arc<ServerState>) {

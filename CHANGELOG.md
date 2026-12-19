@@ -138,6 +138,10 @@
 
 ### Fixed
 
+- The server stops within about 5 seconds when a browser page is still open.
+  Before, the open page kept it running until the system ended it by force.
+- A folder that cannot be opened says so in place of its old file list.
+- The sidebar's small buttons are easy to see in dark mode.
 - Keyboard use of the web page's dialogs: opening one moves the focus to its
   first field (the name is selected in New folder and Rename), and closing
   it gives the focus back to the item or button it came from. Escape closes
