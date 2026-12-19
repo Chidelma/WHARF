@@ -28,7 +28,6 @@
   open, copy to and from, and mirror to.
 - **Mirror**: what the web page calls a sync pair: one shared drive copied in
   one direction to one connected bucket.
-
 - **Archive**: a compressed file that opens like a read-only folder. Its files
   are read in place and never unpacked to disk.
 
