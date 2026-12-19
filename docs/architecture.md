@@ -181,6 +181,7 @@ Each layer depends only on the layers below it.
 | Archives | `crates/sluice-archives` | Rust | Reads a compressed file as a tree of folders and files (`ReadTree`: list, find, copy a part), without unpacking it to disk. The file list of the last 8 archives stays in memory, until the file's size or date changes; an archive may hold at most 500,000 items. Links, and paths that lead out of the archive, are left out. |
 | Disks | `crates/sluice-disks` | Rust | Reads a virtual disk as the same `ReadTree`. Three layers: the image format gives the bytes of the disk (`DiskImage`, `BlockMap`), the partition table gives the parts (GPT, MBR, Apple), and the file system gives the files. Nothing is written, no other file is followed (a disk that needs a parent disk is refused), and a packed block may be at most 64 MB. Links, and volumes that only start or repair a computer, are left out. A volume that cannot be opened shows as a folder that says why. |
 | Files | `crates/sluice-files` | Rust | File actions on a shared drive: names, the drive's Trash, safe writes. |
+| Accounts | `crates/sluice-accounts` | Rust | Names, password hashes (Argon2id) and sessions in one JSON file, with a wait after wrong passwords. |
 | Volumes | `crates/sluice-volumes` | Rust | Lists the drives of the computer with their kind and free space. |
 | Server | `crates/sluice-server` | Rust (axum) | The web API, the S3 API for shared drives, connected buckets, copies between drives and buckets, and mirrors (it runs the service in `server-mirrors/`). |
 | Web page | `web/` | KWYCKR, DuVay web components | The Finder-style page in the browser. |
@@ -209,7 +210,9 @@ Who may change settings: a browser on the server itself (a loopback
 address), or one whose address is in `admin_from` in `server.json`
 (addresses or networks, `AdminNetwork`). In a container no browser is on the
 server, so `admin_from` is how the owner keeps settings to their own
-computers (owner's choice, 2026-12-19).
+computers (owner's choice, 2026-12-19). An admin account may do the same from
+any address. Everyone else is a person with a vault, or sees only the sign-in
+page (W22, see "Who sees what" in `docs/web-plan.md`).
 
 ## Slices
 

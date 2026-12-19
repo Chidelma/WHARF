@@ -19,7 +19,9 @@ server); it copies no code from either.
   backend is a standalone Rust server (KYCKR's 12 MiB request and 16 MiB
   answer limits do not fit a file server).
 - "people on my network, so a sign-in page is not required. it will be
-  behind the VPN -- only accessible by them".
+  behind the VPN -- only accessible by them". (Changed on 2026-12-19: "all
+  other users should have their own vault ... and should not see anything
+  else".)
 - "the user will not know the drive/volumes are S3 buckets, but only through
   the S3 SDK. the users should be able to drag'n'drop while apps should be
   able to use the S3 SDK to interact with it."
@@ -58,6 +60,7 @@ Connection and bucket creation.
 |---|---|
 | Shared drives (read-only or read-write), bucket names, connected buckets, ports, allowed host names | `server.json` in the Sluice settings folder (`--config` names another file). |
 | Keys of connected buckets and mirrors | Not stored by Sluice: the server's AWS credentials file; `server.json` keeps only the profile name (owner's request in W14, 2026-12-19). |
+| Names, password hashes, sessions | `accounts.json` next to `server.json`, mode 0600. |
 | Drive identity | `.sluice-drive` at the drive's root (as today). |
 | S3 ETag and user metadata | Extended attributes of the file; the content type comes from the extension. |
 | Unfinished multipart uploads | `.sluice/multipart/` on the same drive, so the last step is a rename. |
@@ -66,17 +69,28 @@ Connection and bucket creation.
 | Thumbnails | A cache folder that can be rebuilt. |
 | Search | A live walk of the folder tree with limits; results stream as found. |
 
-## Settings without sign-in
+## Who sees what
 
-Nobody signs in, so the settings (which drives are shared, read-only or
-read-write, bucket names, connected buckets) can be changed only from the
-server machine itself (the config file, or the web page opened at
-`127.0.0.1`) or from an address listed in `admin_from`. Everyone on the VPN can browse and change files on shared
-read-write drives.
+Three kinds of visitor (`Visitor` in `sluice-server`):
 
-## Security without sign-in
+| Visitor | How | Sees |
+|---|---|---|
+| Admin | The server itself (loopback, not through a proxy), an address in `admin_from`, or an admin account | Every drive and bucket, and the settings |
+| Person | Signed in with a name and a password | Their own vault, no sidebar |
+| Nobody | Anyone else | The sign-in page |
 
-The VPN is the lock. The server still protects against mistakes and against
+`VisitorGuard` finds the visitor before each request, and `AccessRule` refuses
+every API path that has no rule for that visitor. The S3 port serves admins by
+address only. Accounts and hashed sessions are in `accounts.json` (no
+database). The session is an `HttpOnly`, `SameSite=Lax` cookie.
+
+KWYCKR's page calls send no cookies, and it has no setting for that. So
+`SignedInCalls.js` sends the cookie with calls to this server's own `/api/`
+and with no other call. Remove the script when KWYCKR has the setting.
+
+## Security
+
+The VPN keeps strangers out, and the accounts keep people apart. The server also protects against mistakes and against
 harmful web pages in a VPN user's browser:
 
 - It listens only on loopback, private (RFC 1918, ULA) or VPN (CGNAT
@@ -145,7 +159,7 @@ page files only.
 | W19 Share this drive | Share a drive from the page without a restart (owner's request, 2026-12-19). Done: `POST /api/drives/{id}/share` with `access` shares a listed drive or changes its access, and `DELETE` stops sharing (refused while a mirror uses the drive); both only from the server itself or `admin_from`; the change is saved in `server.json` first and keeps entries added to the file by hand; the bucket name is made from the drive name; internal disks show a warning. |
 | W20 Compressed files | A compressed file opens like a folder (owner's request, 2026-12-19). Done: a path may go through an archive file (`Docs/photos.zip/2024/a.jpg`) for items, file (with ranges), text, zip and copying out (`CopySource`); everything that changes files is refused inside; a real folder named `x.zip` stays a folder; an archive inside an archive only downloads; S3 apps still see the archive as one file. |
 | W21 Virtual disks | Disk images and sparse bundles open like folders, read only (owner's request, 2026-12-19). Done: 12 image endings (dmg, iso, img, raw, cdr, sparseimage, sparsebundle, qcow2, vmdk, vdi, vhd, vhdx) with APFS, HFS+, NTFS, FAT, exFAT, ext4, ISO and UDF; several volumes show as folders; locked disks say so; a path that leads into the parts of a sparse bundle is refused for every change, and a whole bundle still copies, moves, renames and downloads as it is stored; search does not look inside. Not supported: disks that need a second file, old ADC-packed dmg files, ASIF, XFS, Btrfs, ZFS and LVM. |
-| W22 Accounts and vaults | The server itself and `admin_from` stay admin. Everyone else signs in with a name and a password of their own, on any device and any network; the first visit makes the account and its vault, one folder that is all they can see, without the sidebar (owner's request and "Vault made by itself", 2026-12-19). |
+| W22 Accounts and vaults | The server itself and `admin_from` stay admin. Everyone else signs in with a name and a password of their own, on any device and any network; the first visit makes the account and its vault, one folder that is all they can see, without the sidebar (owner's request and "Vault made by itself", 2026-12-19). Done: crate `sluice-accounts` (Argon2id, sessions of 30 days, a wait after five wrong passwords); `vaults_folder` in `server.json`; pages `/signin` and `/account`; a person's jobs are their own; nothing about drives, buckets or mirrors reaches a person's page; a request through a proxy is never an admin. |
 | W23 Settings | A Settings view for the admin: where the vaults live, the people, the shared drives and buckets (owner's request, 2026-12-19). |
 
 Not in the first version: storage spread over several disks, object

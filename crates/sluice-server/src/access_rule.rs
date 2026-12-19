@@ -10,7 +10,7 @@ impl AccessRule {
         "/api/session/password",
         "/api/people",
     ];
-    const OWN_LISTS: [&'static str; 2] = ["/api/drives", "/api/jobs"];
+    const OWN_LISTS: [&'static str; 3] = ["/api/drives", "/api/jobs", "/api/mirrors/watch"];
     const JOBS: &'static str = "/api/jobs/";
     const DRIVES: &'static str = "/api/drives/";
     const SHARING: &'static str = "share";

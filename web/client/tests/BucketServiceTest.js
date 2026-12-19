@@ -26,7 +26,7 @@ export default class BucketServiceTest {
       removeBucket: async (id) => { this.calls.push(`remove ${id}`) },
     }
     const buckets = this.construct(BucketService)
-    await buckets.load()
+    await buckets.adminVisit({ admin: true })
     return buckets
   }
 

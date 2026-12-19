@@ -4,6 +4,11 @@
 
 ### Added
 
+- People and vaults: a visitor who is not an admin signs in with a name and a
+  password, and sees only their own folder, with no sidebar. A new person
+  makes their account and their vault on the first visit. The same name opens
+  the same vault on any device. Set `vaults_folder` in `server.json` to turn
+  it on. Accounts are in `accounts.json`, with hashed passwords.
 - A virtual disk on a drive opens like a read-only folder: `.dmg`, `.iso`,
   `.img`, `.raw`, `.cdr`, `.sparseimage`, `.sparsebundle`, `.qcow2`, `.vmdk`,
   `.vdi`, `.vhd` and `.vhdx`, with APFS, HFS+, NTFS, FAT, exFAT, ext4, ISO and
@@ -165,6 +170,10 @@
 
 ### Changed
 
+- Only admins (the server itself and `admin_from`) see the shared drives
+  without signing in, and only they may use the S3 port. Before, everyone on
+  the network could browse the shared drives and use the S3 port.
+- A request that comes through a proxy on the server is no longer an admin.
 - Sluice no longer keeps any secret key. Connected buckets and mirrors
   name an AWS profile from the server's AWS credentials file instead of the
   system secret store. Buckets connected before this change must be

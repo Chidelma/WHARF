@@ -8,5 +8,6 @@
  * @property {number | null} free_bytes
  * @property {boolean} shared
  * @property {boolean} writable
+ * @property {boolean} [vault]
  */
 export {}

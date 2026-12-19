@@ -39,7 +39,8 @@
       }
     },
     "blockingScripts": [
-      "/shared/scripts/ThemeDefault.js"
+      "/shared/scripts/ThemeDefault.js",
+      "/shared/scripts/SignedInCalls.js"
     ],
     "browserApis": [
       "files"

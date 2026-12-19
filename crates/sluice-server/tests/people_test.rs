@@ -2,6 +2,7 @@ use std::fs;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::body::Body;
 use axum::extract::ConnectInfo;
@@ -331,6 +332,17 @@ async fn a_person_cannot_list_the_mirrors() {
     let cookie = fixture.join("Ada").await;
     let answer = fixture.get(&cookie, "/api/mirrors").await;
     assert_eq!(answer.status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn a_person_hears_nothing_about_the_mirrors() {
+    let fixture = Fixture::new();
+    let cookie = fixture.join("Ada").await;
+    let call = Call::new(PHONE, "GET", "/api/mirrors/watch").header("cookie", &cookie);
+    let response = fixture.web.clone().oneshot(call.request()).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let news = tokio::time::timeout(Duration::from_secs(2), response.into_body().frame()).await;
+    assert!(news.is_err());
 }
 
 #[tokio::test]

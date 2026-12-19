@@ -24,6 +24,10 @@
 
 - **Shared drive**: a drive listed in the server's `server.json`, by hand or
   with the **Share this drive** button. The web page opens it, and S3 apps reach it as one bucket.
+- **Admin**: a browser on the server itself, at an address in `admin_from`, or
+  signed in with an admin account. Admins see every place and change settings.
+- **Person**: someone with an account who is not an admin.
+- **Vault**: the one folder that belongs to a person. It is all they can see.
 - **Connected bucket**: a bucket on another S3 service that the server can
   open, copy to and from, and mirror to.
 - **Mirror**: what the web page calls a sync pair: one shared drive copied in
@@ -44,4 +48,7 @@
 - Credentials live only in the server's AWS credentials file
   (`~/.aws/credentials` or `AWS_SHARED_CREDENTIALS_FILE`); Sluice stores
   only profile names and never shows or logs a key.
+- A person never reads, changes or learns the name of anything outside their
+  vault. What has no rule is refused.
+- Passwords and session codes are stored only as hashes and never logged.
 - An unknown record format is refused.

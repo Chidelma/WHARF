@@ -12,6 +12,8 @@ export default class DriveServiceTest {
   static PHOTOS = { id: 'a1', name: 'Photos', kind: 'external', total_bytes: 2000000000000, free_bytes: 500000000000, shared: true }
   static HAVEN = { id: 'b2', name: 'HAVEN', kind: 'network', total_bytes: null, free_bytes: null, shared: false, path: '/Volumes/HAVEN' }
 
+  static VAULT = { id: 'vault-1', name: 'My vault', kind: 'internal', total_bytes: null, free_bytes: null, shared: true, writable: true, vault: true }
+
   async rows() {
     this.serverClient = { getDrives: async () => [DriveServiceTest.PHOTOS, DriveServiceTest.HAVEN] }
     const drives = this.construct(DriveService)
@@ -45,6 +47,33 @@ export default class DriveServiceTest {
 
   async testMarksDrivesThatAreNotShared() {
     Assert.equals('Not shared', (await this.rows())[1].detailText)
+  }
+
+  async greeted(drives) {
+    this.published = []
+    this.serverClient = { getDrives: async () => drives }
+    this.applicationEventPublisher = { publishEvent: (type, event) => this.published.push(event) }
+    const service = this.construct(DriveService)
+    await service.initialize()
+    return service
+  }
+
+  async testAnAdminSeesThePlaces() {
+    Assert.equals('admin', (await this.greeted([DriveServiceTest.PHOTOS])).visitor)
+  }
+
+  async testTheOtherServicesHearOfAnAdmin() {
+    await this.greeted([DriveServiceTest.PHOTOS])
+    Assert.equals('[{"admin":true}]', JSON.stringify(this.published))
+  }
+
+  async testAPersonDoesNotSeeThePlaces() {
+    Assert.equals('person', (await this.greeted([DriveServiceTest.VAULT])).visitor)
+  }
+
+  async testTheVaultOfAPersonOpens() {
+    await this.greeted([DriveServiceTest.VAULT])
+    Assert.equals('[{"id":"vault-1","name":"My vault","shared":true,"writable":true}]', JSON.stringify(this.published))
   }
 
   async testNoAnswerMeansNoDrives() {

@@ -29,7 +29,7 @@ impl SessionCookie {
     }
 
     fn line(token: &str, seconds: u64, secure: bool) -> Result<HeaderValue, InvalidHeaderValue> {
-        let ending = secure.then_some(Self::SECURE).unwrap_or_default();
+        let ending = if secure { Self::SECURE } else { "" };
         HeaderValue::from_str(&format!(
             "{}={token}; Max-Age={seconds}; {}{ending}",
             Self::NAME,

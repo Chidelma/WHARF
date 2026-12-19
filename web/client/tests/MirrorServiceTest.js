@@ -59,7 +59,7 @@ export default class MirrorServiceTest {
       restoreMirror: async (id, body) => { this.calls.push(`restore ${id} ${body.drive}`) },
     }
     const mirrors = this.construct(MirrorService)
-    await mirrors.load()
+    await mirrors.adminVisit({ admin: true })
     return mirrors
   }
 

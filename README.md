@@ -6,7 +6,9 @@ shared drive to S3 apps as one bucket. It can also keep a copy of a drive in
 a bucket on any S3-compatible storage service that you choose and pay for
 yourself.
 
-There is no sign-in: run it behind your VPN or on your private network.
+The person who runs the server sees every drive. Everyone else signs in with
+a name and a password and sees only their own folder, their **vault**. Run
+Sluice behind your VPN or on your private network.
 
 A sluice is a controlled channel between two bodies of water. Sluice is a
 controlled, visible channel between your files and your buckets.
@@ -91,7 +93,8 @@ the container:
     { "path": "/drives/photos", "bucket": "photos", "access": "read-write" }
   ],
   "hosts": ["sluice.home.example", "192.168.1.10"],
-  "admin_from": ["192.168.1.20"]
+  "admin_from": ["192.168.1.20"],
+  "vaults_folder": "/drives/photos/Vaults"
 }
 ```
 
@@ -103,12 +106,16 @@ the container:
   Sluice. Sluice refuses other names, which protects it from DNS rebinding.
 - `admin_from` lists the addresses or networks (such as `192.168.1.0/24`)
   whose browsers may change settings: share drives, connect and disconnect
-  buckets, and start, pause, stop or restore mirrors. Everyone else can still browse and
-  copy. A browser on the server itself always may. Sluice does not start when
+  buckets, and start, pause, stop or restore mirrors. They see every shared
+  drive without signing in, and only they may use the S3 port. Everyone else
+  signs in and sees only their vault. A browser on the server itself is
+  always an admin. Sluice does not start when
   an entry is not an address or a network.
+- `vaults_folder` is the folder that holds the vaults. See **People and
+  vaults**.
 - Inside the container, Sluice listens on every address (`0.0.0.0`). Outside
   a container it still refuses a public address. Keep Sluice on your own
-  network or VPN: it has no sign-in page.
+  network or VPN.
 - The container stops cleanly on `docker stop`.
 
 K3s: [deploy/k3s/sluice.yaml](deploy/k3s/sluice.yaml) is an example. It runs
@@ -119,6 +126,39 @@ runs with a read-only root file system and no extra privileges. It uses
 starts, so restarting the pod updates Sluice; put a version in place of
 `latest` to stay on one release. Replace the names in capitals, then
 `kubectl apply -f deploy/k3s/sluice.yaml`.
+
+## People and vaults
+
+A visitor who is not an admin gets a sign-in page. A new person chooses
+**Make your vault**, then a name and a password, and Sluice makes their vault:
+a folder with their name in `vaults_folder`. In the page they see that folder
+and nothing else: no sidebar, no drives, no buckets, no mirrors. The same name
+and password open the same vault on any device and on any network or VPN.
+
+- Make the folder first, then name it in `server.json` and restart:
+  `"vaults_folder": "/Volumes/Data/Vaults"`. Sluice never makes this folder
+  itself, so nothing is written to the wrong disk when the drive is not
+  connected. Without the setting, the page says that new vaults cannot be
+  made yet.
+- Anyone who can reach the page can make a vault, so keep Sluice on your own
+  network or VPN. There is no size limit for a vault.
+- A name has 1 to 32 characters, and a password 8 to 128. Five wrong passwords for
+  one name from one address mean a wait of one minute.
+- The round person button opens the account page, to change the password or
+  to sign out. A new password signs out every other device.
+- Names, password hashes (Argon2id) and sign-ins are in `accounts.json` next
+  to `server.json`, readable only by the user that runs Sluice. Back it up
+  with `server.json`. Passwords and sign-in codes are never stored as text.
+- Vaults are normal folders. Admins can open them, and so can anyone with
+  access to the server's disk. They are not encrypted.
+- Over plain `http://` a password can be read on the way. A VPN encrypts the
+  traffic; on an open network put Sluice behind `https://`.
+
+**Behind a proxy.** A request that comes through a proxy on the server, such
+as `tailscale serve`, nginx or a K3s ingress, is never taken for the server
+itself, because it can come from anyone. It gets the sign-in page. To manage
+Sluice, open it directly at an address in `admin_from`, or through
+`kubectl port-forward`.
 
 ## Connected buckets in the web page
 
@@ -248,8 +288,10 @@ aws s3 ls s3://<bucket>/ --endpoint-url http://127.0.0.1:9000 --no-sign-request
 rclone lsf ":s3,provider=Other,endpoint='http://127.0.0.1:9000',env_auth=false:<bucket>"
 ```
 
-Apps may send requests without keys, or signed with any keys: Sluice does
-not check signatures (the VPN is the lock). Shared read-only drives refuse
+The S3 port answers only the server itself and the addresses in `admin_from`,
+so list the computers that run your apps there (they are then admins in the
+web page too). Apps may send requests without keys, or signed with any keys:
+Sluice does not check signatures. Shared read-only drives refuse
 writes.
 
 What works: list buckets, list objects (versions 1 and 2, with `/` as the

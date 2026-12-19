@@ -56,7 +56,12 @@ export default class MirrorService {
   restoringTitle = ''
   restoreDrive = ''
 
-  @OnStart
+  /** @param {AdminVisit} visit */
+  @OnEvent
+  async adminVisit(visit) {
+    await this.load()
+  }
+
   async load() {
     const [list, settings] = await Promise.all([this.serverClient.getMirrors(), this.serverClient.getBucketSettings()])
     this._show(list)

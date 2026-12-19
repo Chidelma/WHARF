@@ -61,8 +61,8 @@ impl PeopleBoard {
         })
     }
 
-    pub fn vault_view(&self, id: &str) -> Option<DriveView> {
-        self.vault(id).map(|_| DriveView {
+    pub fn vault_view(id: &str) -> DriveView {
+        DriveView {
             id: id.to_string(),
             name: String::from(Self::VAULT_NAME),
             path: String::new(),
@@ -72,7 +72,7 @@ impl PeopleBoard {
             shared: true,
             writable: true,
             vault: true,
-        })
+        }
     }
 
     fn visitor_of(name: String, admin: bool) -> Visitor {

@@ -2,22 +2,23 @@ use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::sse::{Event, KeepAlive, Sse};
-use futures_util::Stream;
+use axum::{Extension, Json};
+use futures_util::stream::{self, BoxStream, Stream, StreamExt};
 use sluice_service::PairSetup;
 
 use crate::{
     BlockingWork, BrowseError, LocalOnly, MirrorHost, MirrorList, MirrorRequest, MirrorRestore,
-    MirrorView, PauseRequest, PeerAddress, ServerState,
+    MirrorView, PauseRequest, PeerAddress, ServerState, Visitor,
 };
 
 pub struct MirrorRoutes;
 
 type Shared = State<Arc<ServerState>>;
 type Answer = Result<Json<MirrorList>, BrowseError>;
+type News = BoxStream<'static, Result<Event, Infallible>>;
 type Watch = (Arc<ServerState>, Option<Vec<MirrorView>>);
 
 impl MirrorRoutes {
@@ -32,8 +33,11 @@ impl MirrorRoutes {
         Json(Self::list_of(&state))
     }
 
-    pub async fn watch(State(state): Shared) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-        let events = futures_util::stream::unfold((state, None), Self::next);
+    pub async fn watch(
+        State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
+    ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+        let events = Self::news_for(&visitor, state);
         let heartbeat = Event::default().event(Self::HEARTBEAT).data("");
         let keep_alive = KeepAlive::new()
             .interval(Self::HEARTBEAT_EVERY)
@@ -99,6 +103,13 @@ impl MirrorRoutes {
         LocalOnly::check(peer)?;
         let drive = state.catalog().writable_root(&request.drive)?;
         Self::act(&state, move |host| host.restore(&id, &drive)).await
+    }
+
+    fn news_for(visitor: &Visitor, state: Arc<ServerState>) -> News {
+        match visitor.is_admin() {
+            true => stream::unfold((state, None), Self::next).boxed(),
+            false => stream::pending().boxed(),
+        }
     }
 
     async fn act<F>(state: &Arc<ServerState>, work: F) -> Answer

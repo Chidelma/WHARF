@@ -1,0 +1,45 @@
+<div class="gate-brand">
+  <img src="/shared/assets/icon.svg" alt="" aria-hidden="true" width="40" height="40" />
+  <h1>{signIn.joining ? 'Make your vault' : 'Sign in to Sluice'}</h1>
+</div>
+<logic :if="signIn.joining">
+  <p class="gate-note">A vault is your own folder on this server. Other people cannot open it. The person who runs the server can.</p>
+  <form class="gate-form" on:submit.prevent="signIn.join()">
+    <label class="gate-field"><span>Name</span>
+      <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required :value="signIn.form.name" on:input="signIn.typeField('name')" />
+    </label>
+    <label class="gate-field"><span>Password</span>
+      <input type="password" name="new-password" autocomplete="new-password" minlength="8" maxlength="128" required :value="signIn.form.password" on:input="signIn.typeField('password')" />
+      <small>At least 8 characters.</small>
+    </label>
+    <label class="gate-field"><span>Password again</span>
+      <input type="password" name="new-password-again" autocomplete="new-password" required :value="signIn.form.again" on:input="signIn.typeField('again')" />
+    </label>
+    <logic :if="signIn.notice !== ''">
+      <p class="gate-error" role="alert">{signIn.notice}</p>
+    </logic>
+    <button type="submit" class="gate-button gate-button-main" :disabled="signIn.busy">{signIn.busy ? 'One moment…' : 'Make my vault'}</button>
+  </form>
+  <p class="gate-other">Do you have a vault already? <button type="button" class="gate-link" on:click="signIn.choose(false)">Sign in</button></p>
+</logic>
+<logic else>
+  <p class="gate-note">Use the same name and password on all your devices.</p>
+  <form class="gate-form" on:submit.prevent="signIn.enter()">
+    <label class="gate-field"><span>Name</span>
+      <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required :value="signIn.form.name" on:input="signIn.typeField('name')" />
+    </label>
+    <label class="gate-field"><span>Password</span>
+      <input type="password" name="password" autocomplete="current-password" required :value="signIn.form.password" on:input="signIn.typeField('password')" />
+    </label>
+    <logic :if="signIn.notice !== ''">
+      <p class="gate-error" role="alert">{signIn.notice}</p>
+    </logic>
+    <button type="submit" class="gate-button gate-button-main" :disabled="signIn.busy">{signIn.busy ? 'One moment…' : 'Sign in'}</button>
+  </form>
+  <logic :if="signIn.vaultsReady">
+    <p class="gate-other">Are you new here? <button type="button" class="gate-link" on:click="signIn.choose(true)">Make your vault</button></p>
+  </logic>
+  <logic else>
+    <p class="gate-other">New vaults cannot be made yet. Ask the person who runs this server.</p>
+  </logic>
+</logic>

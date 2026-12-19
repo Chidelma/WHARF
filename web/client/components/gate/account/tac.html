@@ -1,0 +1,28 @@
+<div class="gate-brand">
+  <img src="/shared/assets/icon.svg" alt="" aria-hidden="true" width="40" height="40" />
+  <h1>{account.name === '' ? 'Your account' : account.name}</h1>
+</div>
+<p class="gate-other"><a class="gate-link" href="/">Back to my files</a></p>
+<logic :if="account.name !== ''">
+  <h2 class="gate-title">Change your password</h2>
+  <form class="gate-form" on:submit.prevent="account.changePassword()">
+    <label class="gate-field"><span>Password now</span>
+      <input type="password" name="password" autocomplete="current-password" required :value="account.form.old" on:input="account.typeField('old')" />
+    </label>
+    <label class="gate-field"><span>New password</span>
+      <input type="password" name="new-password" autocomplete="new-password" minlength="8" maxlength="128" required :value="account.form.fresh" on:input="account.typeField('fresh')" />
+      <small>At least 8 characters.</small>
+    </label>
+    <label class="gate-field"><span>New password again</span>
+      <input type="password" name="new-password-again" autocomplete="new-password" required :value="account.form.again" on:input="account.typeField('again')" />
+    </label>
+    <logic :if="account.notice !== ''">
+      <p class="gate-error" role="alert">{account.notice}</p>
+    </logic>
+    <logic :if="account.saved !== ''">
+      <p class="gate-saved" role="status">{account.saved}</p>
+    </logic>
+    <button type="submit" class="gate-button" :disabled="account.busy">Change password</button>
+  </form>
+  <button type="button" class="gate-button" on:click="account.signOut()">Sign out</button>
+</logic>

@@ -144,9 +144,9 @@ fn five_wrong_passwords_make_the_person_wait() {
 #[test]
 fn wrong_passwords_do_not_lock_out_another_device() {
     let (fixture, _) = Fixture::with_ada();
-    let count = (0..6).map(|_| fixture.miss(HOME)).count();
+    let misses: Vec<AccountError> = (0..6).map(|_| fixture.miss(HOME)).collect();
     let answer = fixture.store.sign_in("Ada", PASSWORD, OFFICE);
-    assert_eq!((count, answer.is_ok()), (6, true));
+    assert_eq!((misses.len(), answer.is_ok()), (6, true));
 }
 
 #[test]

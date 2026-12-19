@@ -8,6 +8,8 @@ export default class DriveService {
   static _UNKNOWN_SPACE = 'Space unknown'
   static _NOT_SHARED = 'Not shared'
   static _SHARED = ''
+  static _PERSON = /** @type {'person'} */ ('person')
+  static _ADMIN = /** @type {'admin'} */ ('admin')
   static _NO_MIRROR = /** @type {MirrorRow} */ ({ id: '', title: '', driveId: '', driveName: '', bucketId: '', bucketName: '', stateText: '', detailText: '', tone: '', paused: false, canApprove: false, canConfirm: false, canRestore: false })
   static _READ_ONLY = /** @type {ShareRequest['access']} */ ('read-only')
   static _READ_WRITE = /** @type {ShareRequest['access']} */ ('read-write')
@@ -31,8 +33,16 @@ export default class DriveService {
   access = DriveService._READ_ONLY
   busy = false
   notice = ''
+  /** @type {'' | 'admin' | 'person'} */
+  visitor = ''
 
   @OnStart
+  async initialize() {
+    await this.load()
+    this.visitor = this.#visitorOf()
+    this.#greet()
+  }
+
   async load() {
     this._drives = this.#listOf(await this.serverClient.getDrives())
     this.#build()
@@ -85,6 +95,29 @@ export default class DriveService {
   @OnEvent
   placeShown(shown) {
     this.showHelp = false
+  }
+
+  /** @returns {'admin' | 'person'} */
+  #visitorOf() {
+    return this._drives.some((drive) => drive.vault) ? DriveService._PERSON : DriveService._ADMIN
+  }
+
+  #greet() {
+    if (this.visitor === DriveService._PERSON) this.#openVault()
+    else this.#greetAdmin()
+  }
+
+  #openVault() {
+    const { id, name, shared, writable } = this._drives[0]
+    /** @type {DriveShared} */
+    const vault = { id, name, shared, writable }
+    this.applicationEventPublisher.publishEvent(vault, true)
+  }
+
+  #greetAdmin() {
+    /** @type {AdminVisit} */
+    const visit = { admin: true }
+    this.applicationEventPublisher.publishEvent(visit, true)
   }
 
   /** @param {(id: string) => Promise<void>} work */

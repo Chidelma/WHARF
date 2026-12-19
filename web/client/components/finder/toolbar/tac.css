@@ -22,6 +22,7 @@
 .finder-cmd-divider { width: 1px; height: 1.5rem; margin: 0 0.25rem; background: var(--w-border); }
 .finder-spacer { flex: 1; }
 .finder-switch { display: inline-flex; margin-inline-start: 0.25rem; border: 1px solid var(--w-border); border-radius: 9px; }
+.finder-account { text-decoration: none; }
 .finder-switch .finder-cmd { border: 0; border-radius: 0; }
 .finder-switch .finder-cmd:first-child { border-radius: 8px 0 0 8px; }
 .finder-switch .finder-cmd:last-child { border-radius: 0 8px 8px 0; }

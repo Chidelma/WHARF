@@ -33,7 +33,12 @@ export default class BucketService {
   removingId = ''
   removingName = ''
 
-  @OnStart
+  /** @param {AdminVisit} visit */
+  @OnEvent
+  async adminVisit(visit) {
+    await this.load()
+  }
+
   async load() {
     const [buckets, settings] = await Promise.all([this.serverClient.getBuckets(), this.serverClient.getBucketSettings()])
     this._buckets = this._listOf(buckets)
