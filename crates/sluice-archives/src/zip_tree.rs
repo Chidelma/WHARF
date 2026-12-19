@@ -4,10 +4,10 @@ use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 
+use zip::ZipArchive;
 use zip::read::ZipFile;
-use zip::{DateTime, ZipArchive};
 
-use crate::{ArchiveError, ArchiveIndex, CivilSeconds, PartCopy, ReadTree, TreeEntry};
+use crate::{ArchiveError, ArchiveIndex, PartCopy, ReadTree, TreeEntry, ZipStamp};
 
 pub struct ZipTree {
     archive: ZipArchive<BufReader<File>>,
@@ -43,23 +43,12 @@ impl ZipTree {
             name: String::new(),
             folder: file.is_dir(),
             size_bytes: file.size(),
-            modified_seconds: file.last_modified().and_then(Self::seconds),
+            modified_seconds: ZipStamp::seconds(file),
         };
         match file.is_symlink() {
             true => Ok(()),
             false => index.add(&file.name()?, entry, position),
         }
-    }
-
-    fn seconds(time: DateTime) -> Option<u64> {
-        CivilSeconds::of(
-            (time.year().into(), time.month().into(), time.day().into()),
-            (
-                time.hour().into(),
-                time.minute().into(),
-                time.second().into(),
-            ),
-        )
     }
 
     fn check_unlocked(&mut self, position: usize) -> Result<(), ArchiveError> {

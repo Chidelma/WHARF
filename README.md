@@ -34,7 +34,15 @@ described in [docs/architecture.md](docs/architecture.md).
    Options that do not apply there are greyed out (Shift+F10 or the Menu key
    opens it from the keyboard; the arrow keys skip greyed-out options). **Open in new tab** in a folder's menu opens it in
    a tab of its own.
-3. S3 apps and tools reach each shared drive as a bucket at the S3 address
+3. A compressed file opens like a folder: double-click it to see, preview,
+   play and download what is inside, or copy files out of it with **Copy**
+   and **Paste**. Nothing is unpacked on the server's disk, and nothing inside
+   can be changed. This works on drives for `.zip`, `.7z`, `.tar`, `.tar.gz`
+   (`.tgz`), `.tar.bz2` (`.tbz2`), `.tar.xz` (`.txz`) and `.tar.zst`
+   (`.tzst`). Files locked with a password show in the list but do not open,
+   and `.rar` files only download. In a large `.7z` or `.tar.*` file the last
+   items take longer to open, because Sluice must read what is before them.
+4. S3 apps and tools reach each shared drive as a bucket at the S3 address
    the server prints (see **Using the web server with S3 apps**).
 
 ## Running in a container

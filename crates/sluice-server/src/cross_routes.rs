@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use axum::Json;
@@ -7,8 +8,8 @@ use sluice_files::DriveRoot;
 use tokio::runtime::Handle;
 
 use crate::{
-    BrowseError, BucketDownload, BucketUpload, CrossDirection, CrossNames, CrossRequest, JobView,
-    ServerState,
+    ArchivePlace, BrowseError, BucketDownload, BucketUpload, CrossDirection, CrossNames,
+    CrossRequest, JobView, ServerState,
 };
 
 pub struct CrossRoutes;
@@ -18,6 +19,9 @@ type Started = Result<(StatusCode, Json<JobView>), BrowseError>;
 impl CrossRoutes {
     const MIRROR_TARGET: &'static str =
         "This bucket is the mirror of a drive. Copy the files to that drive instead";
+
+    const INSIDE_ARCHIVE: &'static str =
+        "These files are inside a compressed file. Copy them to a drive first, then to the bucket";
 
     pub async fn copy(
         State(state): State<Arc<ServerState>>,
@@ -39,8 +43,9 @@ impl CrossRoutes {
     }
 
     async fn upload(state: Arc<ServerState>, request: CrossRequest) -> Started {
-        state.check_not_mirrored(&request.to, Self::MIRROR_TARGET)?;
         let root = state.catalog().shared_root(&request.from)?;
+        Self::check_on_disk(&root, &request.paths)?;
+        state.check_not_mirrored(&request.to, Self::MIRROR_TARGET)?;
         let store = state.buckets().store(&request.to)?;
         let title = CrossNames::title(&request.paths, &state.buckets().name_of(&request.to)?);
         let upload = BucketUpload::new(root, store);
@@ -52,6 +57,17 @@ impl CrossRoutes {
             job.finish(handle.block_on(upload.run(&steps, &job.progress)))
         });
         Ok((StatusCode::ACCEPTED, Json(view)))
+    }
+
+    fn check_on_disk(root: &Path, paths: &[String]) -> Result<(), BrowseError> {
+        let places = paths
+            .iter()
+            .filter_map(|path| ArchivePlace::find_inside(root, path).transpose())
+            .collect::<Result<Vec<_>, _>>()?;
+        match places.is_empty() {
+            true => Ok(()),
+            false => Err(BrowseError::BadSetting(String::from(Self::INSIDE_ARCHIVE))),
+        }
     }
 
     async fn download(state: Arc<ServerState>, request: CrossRequest) -> Started {

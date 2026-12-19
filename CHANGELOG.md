@@ -4,6 +4,10 @@
 
 ### Added
 
+- A compressed file on a drive opens like a read-only folder: `.zip`, `.7z`,
+  `.tar`, `.tar.gz`, `.tar.bz2`, `.tar.xz` and `.tar.zst`. Files inside can be
+  previewed, played, downloaded and copied out to the same drive, and a
+  folder inside downloads as a zip. Nothing is unpacked on the server's disk.
 - **Share this drive**: click a drive that is not shared, choose **Read
   only** or **Read and write**, and it opens at once, with no restart. The
   **Sharing** button on a shared drive changes the access or stops sharing.

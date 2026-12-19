@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use sevenz_rust2::{ArchiveEntry, ArchiveWriter};
 use sluice_archives::{ArchiveError, ArchiveLibrary, TreeEntry};
 use tempfile::TempDir;
-use zip::write::SimpleFileOptions;
+use zip::write::{FullFileOptions, SimpleFileOptions};
 use zip::{DateTime, ZipWriter};
 
 const NOTES: &str = "hello from inside";
@@ -15,6 +15,23 @@ const CHANGED: u64 = 1_700_000_000;
 fn options() -> SimpleFileOptions {
     SimpleFileOptions::default()
         .last_modified_time(DateTime::from_date_and_time(2024, 2, 29, 12, 30, 10).unwrap())
+}
+
+fn local_seconds() -> u64 {
+    let civil = jiff::civil::date(2024, 2, 29).at(12, 30, 10, 0);
+    let stamp = jiff::tz::TimeZone::system().to_timestamp(civil).unwrap();
+    stamp.as_second().try_into().unwrap()
+}
+
+fn stamped_zip(folder: &TempDir, header: u16, data: &[u8]) -> Option<u64> {
+    let path = folder.path().join("stamped.zip");
+    let mut zip = ZipWriter::new(File::create(&path).unwrap());
+    let mut options = FullFileOptions::default();
+    options.add_extra_field(header, data, true).unwrap();
+    zip.start_file("notes.txt", options).unwrap();
+    zip.finish().unwrap();
+    let mut tree = ArchiveLibrary::default().open(&path).unwrap();
+    tree.find("notes.txt").unwrap().modified_seconds
 }
 
 fn zip_file(folder: &TempDir) -> PathBuf {
@@ -186,7 +203,7 @@ fn an_entry_has_its_size_and_date() {
         name: String::from("notes.txt"),
         folder: false,
         size_bytes: NOTES.len() as u64,
-        modified_seconds: Some(1_709_209_810),
+        modified_seconds: Some(local_seconds()),
     };
     assert_eq!(tree.find("notes.txt"), Ok(expected));
 }
@@ -265,4 +282,21 @@ fn only_known_endings_open() {
         names.map(ArchiveLibrary::opens),
         [true, true, true, true, false, false, false, false]
     );
+}
+
+#[test]
+fn a_unix_time_in_a_zip_file_wins() {
+    let folder = TempDir::new().unwrap();
+    let mut data = vec![1];
+    data.extend(1_700_000_000_u32.to_le_bytes());
+    assert_eq!(stamped_zip(&folder, 0x5455, &data), Some(1_700_000_000));
+}
+
+#[test]
+fn a_windows_time_in_a_zip_file_wins() {
+    let folder = TempDir::new().unwrap();
+    let ticks = (1_700_000_000_u64 + 11_644_473_600) * 10_000_000;
+    let mut data = vec![0, 0, 0, 0, 1, 0, 24, 0];
+    data.extend([ticks, ticks, ticks].map(u64::to_le_bytes).concat());
+    assert_eq!(stamped_zip(&folder, 0x000a, &data), Some(1_700_000_000));
 }

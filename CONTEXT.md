@@ -29,6 +29,9 @@
 - **Mirror**: what the web page calls a sync pair: one shared drive copied in
   one direction to one connected bucket.
 
+- **Archive**: a compressed file that opens like a read-only folder. Its files
+  are read in place and never unpacked to disk.
+
 ## Rules that must always hold
 
 - An edit is never lost; a delete never removes an edit from the other side.

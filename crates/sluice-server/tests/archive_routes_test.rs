@@ -271,3 +271,17 @@ async fn a_new_folder_inside_a_zip_file_is_refused() {
     let answer = send(drive.path(), request, Body::from(body)).await;
     assert!(answer.status.is_client_error());
 }
+
+#[tokio::test]
+async fn files_inside_do_not_go_straight_to_a_bucket() {
+    let drive = drive();
+    let request = Request::post("/api/copy").header("content-type", "application/json");
+    let body = json!({
+        "from": DriveKey::of(drive.path()),
+        "paths": ["Docs/files.zip/notes.txt"],
+        "to": "bucket-photos",
+    });
+    let answer = send(drive.path(), request, Body::from(body.to_string())).await;
+    let message = answer.json()["message"].to_string();
+    assert!(message.contains("inside a compressed file"), "{message}");
+}
