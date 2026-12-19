@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/sluice-archives",
     "crates/sluice-core",
     "crates/sluice-engine",
     "crates/sluice-files",
@@ -39,6 +40,7 @@ serde_json = "1"
 sha2 = "0.10"
 tempfile = "3"
 thiserror = "2"
+sluice-archives = { path = "crates/sluice-archives" }
 sluice-core = { path = "crates/sluice-core" }
 sluice-local = { path = "crates/sluice-local" }
 sluice-engine = { path = "crates/sluice-engine" }
