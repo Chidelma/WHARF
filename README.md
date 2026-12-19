@@ -27,8 +27,8 @@ described in [docs/architecture.md](docs/architecture.md).
 2. Open the address it prints in a browser. The sidebar lists every drive of
    the server's computer under **Internal**, **External** and **Network**,
    and the buckets under **Buckets**. Click a drive that is not shared and
-   press **Share this drive** to open it to everyone who can reach the
-   server (see **Building** below). Shared drives open like folders in
+   press **Share this drive** to open it to the admins and to S3 apps
+   (see **Building** below). Shared drives open like folders in
    Finder or File Explorer. Drag files in to upload them, and use the menus to copy, move,
    rename, preview, search and download. Right-click an item, or the empty
    area, for the menu: Open, Open in new tab, Download, New folder, Cut,
@@ -135,17 +135,25 @@ a folder with their name in `vaults_folder`. In the page they see that folder
 and nothing else: no sidebar, no drives, no buckets, no mirrors. The same name
 and password open the same vault on any device and on any network or VPN.
 
-- Make the folder first, then name it in `server.json` and restart:
-  `"vaults_folder": "/Volumes/Data/Vaults"`. Sluice never makes this folder
-  itself, so nothing is written to the wrong disk when the drive is not
-  connected. Without the setting, the page says that new vaults cannot be
-  made yet.
+- To turn vaults on, open **Settings** (the gear at the top right), choose a
+  drive that is shared for reading and writing, and press **Save**. Sluice
+  makes a `Vaults` folder there. Until then, the sign-in page says that new
+  vaults cannot be made yet. You can also make a folder yourself and name it
+  in `server.json`: `"vaults_folder": "/Volumes/Data/Vaults"`.
+- When the drive of the vaults is not connected, Sluice makes no new vaults
+  and writes nothing to another disk.
+- To move the vaults, copy the whole `Vaults` folder to the other drive, then
+  choose that drive in **Settings**. Sluice refuses while a vault is missing
+  there.
 - Anyone who can reach the page can make a vault, so keep Sluice on your own
   network or VPN. There is no size limit for a vault.
 - A name has 1 to 32 characters, and a password 8 to 128. Five wrong passwords for
   one name from one address mean a wait of one minute.
 - The round person button opens the account page, to change the password or
   to sign out. A new password signs out every other device.
+- In **Settings** an admin can make a person an admin, give them a new
+  password, or remove them. A removed person cannot sign in, and their files
+  stay. An admin account works from any device and through a proxy.
 - Names, password hashes (Argon2id) and sign-ins are in `accounts.json` next
   to `server.json`, readable only by the user that runs Sluice. Back it up
   with `server.json`. Passwords and sign-in codes are never stored as text.
@@ -157,8 +165,9 @@ and password open the same vault on any device and on any network or VPN.
 **Behind a proxy.** A request that comes through a proxy on the server, such
 as `tailscale serve`, nginx or a K3s ingress, is never taken for the server
 itself, because it can come from anyone. It gets the sign-in page. To manage
-Sluice, open it directly at an address in `admin_from`, or through
-`kubectl port-forward`.
+Sluice through the proxy, sign in with an admin account. To make the first
+one, open Sluice directly on the server, at an address in `admin_from`, or
+through `kubectl port-forward`, and use **Settings**.
 
 ## Connected buckets in the web page
 
@@ -180,8 +189,8 @@ endpoint_url = http://192.168.1.30:9000
 
 When a profile's buckets cannot be listed (wrong keys, no network), the
 sidebar names the profile and the reason. These buckets cannot be
-disconnected; they show while the account has them. Everyone who can open
-Sluice sees them.
+disconnected; they show while the account has them. Only admins see
+them.
 
 To show a bucket that no profile's account lists, connect it by hand:
 
@@ -225,9 +234,8 @@ Notes:
   a bucket is overwritten and cannot be restored by Sluice.
 - In a bucket you can open, preview, download and copy. Rename, delete, new
   folder, upload, search and folder zips work on drives only for now.
-- "The server itself" means requests from a loopback address. If you put a
-  proxy on the server in front of Sluice, everyone who reaches Sluice through
-  that proxy counts as the server.
+- "The server itself" means requests from a loopback address that did not
+  come through a proxy. See **Behind a proxy**.
 
 ## Mirrors in the web page
 
@@ -361,9 +369,9 @@ the server itself (or from an address in `admin_from`), click the drive,
 choose **Read only** or **Read and write**, and press **Share this drive**.
 It opens at once, and S3 tools see it as a bucket named after the drive.
 The **Sharing** button on a shared drive changes the access or stops
-sharing; a mirrored drive must have its mirror stopped first. Everyone who
-can reach the server can use a shared drive, so think twice before you share
-the system disk.
+sharing; a mirrored drive must have its mirror stopped first. Every
+admin, and every S3 tool on an admin computer, can use a shared drive, so
+think twice before you share the system disk.
 
 The shared drives are saved in `server.json` in the Sluice settings folder
 (`--config` names another file). You can also edit the file by hand and

@@ -1,0 +1,61 @@
+<section class="settings-card" aria-labelledby="settings-people-title">
+  <h2 id="settings-people-title">People</h2>
+  <p class="settings-note">An admin sees every drive and can change these settings from any device. Everyone else sees only their vault.</p>
+  <logic :if="settings.saved !== ''">
+    <p class="settings-saved" role="status">{settings.saved}</p>
+  </logic>
+  <logic :if="settings.ready">
+    <logic :if="settings.people.length === 0">
+      <p>Nobody has made a vault yet.</p>
+    </logic>
+    <ul class="settings-people">
+      <loop :for="person of settings.people">
+        <li class="settings-person">
+          <div class="settings-row">
+            <p class="settings-name"><strong>{person.name}</strong><span>{person.admin ? 'Admin' : 'Only their vault'}</span></p>
+            <div class="settings-buttons">
+              <button type="button" class="settings-button" :aria-label="(person.admin ? 'Remove admin: ' : 'Make admin: ') + person.name" :disabled="settings.busy" on:click="settings.ask('admin', person.id)">{person.admin ? 'Remove admin' : 'Make admin'}</button>
+              <button type="button" class="settings-button" :aria-label="'New password: ' + person.name" :disabled="settings.busy" on:click="settings.ask('password', person.id)">New password</button>
+              <button type="button" class="settings-button" :aria-label="'Remove: ' + person.name" :disabled="settings.busy" on:click="settings.ask('remove', person.id)">Remove</button>
+            </div>
+          </div>
+          <logic :if="settings.person.id === person.id">
+            <logic :if="settings.question === 'admin'">
+              <form class="settings-question" on:submit.prevent="settings.changeAdmin()">
+                <p>{person.admin ? person.name + ' will see only their vault.' : person.name + ' will see every drive and every vault, and can change the settings from any device.'}</p>
+                <div class="settings-buttons">
+                  <button type="submit" class="settings-button settings-main" :disabled="settings.busy">{person.admin ? 'Remove admin' : 'Make admin'}</button>
+                  <button type="button" class="settings-button" on:click="settings.cancel()">Cancel</button>
+                </div>
+              </form>
+            </logic>
+            <logic :if="settings.question === 'password'">
+              <form class="settings-question" on:submit.prevent="settings.setPassword()">
+                <label class="settings-field"><span>New password for {person.name}</span>
+                  <input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="8" maxlength="128" required :value="settings.password" on:input="settings.typePassword()" />
+                  <small>At least 8 characters. {person.name} must sign in again on every device.</small>
+                </label>
+                <div class="settings-buttons">
+                  <button type="submit" class="settings-button settings-main" :disabled="settings.busy">Save the password</button>
+                  <button type="button" class="settings-button" on:click="settings.cancel()">Cancel</button>
+                </div>
+              </form>
+            </logic>
+            <logic :if="settings.question === 'remove'">
+              <form class="settings-question" on:submit.prevent="settings.removePerson()">
+                <p>{person.name} can no longer sign in. Their files stay in the Vaults folder. To let a new person use this name, move or rename that folder first.</p>
+                <div class="settings-buttons">
+                  <button type="submit" class="settings-button settings-danger" :disabled="settings.busy">Remove {person.name}</button>
+                  <button type="button" class="settings-button" on:click="settings.cancel()">Cancel</button>
+                </div>
+              </form>
+            </logic>
+            <logic :if="settings.peopleNotice !== ''">
+              <p class="settings-error" role="alert">{settings.peopleNotice}</p>
+            </logic>
+          </logic>
+        </li>
+      </loop>
+    </ul>
+  </logic>
+</section>

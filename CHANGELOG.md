@@ -4,11 +4,14 @@
 
 ### Added
 
+- **Settings** (the gear at the top right, for admins): choose the drive that
+  holds the vaults, and make a person an admin, give them a new password or
+  remove them. Changes work at once, with no restart.
 - People and vaults: a visitor who is not an admin signs in with a name and a
   password, and sees only their own folder, with no sidebar. A new person
   makes their account and their vault on the first visit. The same name opens
-  the same vault on any device. Set `vaults_folder` in `server.json` to turn
-  it on. Accounts are in `accounts.json`, with hashed passwords.
+  the same vault on any device. Choose a drive for the vaults in **Settings** to
+  turn it on. Accounts are in `accounts.json`, with hashed passwords.
 - A virtual disk on a drive opens like a read-only folder: `.dmg`, `.iso`,
   `.img`, `.raw`, `.cdr`, `.sparseimage`, `.sparsebundle`, `.qcow2`, `.vmdk`,
   `.vdi`, `.vhd` and `.vhdx`, with APFS, HFS+, NTFS, FAT, exFAT, ext4, ISO and

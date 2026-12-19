@@ -5,13 +5,13 @@
       <button type="button" class="finder-share-close" on:click="drive.closeHelp()">Close</button>
     </div>
     <logic :if="bucket.local">
-      <p class="finder-share-note">Everyone who can open this page, and every S3 tool that can reach this server, can use the files of a shared drive.</p>
+      <p class="finder-share-note">Every admin, and every S3 tool on an admin computer, can use the files of a shared drive. People who sign in to a vault cannot.</p>
       <logic :if="drive.help.kind === 'internal'">
         <p class="finder-share-warning">This is an internal disk of the server. It can hold system files, passwords and keys.</p>
       </logic>
       <form on:submit.prevent="drive.share()">
         <fieldset class="finder-share-choices">
-          <legend>People can</legend>
+          <legend>They can</legend>
           <label class="finder-share-choice">
             <input type="radio" name="finder-share-access" value="read-only" :checked="drive.access === 'read-only'" on:change="drive.chooseAccess('read-only')" />
             <span><strong>Read only</strong><span class="finder-share-hint">Open and download files.</span></span>

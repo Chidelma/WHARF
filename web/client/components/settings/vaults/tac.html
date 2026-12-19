@@ -1,0 +1,33 @@
+<section class="settings-card" aria-labelledby="settings-vaults-title">
+  <h2 id="settings-vaults-title">Vaults</h2>
+  <p class="settings-note">A vault is one folder for one person. A person signs in and sees only their vault. New people make their own vault on their first visit.</p>
+  <logic :if="settings.ready">
+    <logic :if="settings.vaultsFolder === ''">
+      <p>No place is chosen yet, so nobody can make a vault.</p>
+    </logic>
+    <logic else>
+      <p>The vaults are in <strong class="settings-path">{settings.vaultsFolder}</strong></p>
+      <logic :if="!settings.vaultsConnected">
+        <p class="settings-error" role="alert">This folder is not there. Connect its drive, or make the folder again.</p>
+      </logic>
+    </logic>
+    <logic :if="settings.places.length > 0">
+      <form class="settings-row" on:submit.prevent="settings.savePlace()">
+        <label class="settings-field"><span>Keep the vaults on</span>
+          <select :disabled="settings.busy" on:change="settings.choosePlace()">
+            <loop :for="place of settings.places">
+              <option :value="place.id" :selected="place.id === settings.place">{place.name} ({place.folder})</option>
+            </loop>
+          </select>
+        </label>
+        <button type="submit" class="settings-button settings-main" :disabled="settings.busy">Save</button>
+      </form>
+    </logic>
+    <logic else>
+      <p class="settings-note">To hold the vaults, a drive must be shared for reading and writing. Go back to the files, click a drive and choose <strong>Read and write</strong>.</p>
+    </logic>
+    <logic :if="settings.vaultsNotice !== ''">
+      <p class="settings-error" role="alert">{settings.vaultsNotice}</p>
+    </logic>
+  </logic>
+</section>
