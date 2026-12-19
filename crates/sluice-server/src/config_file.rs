@@ -1,8 +1,9 @@
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 
-use crate::{BrowseError, BucketName, ConnectedBucket, ServerConfig, ServerError};
+use crate::{BrowseError, BucketName, ConnectedBucket, ServerConfig, ServerError, SharedDrive};
 
 pub struct ConfigFile;
 
@@ -28,12 +29,31 @@ impl ConfigFile {
     }
 
     pub fn save_buckets(path: &Path, buckets: &[ConnectedBucket]) -> Result<(), BrowseError> {
-        let mut config =
-            Self::load(path).map_err(|error| BrowseError::BadSetting(error.to_string()))?;
-        config.connected_buckets = buckets.to_vec();
-        let text = serde_json::to_string_pretty(&config)
-            .map_err(|error| BrowseError::Unreadable(error.to_string()))?;
-        Self::write_whole(path, &text).map_err(|error| BrowseError::Unreadable(error.to_string()))
+        Self::change(path, |config| config.connected_buckets = buckets.to_vec())
+    }
+
+    pub fn change_drives(
+        path: &Path,
+        change: &dyn Fn(&mut Vec<SharedDrive>),
+    ) -> Result<(), BrowseError> {
+        Self::change(path, |config| change(&mut config.shared_drives))
+    }
+
+    fn change(path: &Path, change: impl FnOnce(&mut ServerConfig)) -> Result<(), BrowseError> {
+        let _turn = Self::turn();
+        let mut config = Self::load(path).map_err(Self::not_saved)?;
+        change(&mut config);
+        let text = serde_json::to_string_pretty(&config).map_err(Self::not_saved)?;
+        Self::write_whole(path, &text).map_err(Self::not_saved)
+    }
+
+    fn turn() -> MutexGuard<'static, ()> {
+        static TURN: Mutex<()> = Mutex::new(());
+        TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn not_saved(error: impl std::fmt::Display) -> BrowseError {
+        BrowseError::BadSetting(format!("the settings file cannot be saved: {error}"))
     }
 
     fn write_whole(path: &Path, text: &str) -> std::io::Result<()> {

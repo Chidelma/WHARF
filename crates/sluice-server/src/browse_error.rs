@@ -8,6 +8,8 @@ use sluice_files::FileError;
 pub enum BrowseError {
     #[error("this drive is not shared")]
     NotShared,
+    #[error("this drive is not connected to the server")]
+    NoSuchDrive,
     #[error("this path is not allowed")]
     BadPath,
     #[error("this folder leads outside its drive")]
@@ -40,7 +42,9 @@ pub enum BrowseError {
     NotComplete,
     #[error("the uploaded bytes do not match the file")]
     WrongHash,
-    #[error("only the server machine itself can change connected buckets")]
+    #[error(
+        "only the server itself, or an address listed in admin_from, can change these settings"
+    )]
     NotLocal,
     #[error("{0}")]
     BadSetting(String),
@@ -62,7 +66,9 @@ struct ErrorBody {
 impl BrowseError {
     fn status(&self) -> StatusCode {
         match self {
-            Self::NotShared | Self::NotFound | Self::NoSuchJob => StatusCode::NOT_FOUND,
+            Self::NotShared | Self::NoSuchDrive | Self::NotFound | Self::NoSuchJob => {
+                StatusCode::NOT_FOUND
+            }
             Self::BadPath
             | Self::NotAFolder
             | Self::NotAFile

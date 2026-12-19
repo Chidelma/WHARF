@@ -5,10 +5,12 @@ use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 
 use sluice_s3::AwsFiles;
+use sluice_volumes::Volume;
 
 use crate::{
-    BrowseError, BucketBoard, BucketRoutes, DriveCatalog, DriveFolder, DriveView, FolderEvents,
-    FolderQuery, FolderReader, FolderView, JobBoard, MirrorHost, MirrorView, VolumeSource,
+    BrowseError, BucketBoard, BucketRoutes, DriveCatalog, DriveFolder, DriveKey, DriveView,
+    FolderEvents, FolderQuery, FolderReader, FolderView, JobBoard, MirrorHost, MirrorView,
+    VolumeSource,
 };
 
 pub struct ServerState {
@@ -88,6 +90,19 @@ impl ServerState {
             true => Err(BrowseError::InUse(message.to_string())),
             false => Ok(()),
         }
+    }
+
+    pub fn check_drive_not_mirrored(&self, id: &str, message: &str) -> Result<(), BrowseError> {
+        let used = self.mirror_views().iter().any(|view| view.drive_id == id);
+        Self::refuse_when(used, message)
+    }
+
+    pub fn volume(&self, id: &str) -> Result<Volume, BrowseError> {
+        self.volumes
+            .read()
+            .into_iter()
+            .find(|volume| DriveKey::of(&volume.path) == id)
+            .ok_or(BrowseError::NoSuchDrive)
     }
 
     pub fn with_buckets(self, buckets: BucketBoard) -> Self {

@@ -8,7 +8,7 @@ import { UploadUtils } from '/shared/utils/UploadUtils.js'
 
 @Service
 export default class BrowseService {
-  static _CANNOT_OPEN = 'This folder cannot be opened. It may have been moved or deleted.'
+  static _CANNOT_OPEN = 'This folder cannot be opened. It may have been moved or deleted, or its drive is no longer shared.'
   static _COLUMNS = 'columns'
 
   /** @type {ServerClient} */
@@ -43,6 +43,8 @@ export default class BrowseService {
   selectedPaths = []
   hasSelection = false
   writable = false
+  /** @type {Record<string, boolean>} */
+  _writableDrives = {}
   isBucket = false
   path = ''
   dropZone = ''
@@ -65,8 +67,28 @@ export default class BrowseService {
    * @param {boolean} writable
    */
   async openDrive(event, drive, driveName, writable) {
-    this.writable = writable
+    this._writableDrives = { ...this._writableDrives, [drive]: writable }
     await this._go({ drive, driveName, path: '' })
+  }
+
+  /** @param {DriveShared} change */
+  @OnEvent
+  async driveShared(change) {
+    await this._openWhenShared(change)
+    await this._reloadWhen(this._hasLost(change))
+  }
+
+  /**
+   * @param {DriveShared} change
+   * @returns {boolean}
+   */
+  _hasLost(change) {
+    return !change.shared && change.id === this.driveId
+  }
+
+  /** @param {DriveShared} change */
+  async _openWhenShared(change) {
+    if (change.shared) await this.openDrive(null, change.id, change.name, change.writable)
   }
 
   /**
@@ -241,6 +263,7 @@ export default class BrowseService {
     this._place = target
     this.driveId = target.drive
     this.driveName = target.driveName
+    this.writable = this._writableDrives[target.drive] === true
     this.isBucket = PlaceUtils.isBucket(target.drive)
     this.crumbs = ItemUtils.crumbsOf(target.path)
     this.canGoBack = this._backStack.length > 0
@@ -260,10 +283,23 @@ export default class BrowseService {
 
   async _load() {
     const place = /** @type {Place} */ (this._place)
-    this._folder = await this.serverClient.getItems(place.drive, place.path)
+    this._folder = await this._folderAt(place.drive, place.path)
     this.message = this._messageOf(this._folder)
     this._arrange()
     await this._loadColumns()
+  }
+
+  /**
+   * @param {string} drive
+   * @param {string} path
+   * @returns {Promise<FolderView | void>}
+   */
+  async _folderAt(drive, path) {
+    try {
+      return await this.serverClient.getItems(drive, path)
+    } catch {
+      return undefined
+    }
   }
 
   _arrange() {
@@ -274,7 +310,7 @@ export default class BrowseService {
 
   async _loadColumns() {
     const paths = this._columnPaths()
-    const folders = await Promise.all(paths.map((path) => this.serverClient.getItems(this.driveId, path)))
+    const folders = await Promise.all(paths.map((path) => this._folderAt(this.driveId, path)))
     this._ancestors = ColumnUtils.columnsOf(folders, /** @type {Place} */ (this._place), this._choice)
     this._choose(this._selectedNames)
   }

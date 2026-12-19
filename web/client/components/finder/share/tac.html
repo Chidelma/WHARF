@@ -1,11 +1,40 @@
 <logic :if="drive.showHelp">
   <aside class="finder-share" aria-labelledby="finder-share-title">
     <div class="finder-share-head">
-      <h2 id="finder-share-title">{drive.helpName} is not shared</h2>
+      <h2 id="finder-share-title">{drive.help.name} {drive.help.shared ? 'is shared' : 'is not shared'}</h2>
       <button type="button" class="finder-share-close" on:click="drive.closeHelp()">Close</button>
     </div>
-    <p class="finder-share-note">Only the drives listed in server.json open in Sluice. To share this drive, add these lines to "shared_drives" in server.json on the server, then restart Sluice.</p>
-    <pre class="finder-share-snippet">{drive.snippet}</pre>
-    <p class="finder-share-note">Write "read-write" instead of "read-only" to allow changes. When Sluice runs in a container, the drive must also be mounted into the container, and the path is the one inside it.</p>
+    <logic :if="bucket.local">
+      <p class="finder-share-note">Everyone who can open this page, and every S3 tool that can reach this server, can use the files of a shared drive.</p>
+      <logic :if="drive.help.kind === 'internal'">
+        <p class="finder-share-warning">This is an internal disk of the server. It can hold system files, passwords and keys.</p>
+      </logic>
+      <form on:submit.prevent="drive.share()">
+        <fieldset class="finder-share-choices">
+          <legend>People can</legend>
+          <label class="finder-share-choice">
+            <input type="radio" name="finder-share-access" value="read-only" :checked="drive.access === 'read-only'" on:change="drive.chooseAccess('read-only')" />
+            <span><strong>Read only</strong><span class="finder-share-hint">Open and download files.</span></span>
+          </label>
+          <label class="finder-share-choice">
+            <input type="radio" name="finder-share-access" value="read-write" :checked="drive.access === 'read-write'" on:change="drive.chooseAccess('read-write')" />
+            <span><strong>Read and write</strong><span class="finder-share-hint">Also add, change and delete files.</span></span>
+          </label>
+        </fieldset>
+        <logic :if="drive.notice !== ''">
+          <p class="finder-share-error" role="alert">{drive.notice}</p>
+        </logic>
+        <div class="finder-share-buttons">
+          <button type="submit" class="finder-share-button finder-share-main" :disabled="drive.busy">{drive.help.shared ? 'Save' : 'Share this drive'}</button>
+          <logic :if="drive.help.shared">
+            <button type="button" class="finder-share-button" :disabled="drive.busy" on:click="drive.stopSharing()">Stop sharing</button>
+          </logic>
+        </div>
+      </form>
+    </logic>
+    <logic else>
+      <p class="finder-share-note">Only shared drives open in Sluice. To share this drive, open this page on the server itself, or from an address listed in "admin_from" in server.json.</p>
+      <p class="finder-share-note">You can also add the path {drive.help.path} to "shared_drives" in server.json on the server, then restart Sluice.</p>
+    </logic>
   </aside>
 </logic>

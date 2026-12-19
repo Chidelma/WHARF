@@ -41,8 +41,8 @@ impl ServerProgram {
             config.connected_buckets.clone(),
             aws.clone(),
         );
-        let state = ServerState::new(DriveCatalog::new(config), VolumeSource::system())
-            .with_buckets(buckets);
+        let catalog = DriveCatalog::new(config).with_file(config_path.clone());
+        let state = ServerState::new(catalog, VolumeSource::system()).with_buckets(buckets);
         let slot = state.mirror_slot();
         std::thread::spawn(move || Self::open_mirrors(&config_path, aws, &slot));
         let runtime = Builder::new_multi_thread().enable_all().build()?;

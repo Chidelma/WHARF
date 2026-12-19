@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Share this drive**: click a drive that is not shared, choose **Read
+  only** or **Read and write**, and it opens at once, with no restart. The
+  **Sharing** button on a shared drive changes the access or stops sharing.
+  Only a browser on the server itself, or at an address in `admin_from`, can
+  do this; other browsers see how to share the drive. The choice is saved in
+  `server.json`.
 - Each release publishes the container image for x86-64 and arm64 as
   `ghcr.io/chidelma/sluice:<version>` and `:latest`, before the GitHub
   release is made. The image builds the web page itself, so `docker build`
@@ -31,8 +37,6 @@
 - Connected buckets and mirrors use an AWS profile from the server's
   `~/.aws/credentials`. The connect form lists the profiles, never the keys,
   and says what to add when the server has none.
-- Clicking a drive that is not shared shows how to share it, with the lines
-  to add to `server.json`.
 - Every column of the list and search tables, the column view and the
   sidebar can be made wider or narrower with the mouse, touch or the arrow
   keys; a double-click on the edge resets it.

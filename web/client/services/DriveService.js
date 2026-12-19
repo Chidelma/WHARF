@@ -1,3 +1,4 @@
+import { ReplyUtils } from '/shared/utils/ReplyUtils.js'
 import { SizeUtils } from '/shared/utils/SizeUtils.js'
 
 @Service
@@ -8,7 +9,8 @@ export default class DriveService {
   static _NOT_SHARED = 'Not shared'
   static _SHARED = ''
   static _NO_MIRROR = /** @type {MirrorRow} */ ({ id: '', title: '', driveId: '', driveName: '', bucketId: '', bucketName: '', stateText: '', detailText: '', tone: '', paused: false, canApprove: false, canConfirm: false, canRestore: false })
-  static _SHORTEST_BUCKET = 3
+  static _READ_ONLY = /** @type {ShareRequest['access']} */ ('read-only')
+  static _READ_WRITE = /** @type {ShareRequest['access']} */ ('read-write')
 
   /** @type {ServerClient} */
   @Needs
@@ -23,8 +25,12 @@ export default class DriveService {
   /** @type {MirrorRow[]} */
   _mirrors = []
   showHelp = false
-  helpName = ''
-  snippet = ''
+  /** @type {DriveRow | null} */
+  help = null
+  /** @type {ShareRequest['access']} */
+  access = DriveService._READ_ONLY
+  busy = false
+  notice = ''
 
   @OnStart
   async load() {
@@ -41,16 +47,33 @@ export default class DriveService {
 
   /**
    * @param {Event | null} event
-   * @param {string} name
-   * @param {string} path
+   * @param {string} id
    */
-  explain(event, name, path) {
-    /** @type {ShareHelp} */
-    const help = { name, path }
-    this.helpName = name
-    this.snippet = DriveService._snippetOf(name, path)
+  explain(event, id) {
+    this.#showHelpFor(id)
+    this.notice = ''
     this.showHelp = true
+    /** @type {ShareHelp} */
+    const help = { id }
     this.applicationEventPublisher.publishEvent(help, false)
+  }
+
+  /**
+   * @param {Event | null} event
+   * @param {ShareRequest['access']} access
+   */
+  chooseAccess(event, access) {
+    this.access = access
+  }
+
+  /** @param {Event | null} event */
+  async share(event) {
+    await this.#save((id) => this.serverClient.shareDrive(id, { access: this.access }))
+  }
+
+  /** @param {Event | null} event */
+  async stopSharing(event) {
+    await this.#save((id) => this.serverClient.stopSharing(id))
   }
 
   /** @param {Event | null} event */
@@ -62,6 +85,48 @@ export default class DriveService {
   @OnEvent
   placeShown(shown) {
     this.showHelp = false
+  }
+
+  /** @param {(id: string) => Promise<void>} work */
+  async #save(work) {
+    const id = /** @type {DriveRow} */ (this.help).id
+    this.busy = true
+    const reply = await ReplyUtils.of(() => work(id))
+    this.notice = reply.message
+    await this.load()
+    this.busy = false
+    this.#tellWhen(reply.ok, id)
+  }
+
+  /**
+   * @param {boolean} saved
+   * @param {string} id
+   */
+  #tellWhen(saved, id) {
+    if (saved) this.#tell(id)
+  }
+
+  /** @param {string} id */
+  #tell(id) {
+    this.#showHelpFor(id)
+    const row = this.#driveOf(id)
+    /** @type {DriveShared} */
+    const change = { id, name: row.name, shared: row.shared, writable: row.writable }
+    this.applicationEventPublisher.publishEvent(change, false)
+  }
+
+  /** @param {string} id */
+  #showHelpFor(id) {
+    this.help = this.#driveOf(id)
+    this.access = this.help.writable ? DriveService._READ_WRITE : DriveService._READ_ONLY
+  }
+
+  /**
+   * @param {string} id
+   * @returns {DriveRow}
+   */
+  #driveOf(id) {
+    return /** @type {DriveRow} */ (this.rows.find((row) => row.id === id))
   }
 
   #build() {
@@ -175,23 +240,5 @@ export default class DriveService {
   #freeText(drive) {
     const free = SizeUtils.of(this.#bytesOf(drive.free_bytes))
     return `${free} free of ${SizeUtils.of(this.#bytesOf(drive.total_bytes))}`
-  }
-
-  /**
-   * @param {string} name
-   * @param {string} path
-   * @returns {string}
-   */
-  static _snippetOf(name, path) {
-    const bucket = DriveService._wordsOf(name).padEnd(DriveService._SHORTEST_BUCKET, '0')
-    return JSON.stringify({ path, bucket, access: 'read-only' }, null, 2)
-  }
-
-  /**
-   * @param {string} name
-   * @returns {string}
-   */
-  static _wordsOf(name) {
-    return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
   }
 }

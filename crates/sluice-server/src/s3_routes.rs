@@ -62,7 +62,7 @@ impl S3Routes {
     pub async fn buckets(State(state): Shared, method: Method) -> Answer {
         match method {
             Method::GET | Method::HEAD => {
-                Ok(Self::xml(Self::bucket_list_xml(state.catalog().buckets())))
+                Ok(Self::xml(Self::bucket_list_xml(&state.catalog().buckets())))
             }
             _ => Err(S3Error::NotImplemented),
         }
@@ -111,7 +111,7 @@ impl S3Routes {
         query: HashMap<String, String>,
         method: Method,
     ) -> Answer {
-        let drive = state.catalog().bucket(bucket)?.clone();
+        let drive = state.catalog().bucket(bucket)?;
         Self::supported(&query, &Self::BUCKET_SUBRESOURCES)?;
         Self::supported(&query, &Self::LIST_SUBRESOURCES)?;
         match (method == Method::HEAD, query.contains_key(Self::LOCATION)) {

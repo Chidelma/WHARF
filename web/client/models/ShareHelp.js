@@ -1,6 +1,5 @@
 /**
  * @typedef {Object} ShareHelp
- * @property {string} name
- * @property {string} path
+ * @property {string} id
  */
 export {}

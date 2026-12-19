@@ -22,8 +22,8 @@
 - **Sync pass**: one full round of scanning, listing, deciding and acting for a
   sync pair.
 
-- **Shared drive**: a drive listed in the server's `server.json`. The web
-  page opens it, and S3 apps reach it as one bucket.
+- **Shared drive**: a drive listed in the server's `server.json`, by hand or
+  with the **Share this drive** button. The web page opens it, and S3 apps reach it as one bucket.
 - **Connected bucket**: a bucket on another S3 service that the server can
   open, copy to and from, and mirror to.
 - **Mirror**: what the web page calls a sync pair: one shared drive copied in

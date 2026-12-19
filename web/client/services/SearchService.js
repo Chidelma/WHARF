@@ -1,4 +1,5 @@
-import { SearchUtils } from '/shared/utils/SearchUtils.js'
+import { ItemUtils } from '/shared/utils/ItemUtils.js'
+import { KindUtils } from '/shared/utils/KindUtils.js'
 
 @Service
 export default class SearchService {
@@ -69,7 +70,7 @@ export default class SearchService {
   @OnEvent
   folderWatched(watch) {
     this._place = watch
-    this.folderText = SearchUtils.scopeText(watch.path.split('/').at(-1))
+    this.folderText = SearchService._scopeText(watch.path.split('/').at(-1))
     this._stopWhenActive()
   }
 
@@ -86,9 +87,9 @@ export default class SearchService {
   }
 
   _start() {
-    const filters = SearchUtils.filtersOf(this.kind, this.date, this.size, Math.floor(Date.now() / SearchService._SECOND_MS))
+    const filters = SearchService._filtersOf(this.kind, this.date, this.size, Math.floor(Date.now() / SearchService._SECOND_MS))
     /** @type {SearchRequest} */
-    const request = SearchUtils.requestOf(this._place, this.scope, this.text, filters)
+    const request = SearchService._requestOf(this._place, this.scope, this.text, filters)
     this._query = request.query
     this.active = request.query !== ''
     this.searching = this.active
@@ -112,10 +113,10 @@ export default class SearchService {
 
   /** @param {SearchHit} hit */
   _take(hit) {
-    const drive = SearchUtils.driveOf(this._place)
-    this.results = [...this.results, ...SearchUtils.rowsOf(hit, drive, this._showHidden)]
+    const drive = SearchService._driveOf(this._place)
+    this.results = [...this.results, ...SearchService._rowsOf(hit, drive, this._showHidden)]
     this.searching = !hit.done
-    this.summary = SearchUtils.summaryOf(this.results.length, hit)
+    this.summary = SearchService._summaryOf(this.results.length, hit)
   }
 
   /**
@@ -124,5 +125,166 @@ export default class SearchService {
    */
   static _choiceOf(event) {
     return /** @type {HTMLSelectElement} */ (event.target).value
+  }
+
+  /**
+   * @param {string} kind
+   * @param {string} date
+   * @param {string} size
+   * @param {number} nowSeconds
+   * @returns {SearchFilters}
+   */
+  static _filtersOf(kind, date, size, nowSeconds) {
+    const sizes = SearchService._sizes()[size]
+    return {
+      kind: SearchService._kindParts()[kind].kind,
+      extensions: KindUtils.extensionsOf(SearchService._kindParts()[kind].icons),
+      after: SearchService._afterOf(SearchService._days()[date], nowSeconds),
+      min_bytes: sizes[0],
+      max_bytes: sizes[1],
+    }
+  }
+
+  /**
+   * @param {FolderWatch | null} place
+   * @param {string} scope
+   * @param {string} query
+   * @param {SearchFilters} filters
+   * @returns {SearchRequest}
+   */
+  static _requestOf(place, scope, query, filters) {
+    const known = SearchService._knownPlace(place)
+    const paths = [known.path, '']
+    return { drive: known.drive, path: paths[Number(scope === 'drive')], query: query.trim(), ...filters }
+  }
+
+  /**
+   * @param {FolderWatch | null} place
+   * @returns {string}
+   */
+  static _driveOf(place) {
+    return SearchService._knownPlace(place).drive
+  }
+
+  /**
+   * @param {SearchHit} hit
+   * @param {string} drive
+   * @param {boolean} showHidden
+   * @returns {SearchRow[]}
+   */
+  static _rowsOf(hit, drive, showHidden) {
+    const items = [hit.item].filter(Boolean)
+    const shown = items.filter((item) => SearchService._visible(/** @type {ItemView} */ (item), showHidden))
+    return shown.map((item) => SearchService._rowOf(/** @type {ItemView} */ (item), hit.folder, drive))
+  }
+
+  /**
+   * @param {number} count
+   * @param {SearchHit} hit
+   * @returns {string}
+   */
+  static _summaryOf(count, hit) {
+    const states = [SearchService._searchingText(count, hit.scanned), SearchService._foundText(count, hit.truncated)]
+    return states[Number(hit.done)]
+  }
+
+  /**
+   * @param {string} name
+   * @returns {string}
+   */
+  static _scopeText(name) {
+    return [`"${name}"`, 'this drive'][Number(name === '')]
+  }
+
+  /** @returns {Record<string, { kind: string, icons: string[] }>} */
+  static _kindParts() {
+    const file = 'file'
+    return {
+      any: { kind: '', icons: [] },
+      folder: { kind: 'folder', icons: [] },
+      image: { kind: file, icons: ['image'] },
+      video: { kind: file, icons: ['video'] },
+      audio: { kind: file, icons: ['audio'] },
+      document: { kind: file, icons: ['pdf', 'text'] },
+      code: { kind: file, icons: ['code'] },
+      archive: { kind: file, icons: ['archive'] },
+    }
+  }
+
+  /** @returns {Record<string, number>} */
+  static _days() {
+    return { any: 0, today: 1, week: 7, month: 30, year: 365 }
+  }
+
+  /** @returns {Record<string, number[]>} */
+  static _sizes() {
+    const megabyte = 1048576
+    const bigLine = 100 * megabyte
+    return { any: [0, 0], small: [0, megabyte], medium: [megabyte, bigLine], large: [bigLine, 0] }
+  }
+
+  /**
+   * @param {number} days
+   * @param {number} nowSeconds
+   * @returns {number}
+   */
+  static _afterOf(days, nowSeconds) {
+    const secondsPerDay = 86400
+    return [0, nowSeconds - days * secondsPerDay][Number(days > 0)]
+  }
+
+  /**
+   * @param {FolderWatch | null} place
+   * @returns {FolderWatch}
+   */
+  static _knownPlace(place) {
+    return place ?? { drive: '', path: '' }
+  }
+
+  /**
+   * @param {ItemView} item
+   * @param {boolean} showHidden
+   * @returns {boolean}
+   */
+  static _visible(item, showHidden) {
+    return showHidden || !item.hidden
+  }
+
+  /**
+   * @param {ItemView} item
+   * @param {string} folder
+   * @param {string} drive
+   * @returns {SearchRow}
+   */
+  static _rowOf(item, folder, drive) {
+    const places = [folder, 'Top of the drive']
+    return { row: ItemUtils.rowOf(item, folder, drive), parent: folder, where: places[Number(folder === '')] }
+  }
+
+  /**
+   * @param {number} count
+   * @param {number} scanned
+   * @returns {string}
+   */
+  static _searchingText(count, scanned) {
+    return `Searching... ${SearchService._countOf(count)} found in ${scanned.toLocaleString()} items`
+  }
+
+  /**
+   * @param {number} count
+   * @param {boolean} truncated
+   * @returns {string}
+   */
+  static _foundText(count, truncated) {
+    const endings = ['', '. The search stopped early: add words or filters to find more.']
+    return `${SearchService._countOf(count)} found${endings[Number(truncated)]}`
+  }
+
+  /**
+   * @param {number} count
+   * @returns {string}
+   */
+  static _countOf(count) {
+    return [`${count.toLocaleString()} items`, '1 item'][Number(count === 1)]
   }
 }

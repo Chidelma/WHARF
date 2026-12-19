@@ -471,4 +471,57 @@ export default class BrowseServiceTest {
     await browse.settled({ finished: 1 })
     Assert.equals(1, loads)
   }
+
+  /** @type {string[]} */
+  opens = []
+
+  async shared() {
+    this.opens = []
+    this.serverClient = { getItems: async (drive) => { this.opens.push(drive); return BrowseServiceTest.TOP } }
+    this.folderClient = {}
+    this.applicationEventPublisher = { publishEvent: () => true }
+    const browse = this.construct(BrowseService)
+    await browse.driveShared({ id: 'b2', name: 'HAVEN', shared: true, writable: true })
+    return browse
+  }
+
+  async testASharedDriveOpens() {
+    const browse = await this.shared()
+    Assert.equals('b2 HAVEN true', [browse.driveId, browse.driveName, browse.writable].join(' '))
+  }
+
+  async testStoppingADriveReadsTheOpenFolderAgain() {
+    const browse = await this.shared()
+    await browse.driveShared({ id: 'b2', name: 'HAVEN', shared: false, writable: false })
+    Assert.equals('b2,b2', this.opens.join(','))
+  }
+
+  async refusedFolder() {
+    const browse = await this.shared()
+    browse.serverClient = { getItems: async () => { throw { status: 404 } } }
+    await browse.driveShared({ id: 'b2', name: 'HAVEN', shared: false, writable: false })
+    return browse
+  }
+
+  async testARefusedFolderSaysSo() {
+    Assert.equals(true, (await this.refusedFolder()).message.startsWith('This folder cannot be opened'))
+  }
+
+  async testARefusedFolderShowsNoItems() {
+    Assert.equals(0, (await this.refusedFolder()).rows.length)
+  }
+
+  async testStoppingAnotherDriveChangesNothing() {
+    const browse = await this.shared()
+    await browse.driveShared({ id: 'c3', name: 'Archive', shared: false, writable: false })
+    Assert.equals('b2', this.opens.join(','))
+  }
+
+  async testGoingBackToAReadOnlyDriveStopsChanges() {
+    const browse = await this.shared()
+    await browse.openDrive(null, 'c3', 'Archive', false)
+    await browse.openDrive(null, 'b2', 'HAVEN', true)
+    await browse.back()
+    Assert.equals('c3 false', `${browse.driveId} ${browse.writable}`)
+  }
 }

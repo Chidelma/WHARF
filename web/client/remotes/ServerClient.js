@@ -10,6 +10,21 @@ export default class ServerClient {
 
   /**
    * @param {string} drive
+   * @param {ShareRequest} body
+   * @returns {Promise<void>}
+   */
+  @PostRequest("/api/drives/{drive}/share")
+  async shareDrive(@PathVariable("drive") drive, @RequestBody body) {}
+
+  /**
+   * @param {string} drive
+   * @returns {Promise<void>}
+   */
+  @DeleteRequest("/api/drives/{drive}/share")
+  async stopSharing(@PathVariable("drive") drive) {}
+
+  /**
+   * @param {string} drive
    * @param {string} path
    * @returns {Promise<FolderView | void>}
    */

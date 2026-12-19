@@ -21,11 +21,12 @@ described in [docs/architecture.md](docs/architecture.md).
 
 ## Using Sluice
 
-1. List the drives to share in `server.json` (see **Building** below), and
-   start `sluice-server`.
+1. Start `sluice-server`.
 2. Open the address it prints in a browser. The sidebar lists every drive of
    the server's computer under **Internal**, **External** and **Network**,
-   and the buckets under **Buckets**; shared drives open like folders in
+   and the buckets under **Buckets**. Click a drive that is not shared and
+   press **Share this drive** to open it to everyone who can reach the
+   server (see **Building** below). Shared drives open like folders in
    Finder or File Explorer. Drag files in to upload them, and use the menus to copy, move,
    rename, preview, search and download. Right-click an item, or the empty
    area, for the menu: Open, Open in new tab, Download, New folder, Cut,
@@ -79,13 +80,14 @@ the container:
 ```
 
 - Mount each drive to share into the container, and list it in
-  `shared_drives` by its path inside the container. The user `sluice` (id
+  `shared_drives` by its path inside the container, or share it with the
+  **Share this drive** button. The user `sluice` (id
   10001) must be able to read it, and write to a read-write drive.
 - `hosts` lists the names and addresses you type in the browser to reach
   Sluice. Sluice refuses other names, which protects it from DNS rebinding.
 - `admin_from` lists the addresses or networks (such as `192.168.1.0/24`)
-  whose browsers may change settings: connect and disconnect buckets, and
-  start, pause, stop or restore mirrors. Everyone else can still browse and
+  whose browsers may change settings: share drives, connect and disconnect
+  buckets, and start, pause, stop or restore mirrors. Everyone else can still browse and
   copy. A browser on the server itself always may. Sluice does not start when
   an entry is not an address or a network.
 - Inside the container, Sluice listens on every address (`0.0.0.0`). Outside
@@ -296,9 +298,18 @@ rebuilds the DuVay files from the pinned commit. To try it:
 cargo run -p sluice-server -- --web web/dist/web --listen 127.0.0.1:8080
 ```
 
-The server lists every drive of its machine. Which drives are shared, and
-the bucket name each one has for S3 tools, is set in `server.json` in the
-Sluice settings folder (`--config` names another file):
+The server lists every drive of its machine. To share one, open the page on
+the server itself (or from an address in `admin_from`), click the drive,
+choose **Read only** or **Read and write**, and press **Share this drive**.
+It opens at once, and S3 tools see it as a bucket named after the drive.
+The **Sharing** button on a shared drive changes the access or stops
+sharing; a mirrored drive must have its mirror stopped first. Everyone who
+can reach the server can use a shared drive, so think twice before you share
+the system disk.
+
+The shared drives are saved in `server.json` in the Sluice settings folder
+(`--config` names another file). You can also edit the file by hand and
+restart the server:
 
 ```json
 {

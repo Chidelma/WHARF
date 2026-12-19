@@ -1,18 +1,84 @@
 use std::fs;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
+use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use sluice_volumes::Volume;
 
-use crate::{BrowseError, DriveAccess, DriveKey, DriveView, ServerConfig, SharedDrive};
+use crate::{
+    AdminNetwork, BrowseError, BucketNamer, ConfigFile, DriveAccess, DriveKey, DriveView,
+    ServerConfig, SharedDrive,
+};
 
 pub struct DriveCatalog {
-    config: ServerConfig,
+    drives: RwLock<Vec<SharedDrive>>,
+    admin_from: Vec<AdminNetwork>,
+    config: Option<PathBuf>,
 }
 
 impl DriveCatalog {
+    const NO_FILE: &'static str = "This server has no settings file to save shared drives in.";
+
     pub fn new(config: ServerConfig) -> Self {
-        Self { config }
+        Self {
+            drives: RwLock::new(config.shared_drives),
+            admin_from: config.admin_from,
+            config: None,
+        }
+    }
+
+    pub fn with_file(self, path: PathBuf) -> Self {
+        Self {
+            config: Some(path),
+            ..self
+        }
+    }
+
+    pub fn share(&self, volume: &Volume, access: DriveAccess) -> Result<(), BrowseError> {
+        let mut drives = self.write();
+        let drive = SharedDrive {
+            path: volume.path.clone(),
+            bucket: Self::bucket_for(volume, &drives),
+            access,
+        };
+        self.change(&mut drives, &|kept| Self::place(kept, &drive))
+    }
+
+    pub fn stop_sharing(&self, id: &str) -> Result<(), BrowseError> {
+        let path = self.shared_root(id)?;
+        let mut drives = self.write();
+        self.change(&mut drives, &|kept| kept.retain(|drive| drive.path != path))
+    }
+
+    fn change(
+        &self,
+        drives: &mut Vec<SharedDrive>,
+        change: &dyn Fn(&mut Vec<SharedDrive>),
+    ) -> Result<(), BrowseError> {
+        let path = self
+            .config
+            .as_ref()
+            .ok_or_else(|| BrowseError::BadSetting(String::from(Self::NO_FILE)))?;
+        ConfigFile::change_drives(path, change)?;
+        change(drives);
+        Ok(())
+    }
+
+    fn place(drives: &mut Vec<SharedDrive>, drive: &SharedDrive) {
+        let end = drives.len();
+        let spot = drives
+            .iter()
+            .position(|kept| kept.path == drive.path)
+            .unwrap_or(end);
+        drives.splice(spot..end.min(spot + 1), [drive.clone()]);
+    }
+
+    fn bucket_for(volume: &Volume, drives: &[SharedDrive]) -> String {
+        drives
+            .iter()
+            .find(|drive| drive.path == volume.path)
+            .map(|drive| drive.bucket.clone())
+            .unwrap_or_else(|| BucketNamer::free_name(&volume.name, drives))
     }
 
     pub fn may_change_settings(&self, address: IpAddr) -> bool {
@@ -21,8 +87,7 @@ impl DriveCatalog {
     }
 
     fn listed_admin(&self, address: IpAddr) -> bool {
-        self.config
-            .admin_from
+        self.admin_from
             .iter()
             .any(|network| network.contains(address))
     }
@@ -35,13 +100,13 @@ impl DriveCatalog {
     }
 
     pub fn shared_root(&self, id: &str) -> Result<PathBuf, BrowseError> {
-        self.shared(id).map(|drive| drive.path.clone())
+        self.shared(id).map(|drive| drive.path)
     }
 
     pub fn writable_root(&self, id: &str) -> Result<PathBuf, BrowseError> {
         let drive = self.shared(id)?;
-        Self::check_writable(drive)?;
-        Ok(drive.path.clone())
+        Self::check_writable(&drive)?;
+        Ok(drive.path)
     }
 
     pub fn name_of(&self, id: &str) -> Result<String, BrowseError> {
@@ -53,28 +118,27 @@ impl DriveCatalog {
         Ok(name.unwrap_or_else(|| drive.bucket.clone()))
     }
 
-    pub fn buckets(&self) -> &[SharedDrive] {
-        &self.config.shared_drives
+    pub fn buckets(&self) -> Vec<SharedDrive> {
+        self.read().clone()
     }
 
-    pub fn bucket(&self, name: &str) -> Result<&SharedDrive, BrowseError> {
-        self.config
-            .shared_drives
+    pub fn bucket(&self, name: &str) -> Result<SharedDrive, BrowseError> {
+        self.read()
             .iter()
             .find(|drive| drive.bucket == name)
+            .cloned()
             .ok_or(BrowseError::NotShared)
     }
 
-    pub fn writable_bucket(&self, name: &str) -> Result<&SharedDrive, BrowseError> {
+    pub fn writable_bucket(&self, name: &str) -> Result<SharedDrive, BrowseError> {
         let drive = self.bucket(name)?;
-        Self::check_writable(drive)?;
+        Self::check_writable(&drive)?;
         Ok(drive)
     }
 
     pub fn id_of(&self, path: &Path) -> String {
         let real = Self::real(path);
-        self.config
-            .shared_drives
+        self.buckets()
             .iter()
             .find(|drive| Self::real(&drive.path) == real)
             .map_or_else(|| DriveKey::of(path), |drive| DriveKey::of(&drive.path))
@@ -84,11 +148,11 @@ impl DriveCatalog {
         fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
     }
 
-    fn shared(&self, id: &str) -> Result<&SharedDrive, BrowseError> {
-        self.config
-            .shared_drives
+    fn shared(&self, id: &str) -> Result<SharedDrive, BrowseError> {
+        self.read()
             .iter()
             .find(|drive| DriveKey::of(&drive.path) == id)
+            .cloned()
             .ok_or(BrowseError::NotShared)
     }
 
@@ -113,16 +177,24 @@ impl DriveCatalog {
     }
 
     fn is_writable(&self, path: &Path) -> bool {
-        self.config
-            .shared_drives
+        self.read()
             .iter()
             .any(|drive| drive.path == path && drive.access == DriveAccess::ReadWrite)
     }
 
     fn is_shared(&self, path: &Path) -> bool {
-        self.config
-            .shared_drives
-            .iter()
-            .any(|drive| drive.path == path)
+        self.read().iter().any(|drive| drive.path == path)
+    }
+
+    fn read(&self) -> RwLockReadGuard<'_, Vec<SharedDrive>> {
+        self.drives
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn write(&self) -> RwLockWriteGuard<'_, Vec<SharedDrive>> {
+        self.drives
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }

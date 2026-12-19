@@ -70,8 +70,8 @@ Connection and bucket creation.
 
 Nobody signs in, so the settings (which drives are shared, read-only or
 read-write, bucket names, connected buckets) can be changed only from the
-server machine itself: the config file, or the settings page opened at
-`127.0.0.1`. Everyone on the VPN can browse and change files on shared
+server machine itself (the config file, or the web page opened at
+`127.0.0.1`) or from an address listed in `admin_from`. Everyone on the VPN can browse and change files on shared
 read-write drives.
 
 ## Security without sign-in
@@ -142,6 +142,7 @@ page files only.
 | W15 Account buckets | Show every bucket of every AWS profile without a connect step (owner's choice "Show all automatically", 2026-12-19). Done: the server lists each profile's buckets at start, every minute and on **Check again** (`POST /api/buckets/refresh`), with the profile's `region` and `endpoint_url`; these buckets open, copy and mirror like connected ones but cannot be disconnected; a bucket connected by hand wins over the same bucket from a profile; a profile that fails is shown with the reason. |
 | W16 Sidebar by kind | Sidebar sections Internal, External, Network and Buckets; no Mirrors section, the mirror shows on its drive and bucket (owner's request, 2026-12-19). Done: drives grouped by kind (empty kinds hidden); a mirrored drive reads `HAVEN (Mirrored - <bucket>)` with the mirror state and its buttons under it; the bucket reads `<bucket> (Mirror of HAVEN)` and carries **Restore…** when the drive is gone; **Mirror to a bucket** on each shared drive without a mirror starts one.; the empty Favorites section is removed (owner's request, 2026-12-19) |
 | W17 Full right-click menu | Every option in the right-click menu, with the ones that do not apply greyed out (owner's request, 2026-12-19). Done: one menu for items and the empty area; Paste on a file pastes into the current folder, on a folder into that folder; the arrow keys and the first focus skip greyed-out options; the menu stays inside the window and scrolls when the window is very short. |
+| W19 Share this drive | Share a drive from the page without a restart (owner's request, 2026-12-19). Done: `POST /api/drives/{id}/share` with `access` shares a listed drive or changes its access, and `DELETE` stops sharing (refused while a mirror uses the drive); both only from the server itself or `admin_from`; the change is saved in `server.json` first and keeps entries added to the file by hand; the bucket name is made from the drive name; internal disks show a warning. |
 
 Not in the first version: storage spread over several disks, object
 versions, policy files, `bucket.host` addresses, mounting new network

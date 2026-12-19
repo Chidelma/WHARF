@@ -17,13 +17,16 @@
                 </button>
               </logic>
               <logic else>
-                <button type="button" class="finder-drive-open finder-drive-unshared" :data-place="row.id" on:click="drive.explain(row.name, row.path)">
+                <button type="button" class="finder-drive-open finder-drive-unshared" :data-place="row.id" on:click="drive.explain(row.id)">
                   <w-storage-meter :label="row.label" :value="row.usedBytes" :max="row.totalBytes" :value-text="row.spaceText"></w-storage-meter>
                   <span class="finder-drive-kind">{row.detailText}</span>
                 </button>
               </logic>
+              <logic :if="bucket.local && row.shared">
+                <button type="button" class="finder-add finder-drive-tool" :aria-label="'Sharing of ' + row.name" title="Sharing" on:click="drive.explain(row.id)"><w-svg-icon path="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05A4.22 4.22 0 0 1 17 16.5V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"></w-svg-icon></button>
+              </logic>
               <logic :if="mirror.local && row.canMirror">
-                <button type="button" class="finder-add finder-mirror-start" :aria-label="'Mirror ' + row.name + ' to a bucket'" title="Mirror to a bucket" on:click="mirror.startMirror(row.id)"><w-svg-icon path="M4 4h7v7H4zm9 9h7v7h-7zM6.5 13H9v3h4v2H7.5a1 1 0 0 1-1-1zm11-2H15V8h-4V6h5.5a1 1 0 0 1 1 1z"></w-svg-icon></button>
+                <button type="button" class="finder-add finder-drive-tool finder-mirror-start" :aria-label="'Mirror ' + row.name + ' to a bucket'" title="Mirror to a bucket" on:click="mirror.startMirror(row.id)"><w-svg-icon path="M4 4h7v7H4zm9 9h7v7h-7zM6.5 13H9v3h4v2H7.5a1 1 0 0 1-1-1zm11-2H15V8h-4V6h5.5a1 1 0 0 1 1 1z"></w-svg-icon></button>
               </logic>
               <logic :if="row.mirrored">
                 <div class="finder-mirror" :data-tone="row.mirror.tone">

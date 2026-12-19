@@ -24,6 +24,7 @@
 .finder-add:hover, .finder-remove:hover { background: var(--w-hover); color: inherit; }
 .finder-add:focus-visible, .finder-remove:focus-visible { outline: 2px solid var(--w-primary); outline-offset: 2px; }
 .finder-add w-svg-icon, .finder-remove w-svg-icon { width: 18px; height: 18px; }
+.finder-add svg, .finder-remove svg { display: block; width: 18px; height: 18px; fill: currentColor; }
 .finder-bucket { flex-direction: row; flex-wrap: wrap; align-items: center; }
 .finder-bucket .finder-drive-open { flex: 1; min-width: 0; }
 .finder-bucket .finder-remove { flex: none; opacity: 0; }
@@ -57,6 +58,7 @@
 .finder-drive .finder-mirror { padding: 0 0.5rem 0.25rem; }
 .finder-drive .finder-mirror:hover { background: transparent; }
 .finder-mirror-short { flex: 1 0 100%; }
-.finder-mirror-start { position: absolute; inset-block-start: 0.375rem; inset-inline-end: 0.25rem; opacity: 0; }
-.finder-drive:hover .finder-mirror-start, .finder-mirror-start:focus-visible { opacity: 1; }
-@media (hover: none) { .finder-mirror-start { opacity: 1; } }
+.finder-drive-tool { position: absolute; inset-block-start: 0.375rem; inset-inline-end: 0.25rem; opacity: 0; }
+.finder-mirror-start { inset-inline-end: 2.125rem; }
+.finder-drive:hover .finder-drive-tool, .finder-drive-tool:focus-visible { opacity: 1; }
+@media (hover: none) { .finder-drive-tool { inset-block-start: 0; inset-inline-end: 0; opacity: 1; } .finder-mirror-start { inset-inline-end: 44px; } .finder-drive:has(.finder-drive-tool) .finder-drive-open { padding-inline-end: 96px; } }

@@ -32,7 +32,7 @@ impl ObjectCall {
     }
 
     pub fn readable(&self, bucket: &str) -> Result<SharedDrive, S3Error> {
-        Ok(self.state.catalog().bucket(bucket)?.clone())
+        Ok(self.state.catalog().bucket(bucket)?)
     }
 
     pub fn writable_root(&self) -> Result<DriveRoot, S3Error> {

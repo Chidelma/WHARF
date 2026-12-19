@@ -35,7 +35,7 @@ export default class ShellServiceTest {
 
   async testShareHelpShowsTheFolderPane() {
     const shell = this.shell()
-    shell.shareHelp({ name: 'HAVEN', path: '/Volumes/HAVEN' })
+    shell.shareHelp({ id: 'b2' })
     Assert.equals(false, shell.showPlaces)
   }
 
