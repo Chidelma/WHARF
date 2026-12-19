@@ -1,7 +1,7 @@
 use std::fs;
 
 use sluice_files::{
-    ClashRule, DriveRoot, FileError, TransferAction, TransferPlan, TransferProgress,
+    ClashRule, DiskSource, DriveRoot, FileError, TransferAction, TransferPlan, TransferProgress,
     TransferRunner, TrashBin,
 };
 use tempfile::TempDir;
@@ -37,6 +37,7 @@ fn run(root: &DriveRoot, action: TransferAction, plan: &TransferPlan) -> Transfe
     let progress = TransferProgress::default();
     let runner = TransferRunner {
         root,
+        source: &DiskSource,
         progress: &progress,
         now: NOW,
     };
@@ -158,6 +159,7 @@ fn cancelled_copy_stops() {
     progress.cancel();
     let runner = TransferRunner {
         root: &root,
+        source: &DiskSource,
         progress: &progress,
         now: NOW,
     };
@@ -175,6 +177,7 @@ fn cancelled_copy_leaves_nothing_behind() {
     progress.cancel();
     let runner = TransferRunner {
         root: &root,
+        source: &DiskSource,
         progress: &progress,
         now: NOW,
     };

@@ -3,12 +3,13 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use crate::{
-    DriveRoot, FileError, TransferAction, TransferPlan, TransferProgress, TransferStep, TrashBin,
-    TreeCopier,
+    CopySource, DriveRoot, FileError, TransferAction, TransferPlan, TransferProgress, TransferStep,
+    TrashBin, TreeCopier,
 };
 
 pub struct TransferRunner<'a> {
     pub root: &'a DriveRoot,
+    pub source: &'a dyn CopySource,
     pub progress: &'a TransferProgress,
     pub now: u64,
 }
@@ -18,7 +19,7 @@ impl TransferRunner<'_> {
         let total = plan
             .steps
             .iter()
-            .map(|step| TreeCopier::size_of(&step.source.full()))
+            .map(|step| self.source.size_of(&step.source.full()))
             .sum();
         self.progress.set_total(total);
         for step in &plan.steps {
@@ -35,10 +36,15 @@ impl TransferRunner<'_> {
     ) -> Result<(), FileError> {
         self.make_room(step, folder)?;
         match action {
-            TransferAction::Copy => {
-                TreeCopier::copy(&step.source.full(), folder, &step.name, self.progress)
-            }
+            TransferAction::Copy => self.copier().copy(&step.source.full(), folder, &step.name),
             TransferAction::Move => self.move_step(step, folder),
+        }
+    }
+
+    fn copier(&self) -> TreeCopier<'_> {
+        TreeCopier {
+            source: self.source,
+            progress: self.progress,
         }
     }
 
@@ -58,7 +64,7 @@ impl TransferRunner<'_> {
 
     fn move_step(&self, step: &TransferStep, folder: &Path) -> Result<(), FileError> {
         let target = folder.join(&step.name);
-        let size = TreeCopier::size_of(&step.source.full());
+        let size = self.source.size_of(&step.source.full());
         let renamed = fs::rename(step.source.full(), &target);
         self.after_rename(renamed, step, folder, size)
     }
@@ -85,7 +91,8 @@ impl TransferRunner<'_> {
     }
 
     fn copy_then_remove(&self, step: &TransferStep, folder: &Path) -> Result<(), FileError> {
-        TreeCopier::copy(&step.source.full(), folder, &step.name, self.progress)?;
+        self.copier()
+            .copy(&step.source.full(), folder, &step.name)?;
         let source = step.source.full();
         let folder_source = source.is_dir();
         Ok(Self::remove(&source, folder_source)?)

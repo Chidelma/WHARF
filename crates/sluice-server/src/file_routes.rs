@@ -7,11 +7,11 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use futures_util::Stream;
-use sluice_files::{DriveRoot, TransferAction, TransferPlan, TransferRunner, TrashRecord};
+use sluice_files::{DriveRoot, TransferAction, TransferRunner, TrashRecord};
 
 use crate::{
     BlockingWork, BrowseError, Clock, FileChanges, Job, JobList, JobView, NameRequest, PathsAnswer,
-    PathsRequest, RestoreRequest, ServerState, TransferRequest,
+    PathsRequest, RestoreRequest, ServerState, Transfer, TransferRequest,
 };
 
 pub struct FileRoutes;
@@ -84,12 +84,13 @@ impl FileRoutes {
     ) -> Result<(StatusCode, Json<JobView>), BrowseError> {
         let root = DriveRoot::open(&state.catalog().writable_root(&id)?)?;
         let planned = root.clone();
-        let action = request.action;
+        let library = state.archives();
         let title = Self::title_of(&request);
-        let plan = BlockingWork::run(move || Self::plan(&planned, request)).await?;
+        let transfer =
+            BlockingWork::run(move || Transfer::plan(&planned, library, &request)).await?;
         let job = state.jobs().start(title);
         let view = job.view();
-        tokio::task::spawn_blocking(move || Self::run(&root, action, &plan, &job));
+        tokio::task::spawn_blocking(move || Self::run(&root, &transfer, &job));
         Ok((StatusCode::ACCEPTED, Json(view)))
     }
 
@@ -149,23 +150,14 @@ impl FileRoutes {
         }
     }
 
-    fn plan(root: &DriveRoot, request: TransferRequest) -> Result<TransferPlan, BrowseError> {
-        let sources = request
-            .paths
-            .iter()
-            .map(|path| root.item(path))
-            .collect::<Result<Vec<_>, _>>()?;
-        let folder = root.folder(&request.to)?;
-        Ok(TransferPlan::make(sources, folder, request.clash)?)
-    }
-
-    fn run(root: &DriveRoot, action: TransferAction, plan: &TransferPlan, job: &Job) {
+    fn run(root: &DriveRoot, transfer: &Transfer, job: &Job) {
         let runner = TransferRunner {
             root,
+            source: transfer.source.as_ref(),
             progress: &job.progress,
             now: Clock::now_seconds(),
         };
-        job.finish(runner.run(action, plan));
+        job.finish(runner.run(transfer.action, &transfer.plan));
     }
 
     fn title_of(request: &TransferRequest) -> String {

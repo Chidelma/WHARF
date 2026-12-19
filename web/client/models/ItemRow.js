@@ -4,6 +4,7 @@
  * @property {string} path
  * @property {boolean} selected
  * @property {boolean} folder
+ * @property {boolean} opens
  * @property {string} kindText
  * @property {string} icon
  * @property {string} iconPath

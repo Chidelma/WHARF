@@ -7,7 +7,7 @@ export default class ItemMenuServiceTest {
   targets = []
   focused = ''
 
-  static ROW = { name: 'notes.txt', path: 'Docs/notes.txt', folder: false, downloadUrl: '/download' }
+  static ROW = { name: 'notes.txt', path: 'Docs/notes.txt', folder: false, opens: false, downloadUrl: '/download' }
 
   menu() {
     this.targets = []
@@ -43,6 +43,12 @@ export default class ItemMenuServiceTest {
     const target = items[index]
     target.closest = () => menu
     return { target }
+  }
+
+  async testTheMenuKnowsThatAnArchiveOpens() {
+    const menu = this.menu()
+    menu.openOnItem(this.click(10, 10), { ...ItemMenuServiceTest.ROW, opens: true })
+    Assert.equals('true false', `${menu.opens} ${menu.onFolderItem}`)
   }
 
   async testStartsClosed() {

@@ -5,5 +5,6 @@
  * @property {number} size_bytes
  * @property {number | null} modified_seconds
  * @property {boolean} hidden
+ * @property {boolean} opens
  */
 export {}

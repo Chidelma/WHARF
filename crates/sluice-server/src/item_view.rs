@@ -9,4 +9,5 @@ pub struct ItemView {
     pub size_bytes: u64,
     pub modified_seconds: Option<u64>,
     pub hidden: bool,
+    pub opens: bool,
 }

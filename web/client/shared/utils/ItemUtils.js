@@ -185,6 +185,7 @@ export class ItemUtils {
       dropZone: UploadUtils.zoneOf(drive, [parent, path][Number(folder)]),
       selected: false,
       folder,
+      opens: [folder, item.opens].some(Boolean),
       kindText: kind.text,
       icon: kind.icon,
       iconPath: KindUtils.pathOf(kind.icon),

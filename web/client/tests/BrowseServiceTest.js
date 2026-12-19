@@ -53,6 +53,46 @@ export default class BrowseServiceTest {
     ],
   }
 
+  static ARCHIVE = {
+    path: 'files.zip',
+    truncated: false,
+    read_only: true,
+    items: [{ name: 'notes.txt', kind: 'file', size_bytes: 5, modified_seconds: 0, hidden: false, opens: false }],
+  }
+  static WITH_ARCHIVE = {
+    path: '',
+    truncated: false,
+    read_only: false,
+    items: [{ name: 'files.zip', kind: 'file', size_bytes: 500, modified_seconds: 0, hidden: false, opens: true }],
+  }
+
+  async openedWithArchive() {
+    this.serverClient = { getItems: async (drive, path) => (path === 'files.zip' ? BrowseServiceTest.ARCHIVE : BrowseServiceTest.WITH_ARCHIVE) }
+    this.folderClient = {}
+    this.applicationEventPublisher = { publishEvent: () => true }
+    const browse = this.construct(BrowseService)
+    await browse.openDrive(null, 'a1', 'Files', true)
+    return browse
+  }
+
+  async testAnArchiveIsAFileThatOpens() {
+    const browse = await this.openedWithArchive()
+    Assert.equals([false, true, 'ZIP archive'].join(), [browse.rows[0].folder, browse.rows[0].opens, browse.rows[0].kindText].join())
+  }
+
+  async testAnOpenArchiveShowsItsFilesAndCannotChange() {
+    const browse = await this.openedWithArchive()
+    await browse.openItem(null, browse.rows[0].name, browse.rows[0].opens)
+    Assert.equals('files.zip notes.txt false', `${browse.path} ${browse.rows[0].name} ${browse.writable}`)
+  }
+
+  async testLeavingAnArchiveAllowsChangesAgain() {
+    const browse = await this.openedWithArchive()
+    await browse.openItem(null, 'files.zip', true)
+    await browse.back()
+    Assert.equals(true, browse.writable)
+  }
+
   async opened() {
     this.serverClient = { getItems: async (drive, path) => (path === 'Photos' ? BrowseServiceTest.PHOTOS : BrowseServiceTest.TOP) }
     this.folderClient = {}

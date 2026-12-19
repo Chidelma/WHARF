@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::Path as FilePath;
 use std::sync::Arc;
 
 use axum::Json;
@@ -9,8 +9,8 @@ use tower::ServiceExt;
 use tower_http::services::ServeFile;
 
 use crate::{
-    BrowseError, BucketBoard, BucketRoutes, DriveFile, FileQuery, PreviewHeaders, ServerState,
-    TextReader, TextView,
+    ArchivePlace, ArchiveRoutes, BlockingWork, BrowseError, BucketBoard, BucketRoutes, DriveFile,
+    FileQuery, PreviewHeaders, ServerState, TextReader, TextView,
 };
 
 pub struct PreviewRoutes;
@@ -45,7 +45,22 @@ impl PreviewRoutes {
         query: &FileQuery,
         request: Request,
     ) -> Result<Response, BrowseError> {
-        let file = Self::file_of(state, id, &query.path)?;
+        let root = state.catalog().shared_root(id)?;
+        match ArchivePlace::find_inside(&root, &query.path)? {
+            Some(place) => {
+                let library = state.archives();
+                ArchiveRoutes::file(library, place, request.headers(), query.download).await
+            }
+            None => Self::plain_file(&root, query, request).await,
+        }
+    }
+
+    async fn plain_file(
+        root: &FilePath,
+        query: &FileQuery,
+        request: Request,
+    ) -> Result<Response, BrowseError> {
+        let file = DriveFile::resolve(root, &query.path)?;
         let served = ServeFile::new(&file).oneshot(request).await;
         let mut response = served
             .map_err(|error| BrowseError::Unreadable(error.to_string()))?
@@ -59,14 +74,16 @@ impl PreviewRoutes {
         id: &str,
         path: &str,
     ) -> Result<Json<TextView>, BrowseError> {
-        let file = Self::file_of(state, id, path)?;
-        let reading = tokio::task::spawn_blocking(move || TextReader::read(&file)).await;
-        let view = reading.map_err(|error| BrowseError::Unreadable(error.to_string()))??;
+        let root = state.catalog().shared_root(id)?;
+        let view = match ArchivePlace::find_inside(&root, path)? {
+            Some(place) => ArchiveRoutes::text(state.archives(), place).await?,
+            None => Self::plain_text(&root, path).await?,
+        };
         Ok(Json(view))
     }
 
-    fn file_of(state: &ServerState, id: &str, path: &str) -> Result<PathBuf, BrowseError> {
-        let root = state.catalog().shared_root(id)?;
-        DriveFile::resolve(&root, path)
+    async fn plain_text(root: &FilePath, path: &str) -> Result<TextView, BrowseError> {
+        let file = DriveFile::resolve(root, path)?;
+        BlockingWork::run(move || TextReader::read(&file)).await
     }
 }

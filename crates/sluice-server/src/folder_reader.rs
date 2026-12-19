@@ -2,6 +2,7 @@ use std::fs::{self, DirEntry, Metadata};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
+use sluice_archives::ArchiveLibrary;
 use sluice_files::ItemName;
 
 use crate::{BrowseError, DriveFolder, FolderView, ItemKind, ItemView};
@@ -24,6 +25,7 @@ impl FolderReader {
             path: path.to_string(),
             items,
             truncated,
+            read_only: false,
         })
     }
 
@@ -42,6 +44,7 @@ impl FolderReader {
     pub fn view(name: String, metadata: &Metadata) -> Option<ItemView> {
         Self::kind_of(metadata).map(|kind| ItemView {
             hidden: name.starts_with(Self::HIDDEN_START),
+            opens: kind == ItemKind::File && ArchiveLibrary::opens(&name),
             name,
             kind,
             size_bytes: metadata.len(),

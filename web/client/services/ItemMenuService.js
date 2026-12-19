@@ -10,7 +10,7 @@ export default class ItemMenuService {
   static _EDGE = 8
   static _MENU = '.finder-context'
   static _ITEMS = '.finder-context-item:not(:disabled)'
-  static _NO_ROW = /** @type {ItemRow} */ ({ name: '', path: '', folder: false, downloadUrl: '' })
+  static _NO_ROW = /** @type {ItemRow} */ ({ name: '', path: '', folder: false, opens: false, downloadUrl: '' })
   static _CHOSEN = '.finder-browser [aria-selected="true"]'
 
   applicationEventPublisher
@@ -18,6 +18,7 @@ export default class ItemMenuService {
   place = ''
   onItem = false
   onFolderItem = false
+  opens = false
   itemName = ''
   itemPath = ''
   downloadUrl = ''
@@ -70,6 +71,7 @@ export default class ItemMenuService {
   _take(onItem, row) {
     this.onItem = onItem
     this.onFolderItem = row.folder
+    this.opens = row.opens
     this.itemName = row.name
     this.itemPath = row.path
     this.downloadUrl = row.downloadUrl

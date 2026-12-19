@@ -14,8 +14,9 @@ use sluice_core::RelativePath;
 use sluice_s3::{ByteStream, RemoteEntry, RemoteStore};
 
 use crate::{
-    BrowseError, BucketRequest, BucketView, FileQuery, FolderView, ItemKind, ItemView, LocalOnly,
-    PeerAddress, PreviewHeaders, RemoteProblem, ServerState, SettingsView, TextReader, TextView,
+    BrowseError, BucketRequest, BucketView, ContentType, FileQuery, FolderView, ItemKind, ItemView,
+    LocalOnly, PeerAddress, PreviewHeaders, RemoteProblem, ServerState, SettingsView, TextReader,
+    TextView,
 };
 
 pub struct BucketRoutes;
@@ -30,7 +31,6 @@ impl BucketRoutes {
     const BYTES: &'static str = "bytes";
     const MIRROR_USES: &'static str =
         "A mirror uses this bucket. Stop the mirror first, then disconnect the bucket";
-    const UNKNOWN_TYPE: &'static str = "application/octet-stream";
 
     pub async fn list(State(state): Shared) -> Json<Vec<BucketView>> {
         Json(state.buckets().views())
@@ -87,6 +87,7 @@ impl BucketRoutes {
             path: path.to_string(),
             items: folder.entries.into_iter().map(Self::item_of).collect(),
             truncated: folder.truncated,
+            read_only: false,
         }))
     }
 
@@ -107,7 +108,7 @@ impl BucketRoutes {
         Self::set_headers(&mut response, opened.length, opened.content_range);
         response
             .headers_mut()
-            .insert(CONTENT_TYPE, Self::type_of(&query.path));
+            .insert(CONTENT_TYPE, ContentType::of(&query.path));
         PreviewHeaders::apply(
             response.headers_mut(),
             FilePath::new(&query.path),
@@ -211,18 +212,13 @@ impl BucketRoutes {
             [StatusCode::OK, StatusCode::PARTIAL_CONTENT][usize::from(partial)];
     }
 
-    fn type_of(path: &str) -> HeaderValue {
-        let guess = mime_guess::from_path(path).first_or_octet_stream();
-        HeaderValue::from_str(guess.essence_str())
-            .unwrap_or(HeaderValue::from_static(Self::UNKNOWN_TYPE))
-    }
-
     fn item_of(entry: RemoteEntry) -> ItemView {
         ItemView {
             hidden: entry.name.starts_with(Self::HIDDEN_START),
             kind: [ItemKind::File, ItemKind::Folder][usize::from(entry.folder)],
             size_bytes: entry.size,
             modified_seconds: entry.modified_seconds,
+            opens: false,
             name: entry.name,
         }
     }

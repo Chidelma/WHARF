@@ -1,9 +1,12 @@
 mod clash_rule;
+mod copy_source;
+mod disk_source;
 mod drive_root;
 mod file_error;
 mod free_name;
 mod item_name;
 mod item_path;
+mod progress_file;
 mod transfer_action;
 mod transfer_plan;
 mod transfer_progress;
@@ -17,11 +20,14 @@ mod upload_key;
 mod upload_start;
 
 pub use clash_rule::ClashRule;
+pub use copy_source::CopySource;
+pub use disk_source::DiskSource;
 pub use drive_root::DriveRoot;
 pub use file_error::FileError;
 pub use free_name::FreeName;
 pub use item_name::ItemName;
 pub use item_path::ItemPath;
+pub use progress_file::ProgressFile;
 pub use transfer_action::TransferAction;
 pub use transfer_plan::TransferPlan;
 pub use transfer_progress::TransferProgress;

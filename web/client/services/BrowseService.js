@@ -263,7 +263,6 @@ export default class BrowseService {
     this._place = target
     this.driveId = target.drive
     this.driveName = target.driveName
-    this.writable = this._writableDrives[target.drive] === true
     this.isBucket = PlaceUtils.isBucket(target.drive)
     this.crumbs = ItemUtils.crumbsOf(target.path)
     this.canGoBack = this._backStack.length > 0
@@ -285,6 +284,7 @@ export default class BrowseService {
     const place = /** @type {Place} */ (this._place)
     this._folder = await this._folderAt(place.drive, place.path)
     this.message = this._messageOf(this._folder)
+    this.writable = this._canWrite(place.drive, this._folder)
     this._arrange()
     await this._loadColumns()
   }
@@ -336,6 +336,15 @@ export default class BrowseService {
    */
   _placeUnlessHere(target) {
     return target === this.path ? null : ItemUtils.at(this._place, target)
+  }
+
+  /**
+   * @param {string} drive
+   * @param {FolderView | void} folder
+   * @returns {boolean}
+   */
+  _canWrite(drive, folder) {
+    return this._writableDrives[drive] === true && folder?.read_only !== true
   }
 
   /**

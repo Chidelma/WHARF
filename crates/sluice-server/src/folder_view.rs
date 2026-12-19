@@ -7,4 +7,5 @@ pub struct FolderView {
     pub path: String,
     pub items: Vec<ItemView>,
     pub truncated: bool,
+    pub read_only: bool,
 }

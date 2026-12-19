@@ -4,8 +4,8 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use sluice_files::ItemName;
-use zip::ZipWriter;
 use zip::write::{SimpleFileOptions, StreamWriter};
+use zip::{CompressionMethod, ZipWriter};
 
 use crate::{BrowseError, ZipTime};
 
@@ -67,6 +67,7 @@ impl ZipFolder {
     fn options_of(metadata: &fs::Metadata) -> SimpleFileOptions {
         let changed = metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH);
         SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Stored)
             .last_modified_time(ZipTime::of(changed))
             .large_file(metadata.len() >= Self::LARGE_BYTES)
     }

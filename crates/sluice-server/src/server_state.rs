@@ -4,13 +4,14 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 
+use sluice_archives::ArchiveLibrary;
 use sluice_s3::AwsFiles;
 use sluice_volumes::Volume;
 
 use crate::{
-    BrowseError, BucketBoard, BucketRoutes, DriveCatalog, DriveFolder, DriveKey, DriveView,
-    FolderEvents, FolderQuery, FolderReader, FolderView, JobBoard, MirrorHost, MirrorView,
-    VolumeSource,
+    ArchivePlace, ArchiveRoutes, BlockingWork, BrowseError, BucketBoard, BucketRoutes,
+    DriveCatalog, DriveFolder, DriveKey, DriveView, FolderEvents, FolderQuery, FolderReader,
+    FolderView, JobBoard, MirrorHost, MirrorView, VolumeSource,
 };
 
 pub struct ServerState {
@@ -19,6 +20,7 @@ pub struct ServerState {
     jobs: JobBoard,
     buckets: BucketBoard,
     mirrors: Arc<OnceLock<Arc<MirrorHost>>>,
+    archives: Arc<ArchiveLibrary>,
 }
 
 impl ServerState {
@@ -29,6 +31,7 @@ impl ServerState {
             jobs: JobBoard::default(),
             buckets: BucketBoard::new(None, Vec::new(), AwsFiles::usual()),
             mirrors: Arc::new(OnceLock::new()),
+            archives: Arc::new(ArchiveLibrary::default()),
         }
     }
 
@@ -117,6 +120,10 @@ impl ServerState {
         &self.catalog
     }
 
+    pub fn archives(&self) -> Arc<ArchiveLibrary> {
+        Arc::clone(&self.archives)
+    }
+
     pub fn jobs(&self) -> &JobBoard {
         &self.jobs
     }
@@ -154,8 +161,10 @@ impl ServerState {
         path: String,
     ) -> Result<Json<FolderView>, BrowseError> {
         let root = state.catalog.shared_root(id)?;
-        let reading = tokio::task::spawn_blocking(move || FolderReader::read(&root, &path)).await;
-        let view = reading.map_err(|error| BrowseError::Unreadable(error.to_string()))??;
+        let view = match ArchivePlace::find(&root, &path)? {
+            Some(place) => ArchiveRoutes::items(state.archives(), place, path).await?,
+            None => BlockingWork::run(move || FolderReader::read(&root, &path)).await?,
+        };
         Ok(Json(view))
     }
 
@@ -172,7 +181,14 @@ impl ServerState {
 
     fn drive_watch(state: &ServerState, id: &str, path: &str) -> Result<Response, BrowseError> {
         let root = state.catalog.shared_root(id)?;
-        let folder = DriveFolder::resolve(&root, path)?;
+        match ArchivePlace::find(&root, path)? {
+            Some(_) => Ok(BucketRoutes::quiet_watch()),
+            None => Self::folder_watch(&root, path),
+        }
+    }
+
+    fn folder_watch(root: &std::path::Path, path: &str) -> Result<Response, BrowseError> {
+        let folder = DriveFolder::resolve(root, path)?;
         Ok(FolderEvents::stream(&folder, path)?.into_response())
     }
 }

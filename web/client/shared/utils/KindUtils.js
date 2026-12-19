@@ -95,7 +95,7 @@ export class KindUtils {
       pdf: { 'PDF document': 'pdf' },
       text: { 'Plain text': 'txt', 'Markdown text': 'md', 'Log file': 'log', 'CSV file': 'csv', 'Rich text': 'rtf', 'Word document': 'doc docx', 'Excel workbook': 'xls xlsx', 'PowerPoint deck': 'ppt pptx' },
       code: { 'JSON file': 'json', 'HTML page': 'html htm', 'CSS file': 'css', 'JavaScript file': 'js mjs', 'TypeScript file': 'ts', 'Rust file': 'rs', 'Python file': 'py', 'Shell script': 'sh zsh', 'TOML file': 'toml', 'YAML file': 'yaml yml' },
-      archive: { 'ZIP archive': 'zip', 'Gzip archive': 'gz tgz', 'Tar archive': 'tar', '7-Zip archive': '7z', 'RAR archive': 'rar', 'Disk image': 'dmg iso' },
+      archive: { 'ZIP archive': 'zip', 'Gzip archive': 'gz tgz', 'Tar archive': 'tar', '7-Zip archive': '7z', 'RAR archive': 'rar', 'Compressed archive': 'bz2 tbz2 xz txz zst tzst', 'Disk image': 'dmg iso' },
     }
   }
 

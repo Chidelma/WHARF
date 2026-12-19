@@ -2,6 +2,7 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
+use sluice_archives::ArchiveError;
 use sluice_files::FileError;
 
 #[derive(Debug, thiserror::Error)]
@@ -32,6 +33,8 @@ pub enum BrowseError {
     Cancelled,
     #[error("this job does not exist")]
     NoSuchJob,
+    #[error("this file is locked with a password")]
+    Locked,
     #[error("this is not a file")]
     NotAFile,
     #[error("the upload is at byte {0}")]
@@ -79,7 +82,7 @@ impl BrowseError {
             | Self::BadSetting(_) => StatusCode::BAD_REQUEST,
             Self::NotLocal => StatusCode::FORBIDDEN,
             Self::Remote(_) => StatusCode::BAD_GATEWAY,
-            Self::OutsideDrive | Self::ReadOnly => StatusCode::FORBIDDEN,
+            Self::OutsideDrive | Self::ReadOnly | Self::Locked => StatusCode::FORBIDDEN,
             Self::InUse(_)
             | Self::Clash(_)
             | Self::Cancelled
@@ -122,6 +125,18 @@ impl From<FileError> for BrowseError {
             FileError::NotComplete => Self::NotComplete,
             FileError::WrongHash => Self::WrongHash,
             FileError::Io(message) => Self::Unreadable(message),
+        }
+    }
+}
+
+impl From<ArchiveError> for BrowseError {
+    fn from(error: ArchiveError) -> Self {
+        match error {
+            ArchiveError::NotFound => Self::NotFound,
+            ArchiveError::NotAFolder => Self::NotAFolder,
+            ArchiveError::NotAFile => Self::NotAFile,
+            ArchiveError::Locked => Self::Locked,
+            other => Self::Unreadable(other.to_string()),
         }
     }
 }

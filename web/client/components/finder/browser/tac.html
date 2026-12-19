@@ -56,7 +56,7 @@
         </thead>
         <tbody>
           <loop :for="result of search.results">
-            <tr tabindex="0" on:dblclick="browse.openFound(result.parent, result.row.name, result.row.folder)" on:keydown.enter="browse.openFound(result.parent, result.row.name, result.row.folder)">
+            <tr tabindex="0" on:dblclick="browse.openFound(result.parent, result.row.name, result.row.opens)" on:keydown.enter="browse.openFound(result.parent, result.row.name, result.row.opens)">
               <td><w-svg-icon :class="'finder-icon finder-icon-' + result.row.icon" :path="result.row.iconPath"></w-svg-icon>{result.row.name}</td>
               <td class="finder-wide finder-where">{result.where}</td>
               <td class="finder-wide">{result.row.modifiedText}</td>
@@ -96,7 +96,7 @@
           </logic>
           <ul class="finder-grid-items" role="listbox" aria-multiselectable="true" :aria-label="group.title === '' ? 'Items' : group.title">
             <loop :for="row of group.rows">
-              <li class="finder-item" role="option" tabindex="0" :aria-selected="row.selected ? 'true' : 'false'" :draggable="browse.writable ? 'true' : 'false'" :data-tac-drop-zone="row.dropZone" on:dragstart="action.dragStart(browse.driveId, browse.selectedPaths, row.path)" on:dragover.prevent="action.allowDrop()" on:drop.prevent="action.drop(browse.driveId, row.folder ? row.path : browse.path)" on:click="browse.select(row.name)" on:dblclick="browse.openItem(row.name, row.folder)" on:contextmenu.prevent.stop="itemMenu.openOnItem(row)" on:keydown="browse.keyOn(row.name, row.folder)">
+              <li class="finder-item" role="option" tabindex="0" :aria-selected="row.selected ? 'true' : 'false'" :draggable="browse.writable ? 'true' : 'false'" :data-tac-drop-zone="row.dropZone" on:dragstart="action.dragStart(browse.driveId, browse.selectedPaths, row.path)" on:dragover.prevent="action.allowDrop()" on:drop.prevent="action.drop(browse.driveId, row.folder ? row.path : browse.path)" on:click="browse.select(row.name)" on:dblclick="browse.openItem(row.name, row.opens)" on:contextmenu.prevent.stop="itemMenu.openOnItem(row)" on:keydown="browse.keyOn(row.name, row.opens)">
                 <logic :if="row.thumbnail">
                   <img class="finder-thumb" :src="row.fileUrl" alt="" aria-hidden="true" loading="lazy" />
                 </logic>
@@ -129,7 +129,7 @@
               <tr class="finder-group-row"><th colspan="4" scope="rowgroup">{group.title}<span class="finder-group-count">{group.rows.length}</span></th></tr>
             </logic>
             <loop :for="row of group.rows">
-              <tr tabindex="0" :aria-selected="row.selected ? 'true' : 'false'" :draggable="browse.writable ? 'true' : 'false'" :data-tac-drop-zone="row.dropZone" on:dragstart="action.dragStart(browse.driveId, browse.selectedPaths, row.path)" on:dragover.prevent="action.allowDrop()" on:drop.prevent="action.drop(browse.driveId, row.folder ? row.path : browse.path)" on:click="browse.select(row.name)" on:dblclick="browse.openItem(row.name, row.folder)" on:contextmenu.prevent.stop="itemMenu.openOnItem(row)" on:keydown="browse.keyOn(row.name, row.folder)">
+              <tr tabindex="0" :aria-selected="row.selected ? 'true' : 'false'" :draggable="browse.writable ? 'true' : 'false'" :data-tac-drop-zone="row.dropZone" on:dragstart="action.dragStart(browse.driveId, browse.selectedPaths, row.path)" on:dragover.prevent="action.allowDrop()" on:drop.prevent="action.drop(browse.driveId, row.folder ? row.path : browse.path)" on:click="browse.select(row.name)" on:dblclick="browse.openItem(row.name, row.opens)" on:contextmenu.prevent.stop="itemMenu.openOnItem(row)" on:keydown="browse.keyOn(row.name, row.opens)">
                 <td><w-svg-icon :class="'finder-icon finder-icon-' + row.icon" :path="row.iconPath"></w-svg-icon>{row.name}</td>
                 <td class="finder-wide">{row.modifiedText}</td>
                 <td class="finder-wide">{row.kindText}</td>
@@ -146,10 +146,10 @@
           <div class="finder-column-box" data-width-key="columns" :style="view.widthStyles.columns || ''">
           <ul class="finder-column" role="listbox" :aria-label="column.title">
             <loop :for="row of column.rows">
-              <li class="finder-item" role="option" tabindex="0" :aria-selected="row.selected ? 'true' : 'false'" :draggable="browse.writable ? 'true' : 'false'" :data-tac-drop-zone="row.dropZone" on:dragstart="action.dragStart(browse.driveId, browse.selectedPaths, row.path)" on:dragover.prevent="action.allowDrop()" on:drop.prevent="action.drop(browse.driveId, row.folder ? row.path : browse.path)" on:click="browse.pickInColumn(column.path, row.name, row.folder)" on:dblclick="browse.openItem(row.name, row.folder)">
+              <li class="finder-item" role="option" tabindex="0" :aria-selected="row.selected ? 'true' : 'false'" :draggable="browse.writable ? 'true' : 'false'" :data-tac-drop-zone="row.dropZone" on:dragstart="action.dragStart(browse.driveId, browse.selectedPaths, row.path)" on:dragover.prevent="action.allowDrop()" on:drop.prevent="action.drop(browse.driveId, row.folder ? row.path : browse.path)" on:click="browse.pickInColumn(column.path, row.name, row.opens)" on:dblclick="browse.openItem(row.name, row.opens)">
                 <w-svg-icon :class="'finder-icon finder-icon-' + row.icon" :path="row.iconPath"></w-svg-icon>
                 <span class="finder-column-name">{row.name}</span>
-                <logic :if="row.folder"><span class="finder-column-more" aria-hidden="true">›</span></logic>
+                <logic :if="row.opens"><span class="finder-column-more" aria-hidden="true">›</span></logic>
               </li>
             </loop>
           </ul>
@@ -196,7 +196,7 @@
         </div>
         <ul class="finder-strip" role="listbox" aria-label="Items">
           <loop :for="row of browse.rows">
-            <li class="finder-item" role="option" tabindex="0" :aria-selected="row.selected ? 'true' : 'false'" :draggable="browse.writable ? 'true' : 'false'" :data-tac-drop-zone="row.dropZone" on:dragstart="action.dragStart(browse.driveId, browse.selectedPaths, row.path)" on:dragover.prevent="action.allowDrop()" on:drop.prevent="action.drop(browse.driveId, row.folder ? row.path : browse.path)" on:click="browse.select(row.name)" on:dblclick="browse.openItem(row.name, row.folder)" on:contextmenu.prevent.stop="itemMenu.openOnItem(row)" on:keydown="browse.keyOn(row.name, row.folder)" :title="row.name">
+            <li class="finder-item" role="option" tabindex="0" :aria-selected="row.selected ? 'true' : 'false'" :draggable="browse.writable ? 'true' : 'false'" :data-tac-drop-zone="row.dropZone" on:dragstart="action.dragStart(browse.driveId, browse.selectedPaths, row.path)" on:dragover.prevent="action.allowDrop()" on:drop.prevent="action.drop(browse.driveId, row.folder ? row.path : browse.path)" on:click="browse.select(row.name)" on:dblclick="browse.openItem(row.name, row.opens)" on:contextmenu.prevent.stop="itemMenu.openOnItem(row)" on:keydown="browse.keyOn(row.name, row.opens)" :title="row.name">
               <w-svg-icon :class="'finder-icon finder-icon-' + row.icon" :path="row.iconPath"></w-svg-icon>
               <span class="finder-strip-name">{row.name}</span>
             </li>
@@ -207,8 +207,8 @@
   </logic>
   <logic :if="itemMenu.kind !== ''">
     <div class="finder-context" role="menu" :aria-label="itemMenu.onItem ? 'Actions for ' + itemMenu.itemName : 'Actions for this folder'" :style="itemMenu.place" on:click="itemMenu.close()" on:click.outside="itemMenu.close()" on:contextmenu.prevent.stop="itemMenu.close()" on:keydown.escape="itemMenu.dismiss()" on:keydown.down.prevent="itemMenu.next()" on:keydown.up.prevent="itemMenu.previous()" on:window:resize="itemMenu.close()" on:window:blur="itemMenu.close()" on:window:scroll="itemMenu.close()">
-      <button type="button" class="finder-context-item" role="menuitem" :disabled="!itemMenu.onItem" on:click="browse.openItem(itemMenu.itemName, itemMenu.onFolderItem)">Open</button>
-      <button type="button" class="finder-context-item" role="menuitem" :disabled="itemMenu.onItem && !itemMenu.onFolderItem" on:click="tab.openFolder(browse.driveId, browse.driveName, itemMenu.onItem ? itemMenu.itemPath : browse.path)">Open in new tab</button>
+      <button type="button" class="finder-context-item" role="menuitem" :disabled="!itemMenu.onItem" on:click="browse.openItem(itemMenu.itemName, itemMenu.opens)">Open</button>
+      <button type="button" class="finder-context-item" role="menuitem" :disabled="itemMenu.onItem && !itemMenu.opens" on:click="tab.openFolder(browse.driveId, browse.driveName, itemMenu.onItem ? itemMenu.itemPath : browse.path)">Open in new tab</button>
       <logic :if="itemMenu.onItem">
         <a class="finder-context-item" role="menuitem" :href="itemMenu.downloadUrl" download>{itemMenu.onFolderItem ? 'Download as zip' : 'Download'}</a>
       </logic>
