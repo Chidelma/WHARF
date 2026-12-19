@@ -127,6 +127,12 @@ async fn pages_are_not_sniffed() {
 }
 
 #[tokio::test]
+async fn browsers_check_for_new_page_files() {
+    let response = send(get("/", "localhost:8080")).await;
+    assert_eq!(response.headers()["cache-control"], "no-cache");
+}
+
+#[tokio::test]
 async fn pages_cannot_be_framed() {
     let response = send(get("/", "localhost:8080")).await;
     assert_eq!(response.headers()["x-frame-options"], "DENY");

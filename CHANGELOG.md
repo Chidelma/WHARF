@@ -138,6 +138,8 @@
 
 ### Fixed
 
+- After an update of the server, browsers use the new page at once. Before,
+  a browser could keep old scripts for a while, and buttons did nothing.
 - The server stops within about 5 seconds when a browser page is still open.
   Before, the open page kept it running until the system ended it by force.
 - A folder that cannot be opened says so in place of its old file list.
