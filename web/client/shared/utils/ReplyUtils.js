@@ -8,6 +8,16 @@ export class ReplyUtils {
   }
 
   /**
+   * @param {any} error
+   * @param {string} otherwise
+   * @returns {string}
+   */
+  static refusalOf(error, otherwise) {
+    const refused = [403, 422].includes(ReplyUtils._statusOf(error))
+    return [otherwise, ReplyUtils._failed(error).message][Number(refused)]
+  }
+
+  /**
    * @param {() => Promise<unknown>} work
    * @returns {Promise<ServerReply>}
    */

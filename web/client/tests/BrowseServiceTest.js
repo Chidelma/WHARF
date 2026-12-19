@@ -553,6 +553,14 @@ export default class BrowseServiceTest {
     Assert.equals(true, (await this.refusedFolder()).message.startsWith('This folder cannot be opened'))
   }
 
+  async testALockedDiskSaysWhyAndCannotChange() {
+    const browse = await this.opened()
+    const body = { message: 'this file is locked with a password' }
+    this.serverClient.getItems = async () => { throw { status: 403, body } }
+    await browse.openItem(null, 'locked.dmg', true)
+    Assert.equals('This file is locked with a password. false', `${browse.message} ${browse.writable}`)
+  }
+
   async testARefusedFolderShowsNoItems() {
     Assert.equals(0, (await this.refusedFolder()).rows.length)
   }

@@ -3,6 +3,7 @@ import { GroupUtils } from '/shared/utils/GroupUtils.js'
 import { ItemUtils } from '/shared/utils/ItemUtils.js'
 import { PlaceUtils } from '/shared/utils/PlaceUtils.js'
 import { PreviewUtils } from '/shared/utils/PreviewUtils.js'
+import { ReplyUtils } from '/shared/utils/ReplyUtils.js'
 import { RowUtils } from '/shared/utils/RowUtils.js'
 import { UploadUtils } from '/shared/utils/UploadUtils.js'
 
@@ -52,6 +53,8 @@ export default class BrowseService {
   /** @type {string[]} */
   _selectedNames = []
   message = ''
+  /** @type {string} */
+  _reason = ''
   countText = ''
   canGoBack = false
   canGoForward = false
@@ -281,6 +284,7 @@ export default class BrowseService {
   }
 
   async _load() {
+    this._reason = BrowseService._CANNOT_OPEN
     const place = /** @type {Place} */ (this._place)
     this._folder = await this._folderAt(place.drive, place.path)
     this.message = this._messageOf(this._folder)
@@ -297,7 +301,8 @@ export default class BrowseService {
   async _folderAt(drive, path) {
     try {
       return await this.serverClient.getItems(drive, path)
-    } catch {
+    } catch (error) {
+      this._reason = ReplyUtils.refusalOf(error, BrowseService._CANNOT_OPEN)
       return undefined
     }
   }
@@ -344,7 +349,7 @@ export default class BrowseService {
    * @returns {boolean}
    */
   _canWrite(drive, folder) {
-    return this._writableDrives[drive] === true && folder?.read_only !== true
+    return [this._writableDrives[drive], folder, folder?.read_only !== true].every(Boolean)
   }
 
   /**
@@ -360,6 +365,6 @@ export default class BrowseService {
    * @returns {string}
    */
   _messageOf(folder) {
-    return folder ? '' : BrowseService._CANNOT_OPEN
+    return folder ? '' : this._reason
   }
 }
