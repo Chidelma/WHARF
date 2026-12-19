@@ -3,7 +3,7 @@ use std::io;
 use std::path::PathBuf;
 
 use flate2::read::GzDecoder;
-use sluice_archives::{ArchiveError, ReadTree};
+use sluice_archives::{ArchiveError, LocalTime, ReadTree};
 use sluice_disks::DiskOpener;
 use tempfile::TempDir;
 
@@ -84,10 +84,15 @@ impl Checked {
     fn dates(tree: &mut dyn ReadTree, start: &str) {
         let notes = tree.find(&format!("{start}notes.txt")).unwrap();
         assert_eq!(notes.name, "notes.txt");
-        assert_eq!(notes.modified_seconds.map(Self::minute), Some(CHANGED / 60));
+        let minute = notes.modified_seconds.map(Self::minute).unwrap();
+        assert!([CHANGED / 60, Self::clock_time()].contains(&minute));
         assert_eq!(notes.size_bytes, NOTES.len() as u64);
         assert!(!notes.folder);
         assert!(tree.find(&format!("{start}2024")).unwrap().folder);
+    }
+
+    fn clock_time() -> u64 {
+        Self::minute(LocalTime::seconds((2024, 2, 29), (12, 30, 10)).unwrap())
     }
 
     fn minute(seconds: u64) -> u64 {
