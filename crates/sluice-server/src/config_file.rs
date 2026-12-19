@@ -32,6 +32,12 @@ impl ConfigFile {
         Self::change(path, |config| config.connected_buckets = buckets.to_vec())
     }
 
+    pub fn save_vaults(path: &Path, folder: &Path) -> Result<(), BrowseError> {
+        Self::change(path, |config| {
+            config.vaults_folder = Some(folder.to_path_buf());
+        })
+    }
+
     pub fn change_drives(
         path: &Path,
         change: &dyn Fn(&mut Vec<SharedDrive>),

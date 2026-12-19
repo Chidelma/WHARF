@@ -19,6 +19,7 @@ pub struct DriveCatalog {
 
 impl DriveCatalog {
     const NO_FILE: &'static str = "This server has no settings file to save shared drives in.";
+    const VAULTS: &'static str = "Vaults";
 
     pub fn new(config: ServerConfig) -> Self {
         Self {
@@ -47,6 +48,13 @@ impl DriveCatalog {
         Arc::clone(&self.people)
     }
 
+    pub fn keep_vaults_on(&self, id: &str) -> Result<(), BrowseError> {
+        let folder = self.writable_root(id)?.join(Self::VAULTS);
+        let path = self.config_path()?;
+        self.people
+            .move_to(&folder, &|folder| ConfigFile::save_vaults(path, folder))
+    }
+
     pub fn share(&self, volume: &Volume, access: DriveAccess) -> Result<(), BrowseError> {
         let mut drives = self.write();
         let drive = SharedDrive {
@@ -68,13 +76,15 @@ impl DriveCatalog {
         drives: &mut Vec<SharedDrive>,
         change: &dyn Fn(&mut Vec<SharedDrive>),
     ) -> Result<(), BrowseError> {
-        let path = self
-            .config
-            .as_ref()
-            .ok_or_else(|| BrowseError::BadSetting(String::from(Self::NO_FILE)))?;
-        ConfigFile::change_drives(path, change)?;
+        ConfigFile::change_drives(self.config_path()?, change)?;
         change(drives);
         Ok(())
+    }
+
+    fn config_path(&self) -> Result<&Path, BrowseError> {
+        self.config
+            .as_deref()
+            .ok_or_else(|| BrowseError::BadSetting(String::from(Self::NO_FILE)))
     }
 
     fn place(drives: &mut Vec<SharedDrive>, drive: &SharedDrive) {

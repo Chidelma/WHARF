@@ -10,9 +10,9 @@ use tower_http::services::ServeDir;
 use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::{
-    BucketRoutes, CrossRoutes, FileRoutes, HealthReport, HostRule, MirrorRoutes, PreviewRoutes,
-    RequestGuard, SearchRoutes, ServerOptions, ServerState, SessionRoutes, ShareRoutes,
-    UploadRoutes, VisitorGuard, ZipRoutes,
+    BucketRoutes, CrossRoutes, FileRoutes, HealthReport, HostRule, MirrorRoutes, PeopleRoutes,
+    PreviewRoutes, RequestGuard, SearchRoutes, ServerOptions, ServerState, SessionRoutes,
+    ShareRoutes, UploadRoutes, VisitorGuard, ZipRoutes,
 };
 
 pub struct WebApp;
@@ -89,6 +89,17 @@ impl WebApp {
             .route("/api/mirrors/{id}/use-drive", post(MirrorRoutes::use_drive))
             .route("/api/mirrors/{id}/pause", post(MirrorRoutes::pause))
             .route("/api/mirrors/{id}/restore", post(MirrorRoutes::restore))
+            .route("/api/settings", get(PeopleRoutes::report))
+            .route("/api/settings/vaults", post(PeopleRoutes::choose_vaults))
+            .route("/api/settings/people/{id}", delete(PeopleRoutes::remove))
+            .route(
+                "/api/settings/people/{id}/admin",
+                post(PeopleRoutes::set_admin),
+            )
+            .route(
+                "/api/settings/people/{id}/password",
+                post(PeopleRoutes::set_password),
+            )
             .route("/api/jobs", get(FileRoutes::jobs))
             .route("/api/jobs/watch", get(FileRoutes::watch_jobs))
             .route("/api/jobs/clear", post(FileRoutes::clear))
