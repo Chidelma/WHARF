@@ -1,9 +1,8 @@
 use std::sync::Arc;
 
-use sluice_archives::ArchiveLibrary;
 use sluice_files::{CopySource, DiskSource, DriveRoot, ItemName, ItemPath, TransferAction};
 
-use crate::{ArchivePlace, ArchiveSource, BrowseError, TransferRequest};
+use crate::{ArchivePlace, ArchiveSource, BrowseError, ContainerLibrary, TransferRequest};
 
 pub struct TransferSources {
     pub items: Vec<ItemPath>,
@@ -15,7 +14,7 @@ impl TransferSources {
 
     pub fn find(
         root: &DriveRoot,
-        library: Arc<ArchiveLibrary>,
+        library: Arc<ContainerLibrary>,
         request: &TransferRequest,
     ) -> Result<Self, BrowseError> {
         let places = request
@@ -42,7 +41,7 @@ impl TransferSources {
     }
 
     fn in_archive(
-        library: Arc<ArchiveLibrary>,
+        library: Arc<ContainerLibrary>,
         request: &TransferRequest,
         places: Vec<ArchivePlace>,
     ) -> Result<Self, BrowseError> {
@@ -74,7 +73,10 @@ impl TransferSources {
         }
     }
 
-    fn check_present(library: &ArchiveLibrary, places: &[ArchivePlace]) -> Result<(), BrowseError> {
+    fn check_present(
+        library: &ContainerLibrary,
+        places: &[ArchivePlace],
+    ) -> Result<(), BrowseError> {
         let mut tree = library.open(&places[0].file)?;
         places
             .iter()

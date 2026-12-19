@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode};
+use flate2::read::GzDecoder;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sluice_server::{
@@ -46,6 +47,21 @@ fn drive() -> TempDir {
     zip.start_file("2024/trip/photo.jpg", options).unwrap();
     zip.write_all(b"jpg").unwrap();
     zip.finish().unwrap();
+    drive
+}
+
+fn image(name: &str) -> GzDecoder<File> {
+    let images = Path::new(env!("CARGO_MANIFEST_DIR")).join("../sluice-disks/tests/images");
+    GzDecoder::new(File::open(images.join(name)).unwrap())
+}
+
+fn disk_drive() -> TempDir {
+    let drive = drive();
+    let mut disk = File::create(drive.path().join("usb.img")).unwrap();
+    std::io::copy(&mut image("fat.img.gz"), &mut disk).unwrap();
+    tar::Archive::new(image("hfs.sparsebundle.tar.gz"))
+        .unpack(drive.path())
+        .unwrap();
     drive
 }
 
@@ -216,7 +232,18 @@ async fn a_path_that_leads_out_of_a_zip_file_is_not_found() {
 async fn a_damaged_zip_file_says_so() {
     let drive = drive();
     let answer = get(&drive, "items", "broken.zip").await;
-    assert_eq!(answer.status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(answer.status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+async fn post(drive: &TempDir, action: &str, body: Value) -> StatusCode {
+    let request = Request::post(format!(
+        "/api/drives/{}/{action}",
+        DriveKey::of(drive.path())
+    ))
+    .header("content-type", "application/json");
+    send(drive.path(), request, Body::from(body.to_string()))
+        .await
+        .status
 }
 
 async fn transfer(drive: &TempDir, action: &str, path: &str) -> StatusCode {
@@ -284,4 +311,83 @@ async fn files_inside_do_not_go_straight_to_a_bucket() {
     let answer = send(drive.path(), request, Body::from(body.to_string())).await;
     let message = answer.json()["message"].to_string();
     assert!(message.contains("inside a compressed file"), "{message}");
+}
+
+#[tokio::test]
+async fn a_disk_image_is_marked_as_one_that_opens() {
+    let drive = disk_drive();
+    let view = get(&drive, "items", "").await.json();
+    let last = view["items"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!(
+        (&last["name"], &last["opens"]),
+        (&json!("usb.img"), &json!(true))
+    );
+}
+
+#[tokio::test]
+async fn a_disk_image_lists_like_a_read_only_folder() {
+    let drive = disk_drive();
+    let view = get(&drive, "items", "usb.img").await.json();
+    assert_eq!(
+        names(&view),
+        ["2024", "empty.txt", "lines.txt", "notes.txt"]
+    );
+    assert_eq!(view["read_only"], true);
+}
+
+#[tokio::test]
+async fn a_file_inside_a_disk_image_is_served() {
+    let drive = disk_drive();
+    let answer = get(&drive, "file", "usb.img/2024/trip/photo.jpg").await;
+    assert_eq!(answer.body, b"photo bytes");
+}
+
+#[tokio::test]
+async fn a_sparse_bundle_lists_like_a_read_only_folder() {
+    let drive = disk_drive();
+    let view = get(&drive, "items", "hfs.sparsebundle").await.json();
+    assert_eq!(
+        names(&view),
+        ["2024", "empty.txt", "lines.txt", "notes.txt"]
+    );
+    assert_eq!(view["read_only"], true);
+}
+
+#[tokio::test]
+async fn a_folder_inside_a_sparse_bundle_copies_out() {
+    let drive = disk_drive();
+    let status = transfer(&drive, "copy", "hfs.sparsebundle/2024").await;
+    let copied = drive.path().join("Docs/2024/trip/photo.jpg");
+    assert_eq!(status, StatusCode::ACCEPTED);
+    assert_eq!(waited_text(&copied).as_deref(), Some("photo bytes"));
+}
+
+#[tokio::test]
+async fn a_whole_sparse_bundle_downloads_as_it_is_stored() {
+    let drive = disk_drive();
+    let answer = get(&drive, "zip", "hfs.sparsebundle").await;
+    let zip = ZipArchive::new(Cursor::new(answer.body)).unwrap();
+    assert!(
+        zip.file_names()
+            .any(|name| name.unwrap().ends_with("bands/0"))
+    );
+}
+
+#[tokio::test]
+async fn nothing_is_written_inside_a_sparse_bundle() {
+    let drive = disk_drive();
+    let folder = json!({ "path": "hfs.sparsebundle", "name": "New" });
+    let rename = json!({ "path": "hfs.sparsebundle/bands/0", "name": "1" });
+    let trash = json!({ "paths": ["hfs.sparsebundle/token"] });
+    assert_eq!(post(&drive, "folders", folder).await, StatusCode::FORBIDDEN);
+    assert_eq!(post(&drive, "rename", rename).await, StatusCode::FORBIDDEN);
+    assert_eq!(post(&drive, "trash", trash).await, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn a_whole_sparse_bundle_can_be_renamed() {
+    let drive = disk_drive();
+    let rename = json!({ "path": "hfs.sparsebundle", "name": "old.sparsebundle" });
+    assert_eq!(post(&drive, "rename", rename).await, StatusCode::OK);
+    assert!(drive.path().join("old.sparsebundle/bands/0").is_file());
 }

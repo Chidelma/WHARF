@@ -30,6 +30,8 @@
   one direction to one connected bucket.
 - **Archive**: a compressed file that opens like a read-only folder. Its files
   are read in place and never unpacked to disk.
+- **Virtual disk**: a disk image or a sparse bundle that opens like a
+  read-only folder. A **volume** is one file system on it.
 
 ## Rules that must always hold
 

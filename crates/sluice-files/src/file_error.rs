@@ -10,6 +10,8 @@ pub enum FileError {
     OutsideDrive,
     #[error("this item does not exist")]
     NotFound,
+    #[error("the files in a disk image are read-only")]
+    InDiskImage,
     #[error("this is not a folder")]
     NotAFolder,
     #[error("an item with this name is already there")]

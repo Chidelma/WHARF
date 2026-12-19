@@ -5,7 +5,7 @@ export class KindUtils {
    * @returns {ItemKind}
    */
   static of(name, folder) {
-    return [KindUtils._fileKind(name), KindUtils._folderKind()][Number(folder)]
+    return [KindUtils._fileKind(name), KindUtils._folderKind()][Number(KindUtils._isPlainFolder(name, folder))]
   }
 
   /**
@@ -36,6 +36,15 @@ export class KindUtils {
   /** @returns {string} */
   static _space() {
     return ' '
+  }
+
+  /**
+   * @param {string} name
+   * @param {boolean} folder
+   * @returns {boolean}
+   */
+  static _isPlainFolder(name, folder) {
+    return folder && KindUtils.extensionOf(name) !== 'sparsebundle'
   }
 
   /** @returns {ItemKind} */
@@ -95,7 +104,7 @@ export class KindUtils {
       pdf: { 'PDF document': 'pdf' },
       text: { 'Plain text': 'txt', 'Markdown text': 'md', 'Log file': 'log', 'CSV file': 'csv', 'Rich text': 'rtf', 'Word document': 'doc docx', 'Excel workbook': 'xls xlsx', 'PowerPoint deck': 'ppt pptx' },
       code: { 'JSON file': 'json', 'HTML page': 'html htm', 'CSS file': 'css', 'JavaScript file': 'js mjs', 'TypeScript file': 'ts', 'Rust file': 'rs', 'Python file': 'py', 'Shell script': 'sh zsh', 'TOML file': 'toml', 'YAML file': 'yaml yml' },
-      archive: { 'ZIP archive': 'zip', 'Gzip archive': 'gz tgz', 'Tar archive': 'tar', '7-Zip archive': '7z', 'RAR archive': 'rar', 'Compressed archive': 'bz2 tbz2 xz txz zst tzst', 'Disk image': 'dmg iso' },
+      archive: { 'ZIP archive': 'zip', 'Gzip archive': 'gz tgz', 'Tar archive': 'tar', '7-Zip archive': '7z', 'RAR archive': 'rar', 'Compressed archive': 'bz2 tbz2 xz txz zst tzst', 'Disk image': 'dmg iso img raw cdr sparseimage sparsebundle qcow2 vmdk vdi vhd vhdx' },
     }
   }
 

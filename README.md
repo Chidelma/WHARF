@@ -42,7 +42,15 @@ described in [docs/architecture.md](docs/architecture.md).
    (`.tzst`). Files locked with a password show in the list but do not open,
    and `.rar` files only download. In a large `.7z` or `.tar.*` file the last
    items take longer to open, because Sluice must read what is before them.
-4. S3 apps and tools reach each shared drive as a bucket at the S3 address
+4. A virtual disk opens like a folder too, read only: `.dmg`, `.iso`, `.img`,
+   `.raw`, `.cdr`, `.sparseimage`, `.sparsebundle`, `.qcow2`, `.vmdk`, `.vdi`,
+   `.vhd` and `.vhdx`. Sluice reads the disk formats of macOS (APFS, HFS+),
+   Windows (NTFS, FAT, exFAT), Linux (ext4) and discs (ISO 9660, UDF). A disk
+   with several volumes shows one folder per volume. A disk or a volume that
+   is locked with a password (an encrypted image, BitLocker, FileVault, LUKS)
+   says so and does not open. Do not open a disk that a running virtual
+   machine is using: its files may look wrong until the machine stops.
+5. S3 apps and tools reach each shared drive as a bucket at the S3 address
    the server prints (see **Using the web server with S3 apps**).
 
 ## Running in a container

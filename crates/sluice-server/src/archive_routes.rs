@@ -5,16 +5,16 @@ use axum::body::Body;
 use axum::http::header::{ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, RANGE};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
-use sluice_archives::{ArchiveLibrary, ReadTree, TreeEntry};
+use sluice_archives::{ReadTree, TreeEntry};
 
 use crate::{
-    ArchivePlace, ArchiveZip, BlockingWork, BrowseError, ByteRange, ChunkBody, ContentType,
-    FolderView, ItemKind, ItemView, PreviewHeaders, TextReader, TextView,
+    ArchivePlace, ArchiveZip, BlockingWork, BrowseError, ByteRange, ChunkBody, ContainerLibrary,
+    ContentType, FolderView, ItemKind, ItemView, PreviewHeaders, TextReader, TextView,
 };
 
 pub struct ArchiveRoutes;
 
-type Library = Arc<ArchiveLibrary>;
+type Library = Arc<ContainerLibrary>;
 
 impl ArchiveRoutes {
     const MOST_ITEMS: usize = 50_000;

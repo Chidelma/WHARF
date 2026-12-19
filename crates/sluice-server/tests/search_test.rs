@@ -262,3 +262,13 @@ async fn links_are_not_followed() {
             .any(|name| name.contains("outside"))
     );
 }
+
+#[tokio::test]
+async fn the_parts_of_a_sparse_bundle_are_not_searched() {
+    let drive = drive();
+    let bands = drive.path().join("Backup.sparsebundle").join("bands");
+    fs::create_dir_all(&bands).unwrap();
+    fs::write(bands.join("bandfile"), "1").unwrap();
+    let hits = found(drive.path(), "query=band").await;
+    assert!(hits.is_empty(), "{hits:?}");
+}

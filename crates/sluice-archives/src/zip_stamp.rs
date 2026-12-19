@@ -1,10 +1,10 @@
 use std::io::Read;
 
-use jiff::civil;
-use jiff::tz::TimeZone;
 use zip::DateTime;
 use zip::extra_fields::ExtraField;
 use zip::read::ZipFile;
+
+use crate::LocalTime;
 
 pub struct ZipStamp;
 
@@ -28,17 +28,9 @@ impl ZipStamp {
     }
 
     fn local(time: DateTime) -> Option<u64> {
-        let civil = civil::DateTime::new(
-            i16::try_from(time.year()).ok()?,
-            i8::try_from(time.month()).ok()?,
-            i8::try_from(time.day()).ok()?,
-            i8::try_from(time.hour()).ok()?,
-            i8::try_from(time.minute()).ok()?,
-            i8::try_from(time.second()).ok()?,
-            0,
+        LocalTime::seconds(
+            (time.year().into(), time.month(), time.day()),
+            (time.hour(), time.minute(), time.second()),
         )
-        .ok()?;
-        let stamp = TimeZone::system().to_timestamp(civil).ok()?;
-        u64::try_from(stamp.as_second()).ok()
     }
 }

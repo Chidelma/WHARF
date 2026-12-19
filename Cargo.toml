@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/sluice-archives",
+    "crates/sluice-disks",
     "crates/sluice-core",
     "crates/sluice-engine",
     "crates/sluice-files",
@@ -41,6 +42,7 @@ sha2 = "0.10"
 tempfile = "3"
 thiserror = "2"
 sluice-archives = { path = "crates/sluice-archives" }
+sluice-disks = { path = "crates/sluice-disks" }
 sluice-core = { path = "crates/sluice-core" }
 sluice-local = { path = "crates/sluice-local" }
 sluice-engine = { path = "crates/sluice-engine" }

@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use sluice_core::RelativePath;
+use sluice_core::{RelativePath, SparseBundle};
 
 use crate::{FileError, ItemName, ItemPath};
 
@@ -27,6 +27,7 @@ impl DriveRoot {
         let wanted = self.joined(path)?;
         let real = fs::canonicalize(wanted)?;
         self.inside(&real)?;
+        Self::outside_bundle(&real)?;
         Self::directory(real)
     }
 
@@ -101,6 +102,13 @@ impl DriveRoot {
         real.starts_with(&self.real)
             .then_some(())
             .ok_or(FileError::OutsideDrive)
+    }
+
+    fn outside_bundle(real: &Path) -> Result<(), FileError> {
+        match SparseBundle::holds(real) {
+            true => Err(FileError::InDiskImage),
+            false => Ok(()),
+        }
     }
 
     fn directory(real: PathBuf) -> Result<PathBuf, FileError> {

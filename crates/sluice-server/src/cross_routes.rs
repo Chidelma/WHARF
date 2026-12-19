@@ -20,8 +20,7 @@ impl CrossRoutes {
     const MIRROR_TARGET: &'static str =
         "This bucket is the mirror of a drive. Copy the files to that drive instead";
 
-    const INSIDE_ARCHIVE: &'static str =
-        "These files are inside a compressed file. Copy them to a drive first, then to the bucket";
+    const INSIDE_ARCHIVE: &'static str = "These files are inside a compressed file or a disk image. Copy them to a drive first, then to the bucket";
 
     pub async fn copy(
         State(state): State<Arc<ServerState>>,

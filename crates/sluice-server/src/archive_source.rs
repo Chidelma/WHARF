@@ -2,16 +2,18 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use sluice_archives::{ArchiveError, ArchiveLibrary, ReadTree};
+use sluice_archives::{ArchiveError, ReadTree};
 use sluice_files::{CopySource, FileError, ItemName, ProgressFile, TransferProgress};
 
+use crate::ContainerLibrary;
+
 pub struct ArchiveSource {
-    library: Arc<ArchiveLibrary>,
+    library: Arc<ContainerLibrary>,
     file: PathBuf,
 }
 
 impl ArchiveSource {
-    pub fn new(library: Arc<ArchiveLibrary>, file: PathBuf) -> Self {
+    pub fn new(library: Arc<ContainerLibrary>, file: PathBuf) -> Self {
         Self { library, file }
     }
 

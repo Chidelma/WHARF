@@ -3,7 +3,7 @@ use std::ops::Range;
 
 use crate::{ArchiveError, TreeEntry};
 
-pub trait ReadTree: Send {
+pub trait ReadTree {
     fn list(&mut self, folder: &str) -> Result<Vec<TreeEntry>, ArchiveError>;
 
     fn find(&mut self, path: &str) -> Result<TreeEntry, ArchiveError>;

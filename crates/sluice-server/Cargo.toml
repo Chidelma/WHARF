@@ -23,6 +23,7 @@ serde_json.workspace = true
 sha2.workspace = true
 sluice-archives.workspace = true
 sluice-core.workspace = true
+sluice-disks.workspace = true
 sluice-files.workspace = true
 sluice-s3.workspace = true
 sluice-service.workspace = true
@@ -38,9 +39,11 @@ zip.workspace = true
 libc.workspace = true
 
 [dev-dependencies]
+flate2 = "1.1"
 http-body-util = "0.1"
 sluice-test-server.workspace = true
 sluice-volumes.workspace = true
+tar = { version = "0.4", default-features = false }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 tower = { version = "0.5", features = ["util"] }

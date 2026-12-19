@@ -4,14 +4,13 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 
-use sluice_archives::ArchiveLibrary;
 use sluice_s3::AwsFiles;
 use sluice_volumes::Volume;
 
 use crate::{
     ArchivePlace, ArchiveRoutes, BlockingWork, BrowseError, BucketBoard, BucketRoutes,
-    DriveCatalog, DriveFolder, DriveKey, DriveView, FolderEvents, FolderQuery, FolderReader,
-    FolderView, JobBoard, MirrorHost, MirrorView, VolumeSource,
+    ContainerLibrary, DriveCatalog, DriveFolder, DriveKey, DriveView, FolderEvents, FolderQuery,
+    FolderReader, FolderView, JobBoard, MirrorHost, MirrorView, VolumeSource,
 };
 
 pub struct ServerState {
@@ -20,7 +19,7 @@ pub struct ServerState {
     jobs: JobBoard,
     buckets: BucketBoard,
     mirrors: Arc<OnceLock<Arc<MirrorHost>>>,
-    archives: Arc<ArchiveLibrary>,
+    archives: Arc<ContainerLibrary>,
 }
 
 impl ServerState {
@@ -31,7 +30,7 @@ impl ServerState {
             jobs: JobBoard::default(),
             buckets: BucketBoard::new(None, Vec::new(), AwsFiles::usual()),
             mirrors: Arc::new(OnceLock::new()),
-            archives: Arc::new(ArchiveLibrary::default()),
+            archives: Arc::new(ContainerLibrary::default()),
         }
     }
 
@@ -120,7 +119,7 @@ impl ServerState {
         &self.catalog
     }
 
-    pub fn archives(&self) -> Arc<ArchiveLibrary> {
+    pub fn archives(&self) -> Arc<ContainerLibrary> {
         Arc::clone(&self.archives)
     }
 

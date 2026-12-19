@@ -2,6 +2,7 @@ use std::fs::{self, DirEntry};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use sluice_core::SparseBundle;
 use sluice_files::ItemName;
 use tokio::sync::mpsc::Sender;
 
@@ -94,7 +95,8 @@ impl SearchWalk {
 
     fn remember_folder(&mut self, entry: &DirEntry, name: &str, relative: &str) {
         let real_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
-        if real_folder && !ItemName::is_own(name) {
+        let hidden = ItemName::is_own(name) || SparseBundle::is_bundle(&entry.path());
+        if real_folder && !hidden {
             self.stack
                 .push((entry.path(), Self::joined(relative, name)));
         }

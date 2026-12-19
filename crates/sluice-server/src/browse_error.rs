@@ -23,6 +23,8 @@ pub enum BrowseError {
     Unreadable(String),
     #[error("this drive is shared for reading only")]
     ReadOnly,
+    #[error("the files in an archive or a disk image are read-only")]
+    InContainer,
     #[error("this name is not allowed")]
     BadName,
     #[error("an item with this name is already there")]
@@ -33,6 +35,8 @@ pub enum BrowseError {
     Cancelled,
     #[error("this job does not exist")]
     NoSuchJob,
+    #[error("{0}")]
+    Unopened(String),
     #[error("this file is locked with a password")]
     Locked,
     #[error("this is not a file")]
@@ -80,9 +84,12 @@ impl BrowseError {
             | Self::BadName
             | Self::IntoItself
             | Self::BadSetting(_) => StatusCode::BAD_REQUEST,
+            Self::Unopened(_) => StatusCode::UNPROCESSABLE_ENTITY,
             Self::NotLocal => StatusCode::FORBIDDEN,
             Self::Remote(_) => StatusCode::BAD_GATEWAY,
-            Self::OutsideDrive | Self::ReadOnly | Self::Locked => StatusCode::FORBIDDEN,
+            Self::OutsideDrive | Self::ReadOnly | Self::InContainer | Self::Locked => {
+                StatusCode::FORBIDDEN
+            }
             Self::InUse(_)
             | Self::Clash(_)
             | Self::Cancelled
@@ -116,6 +123,7 @@ impl From<FileError> for BrowseError {
             FileError::BadPath => Self::BadPath,
             FileError::OutsideDrive => Self::OutsideDrive,
             FileError::NotFound => Self::NotFound,
+            FileError::InDiskImage => Self::InContainer,
             FileError::NotAFolder => Self::NotAFolder,
             FileError::Clash { names } => Self::Clash(names),
             FileError::IntoItself => Self::IntoItself,
@@ -136,7 +144,7 @@ impl From<ArchiveError> for BrowseError {
             ArchiveError::NotAFolder => Self::NotAFolder,
             ArchiveError::NotAFile => Self::NotAFile,
             ArchiveError::Locked => Self::Locked,
-            other => Self::Unreadable(other.to_string()),
+            other => Self::Unopened(other.to_string()),
         }
     }
 }

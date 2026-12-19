@@ -80,6 +80,12 @@ export default class BrowseServiceTest {
     Assert.equals([false, true, 'ZIP archive'].join(), [browse.rows[0].folder, browse.rows[0].opens, browse.rows[0].kindText].join())
   }
 
+  async testASparseBundleIsADiskImageThatOpens() {
+    const bundle = { name: 'Backup.sparsebundle', kind: 'folder', size_bytes: 0, modified_seconds: 0, hidden: false }
+    const browse = await this.openedWith({ path: '', truncated: false, read_only: false, items: [bundle] })
+    Assert.equals('true Disk image', `${browse.rows[0].folder} ${browse.rows[0].kindText}`)
+  }
+
   async testAnOpenArchiveShowsItsFilesAndCannotChange() {
     const browse = await this.openedWithArchive()
     await browse.openItem(null, browse.rows[0].name, browse.rows[0].opens)

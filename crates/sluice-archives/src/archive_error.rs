@@ -1,6 +1,6 @@
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ArchiveError {
-    #[error("this item is not in the archive")]
+    #[error("this item is not inside this file")]
     NotFound,
     #[error("this is not a folder")]
     NotAFolder,
@@ -10,7 +10,7 @@ pub enum ArchiveError {
     Locked,
     #[error("there are too many items to show")]
     TooMany,
-    #[error("the archive cannot be read: {0}")]
+    #[error("this file cannot be opened: {0}")]
     Unreadable(String),
 }
 

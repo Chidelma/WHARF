@@ -24,7 +24,9 @@ impl ZipRoutes {
     ) -> Result<Response, BrowseError> {
         let root = state.catalog().shared_root(&id)?;
         let file_name = PathBuf::from(format!("{}.zip", Self::name_of(&query.path)));
-        let body = match ArchivePlace::find(&root, &query.path)? {
+        let body = match ArchivePlace::find(&root, &query.path)?
+            .filter(|place| !place.is_whole_bundle())
+        {
             Some(place) => ArchiveRoutes::zip(state.archives(), place).await?,
             None => Self::folder_body(&root, &query.path).await?,
         };

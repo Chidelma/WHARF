@@ -4,6 +4,11 @@
 
 ### Added
 
+- A virtual disk on a drive opens like a read-only folder: `.dmg`, `.iso`,
+  `.img`, `.raw`, `.cdr`, `.sparseimage`, `.sparsebundle`, `.qcow2`, `.vmdk`,
+  `.vdi`, `.vhd` and `.vhdx`, with APFS, HFS+, NTFS, FAT, exFAT, ext4, ISO and
+  UDF volumes. Nothing is written to the disk, and nothing can change the
+  parts of a sparse bundle from inside.
 - A compressed file on a drive opens like a read-only folder: `.zip`, `.7z`,
   `.tar`, `.tar.gz`, `.tar.bz2`, `.tar.xz` and `.tar.zst`. Files inside can be
   previewed, played, downloaded and copied out to the same drive, and a

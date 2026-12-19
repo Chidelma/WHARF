@@ -1,9 +1,8 @@
 use std::sync::Arc;
 
-use sluice_archives::ArchiveLibrary;
 use sluice_files::{CopySource, DriveRoot, TransferAction, TransferPlan};
 
-use crate::{BrowseError, TransferRequest, TransferSources};
+use crate::{BrowseError, ContainerLibrary, TransferRequest, TransferSources};
 
 pub struct Transfer {
     pub action: TransferAction,
@@ -14,7 +13,7 @@ pub struct Transfer {
 impl Transfer {
     pub fn plan(
         root: &DriveRoot,
-        library: Arc<ArchiveLibrary>,
+        library: Arc<ContainerLibrary>,
         request: &TransferRequest,
     ) -> Result<Self, BrowseError> {
         let sources = TransferSources::find(root, library, request)?;
