@@ -46,6 +46,7 @@ fn router(root: &Path) -> axum::Router {
         s3_listen: None,
         hosts: Vec::new(),
         admin_from: Vec::new(),
+        vaults_folder: None,
         connected_buckets: Vec::new(),
         shared_drives: vec![SharedDrive {
             path: root.to_path_buf(),
@@ -54,7 +55,9 @@ fn router(root: &Path) -> axum::Router {
         }],
     };
     let state = ServerState::new(DriveCatalog::new(config), VolumeSource::fixed(Vec::new()));
-    S3App::router("127.0.0.1:9000".parse().unwrap(), &[], Arc::new(state))
+    S3App::router("127.0.0.1:9000".parse().unwrap(), &[], Arc::new(state)).layer(axum::Extension(
+        axum::extract::ConnectInfo(std::net::SocketAddr::from(([127, 0, 0, 1], 50000))),
+    ))
 }
 
 async fn send(root: &Path, method: Method, address: &str, range: Option<&str>) -> Answer {

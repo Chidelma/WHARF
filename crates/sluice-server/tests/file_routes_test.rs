@@ -35,6 +35,7 @@ fn router(root: &Path, access: DriveAccess) -> axum::Router {
         s3_listen: None,
         hosts: Vec::new(),
         admin_from: Vec::new(),
+        vaults_folder: None,
         connected_buckets: Vec::new(),
         shared_drives: vec![SharedDrive {
             path: root.to_path_buf(),
@@ -43,7 +44,9 @@ fn router(root: &Path, access: DriveAccess) -> axum::Router {
         }],
     };
     let state = ServerState::new(DriveCatalog::new(config), VolumeSource::fixed(Vec::new()));
-    WebApp::router(&options, state)
+    WebApp::router(&options, state).layer(axum::Extension(axum::extract::ConnectInfo(
+        std::net::SocketAddr::from(([127, 0, 0, 1], 50000)),
+    )))
 }
 
 async fn send(app: axum::Router, method: &str, address: &str, body: Value) -> (StatusCode, Value) {

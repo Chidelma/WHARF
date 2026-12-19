@@ -50,6 +50,7 @@ impl Fixture {
             s3_listen: None,
             hosts: Vec::new(),
             admin_from: Vec::new(),
+            vaults_folder: None,
             connected_buckets: Vec::new(),
             shared_drives: vec![SharedDrive {
                 path: drive.path().to_path_buf(),
@@ -244,7 +245,7 @@ async fn a_mirror_from_another_computer_is_refused() {
     let bucket = fixture.connect().await;
     let body = json!({"drive": fixture.drive_id(), "bucket": bucket});
     let answer = fixture.send_from(OTHER, "POST", "/api/mirrors", body).await;
-    assert_eq!(answer.status, StatusCode::FORBIDDEN);
+    assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -304,7 +305,7 @@ async fn stopping_from_another_computer_is_refused() {
     let answer = fixture
         .send_from(OTHER, "DELETE", &format!("/api/mirrors/{id}"), Value::Null)
         .await;
-    assert_eq!(answer.status, StatusCode::FORBIDDEN);
+    assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -349,7 +350,15 @@ async fn mirrors_can_be_watched() {
         .header("host", "localhost:8080")
         .body(Body::empty())
         .unwrap();
-    let response = fixture.router.clone().oneshot(request).await.unwrap();
+    let response = fixture
+        .router
+        .clone()
+        .layer(axum::Extension(ConnectInfo(
+            LOCAL.parse::<SocketAddr>().unwrap(),
+        )))
+        .oneshot(request)
+        .await
+        .unwrap();
     assert_eq!(response.headers()["content-type"], "text/event-stream");
 }
 
@@ -369,6 +378,7 @@ async fn mirrors_that_are_still_opening_say_so() {
             s3_listen: None,
             hosts: Vec::new(),
             admin_from: Vec::new(),
+            vaults_folder: None,
             connected_buckets: Vec::new(),
             shared_drives: Vec::new(),
         }),

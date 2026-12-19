@@ -65,6 +65,7 @@ impl Fixture {
             s3_listen: None,
             hosts: Vec::new(),
             admin_from,
+            vaults_folder: None,
             connected_buckets: Vec::new(),
             shared_drives: vec![SharedDrive {
                 path: drive.path().to_path_buf(),
@@ -224,7 +225,7 @@ async fn no_buckets_at_the_start() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn settings_say_whether_the_browser_is_on_the_server() {
+async fn only_the_server_may_read_the_settings() {
     let fixture = Fixture::new().await;
     let local = fixture
         .send("GET", "/api/buckets/settings", Value::Null)
@@ -233,7 +234,7 @@ async fn settings_say_whether_the_browser_is_on_the_server() {
         .send_from(OTHER, "GET", "/api/buckets/settings", Value::Null)
         .await;
     assert_eq!(json_of(&local)["local"], json!(true));
-    assert_eq!(json_of(&other)["local"], json!(false));
+    assert_eq!(other.status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -324,7 +325,7 @@ async fn connect_from_another_computer_is_refused() {
     let fixture = Fixture::new().await;
     let form = fixture.bucket_form(TestServer::BUCKET);
     let answer = fixture.send_from(OTHER, "POST", "/api/buckets", form).await;
-    assert_eq!(answer.status, StatusCode::FORBIDDEN);
+    assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -383,7 +384,7 @@ async fn remove_from_another_computer_is_refused() {
     let answer = fixture
         .send_from(OTHER, "DELETE", &format!("/api/buckets/{id}"), Value::Null)
         .await;
-    assert_eq!(answer.status, StatusCode::FORBIDDEN);
+    assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -514,7 +515,15 @@ async fn bucket_files_answer_ranges() {
         .header("range", "bytes=6-10")
         .body(Body::empty())
         .unwrap();
-    let response = fixture.router.clone().oneshot(request).await.unwrap();
+    let response = fixture
+        .router
+        .clone()
+        .layer(axum::Extension(ConnectInfo(
+            LOCAL.parse::<SocketAddr>().unwrap(),
+        )))
+        .oneshot(request)
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
     assert_eq!(response.headers()["content-range"], "bytes 6-10/11");
     let body = response.into_body().collect().await.unwrap().to_bytes();
@@ -704,7 +713,15 @@ async fn a_bucket_place_watch_stays_open_quietly() {
         .header("host", "localhost:8080")
         .body(Body::empty())
         .unwrap();
-    let response = fixture.router.clone().oneshot(request).await.unwrap();
+    let response = fixture
+        .router
+        .clone()
+        .layer(axum::Extension(ConnectInfo(
+            LOCAL.parse::<SocketAddr>().unwrap(),
+        )))
+        .oneshot(request)
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()["content-type"], "text/event-stream");
 }
@@ -726,7 +743,7 @@ async fn an_unlisted_address_may_not_change_settings() {
     let answer = fixture
         .send_from(OTHER, "GET", "/api/buckets/settings", Value::Null)
         .await;
-    assert_eq!(json_of(&answer)["local"], json!(false));
+    assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -862,10 +879,10 @@ async fn the_bucket_connected_by_hand_wins() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn anyone_may_refresh_the_list() {
+async fn a_stranger_may_not_refresh_the_list() {
     let fixture = Fixture::with_account().await;
     let answer = fixture
         .send_from(OTHER, "POST", "/api/buckets/refresh", Value::Null)
         .await;
-    assert_eq!(answer.status, StatusCode::OK);
+    assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
 }

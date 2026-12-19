@@ -43,6 +43,7 @@ fn config() -> ServerConfig {
         s3_listen: None,
         hosts: Vec::new(),
         admin_from: Vec::new(),
+        vaults_folder: None,
         connected_buckets: Vec::new(),
         shared_drives: vec![SharedDrive {
             path: PathBuf::from("/Volumes/Photos"),
@@ -66,6 +67,9 @@ async fn drives() -> Value {
         .body(Body::empty())
         .unwrap();
     let response = WebApp::router(&options, state)
+        .layer(axum::Extension(axum::extract::ConnectInfo(
+            std::net::SocketAddr::from(([127, 0, 0, 1], 50000)),
+        )))
         .oneshot(request)
         .await
         .unwrap();

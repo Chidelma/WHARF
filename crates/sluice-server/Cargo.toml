@@ -21,6 +21,7 @@ quick-xml = { version = "0.42", features = ["serialize"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+sluice-accounts.workspace = true
 sluice-archives.workspace = true
 sluice-core.workspace = true
 sluice-disks.workspace = true

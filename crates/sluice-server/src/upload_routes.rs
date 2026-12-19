@@ -9,6 +9,7 @@ use sluice_files::{ClashRule, DriveRoot, FileError, UploadFile, UploadStart};
 
 use crate::{
     BlockingWork, BrowseError, Clock, Job, PathsAnswer, ServerState, UploadQuery, UploadState,
+    VaultKey,
 };
 
 pub struct UploadRoutes;
@@ -41,7 +42,7 @@ impl UploadRoutes {
         let (rule, offset) = (query.clash, query.offset);
         let title = format!("Uploading {}", query.name);
         let upload = Arc::new(BlockingWork::run(move || Self::upload(&root, query.start())).await?);
-        let job = state.jobs().start(title);
+        let job = state.jobs().start(VaultKey::owner(&id), title);
         job.progress.set_total(upload.size());
         job.progress.add_done(upload.offset());
         let received = Self::receive(&upload, &job, offset, body.into_data_stream()).await;

@@ -2,6 +2,7 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
+use sluice_accounts::AccountError;
 use sluice_archives::ArchiveError;
 use sluice_files::FileError;
 
@@ -49,10 +50,14 @@ pub enum BrowseError {
     NotComplete,
     #[error("the uploaded bytes do not match the file")]
     WrongHash,
-    #[error(
-        "only the server itself, or an address listed in admin_from, can change these settings"
-    )]
+    #[error("only an admin can do this")]
     NotLocal,
+    #[error("sign in first")]
+    SignInNeeded,
+    #[error("new vaults cannot be made on this server yet, ask the person who runs it")]
+    NoVaults,
+    #[error("{0}")]
+    Account(#[from] AccountError),
     #[error("{0}")]
     BadSetting(String),
     #[error("{0}")]
@@ -86,6 +91,9 @@ impl BrowseError {
             | Self::BadSetting(_) => StatusCode::BAD_REQUEST,
             Self::Unopened(_) => StatusCode::UNPROCESSABLE_ENTITY,
             Self::NotLocal => StatusCode::FORBIDDEN,
+            Self::SignInNeeded => StatusCode::UNAUTHORIZED,
+            Self::NoVaults => StatusCode::CONFLICT,
+            Self::Account(error) => Self::account_status(error),
             Self::Remote(_) => StatusCode::BAD_GATEWAY,
             Self::OutsideDrive | Self::ReadOnly | Self::InContainer | Self::Locked => {
                 StatusCode::FORBIDDEN
@@ -101,6 +109,17 @@ impl BrowseError {
 }
 
 impl BrowseError {
+    fn account_status(error: &AccountError) -> StatusCode {
+        match error {
+            AccountError::BadName | AccountError::BadPassword => StatusCode::BAD_REQUEST,
+            AccountError::NameTaken => StatusCode::CONFLICT,
+            AccountError::WrongPassword => StatusCode::FORBIDDEN,
+            AccountError::TooManyAttempts => StatusCode::TOO_MANY_REQUESTS,
+            AccountError::NoSuchAccount => StatusCode::NOT_FOUND,
+            AccountError::NotSaved(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+
     fn offset(&self) -> Option<u64> {
         match self {
             Self::WrongOffset(offset) => Some(*offset),

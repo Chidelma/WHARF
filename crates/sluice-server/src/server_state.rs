@@ -1,8 +1,8 @@
 use std::sync::{Arc, OnceLock};
 
-use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Json};
 
 use sluice_s3::AwsFiles;
 use sluice_volumes::Volume;
@@ -10,7 +10,7 @@ use sluice_volumes::Volume;
 use crate::{
     ArchivePlace, ArchiveRoutes, BlockingWork, BrowseError, BucketBoard, BucketRoutes,
     ContainerLibrary, DriveCatalog, DriveFolder, DriveKey, DriveView, FolderEvents, FolderQuery,
-    FolderReader, FolderView, JobBoard, MirrorHost, MirrorView, VolumeSource,
+    FolderReader, FolderView, JobBoard, MirrorHost, MirrorView, Visitor, VolumeSource,
 };
 
 pub struct ServerState {
@@ -127,7 +127,17 @@ impl ServerState {
         &self.jobs
     }
 
-    pub async fn drives(State(state): State<Arc<ServerState>>) -> Json<Vec<DriveView>> {
+    pub async fn drives(
+        State(state): State<Arc<ServerState>>,
+        Extension(visitor): Extension<Visitor>,
+    ) -> Json<Vec<DriveView>> {
+        match visitor.vault() {
+            Some(vault) => Json(Vec::from_iter(state.catalog.people().vault_view(vault))),
+            None => Self::all_drives(&state).await,
+        }
+    }
+
+    async fn all_drives(state: &ServerState) -> Json<Vec<DriveView>> {
         let source = state.volumes.clone();
         let volumes = tokio::task::spawn_blocking(move || source.read())
             .await

@@ -1,4 +1,5 @@
 use std::net::SocketAddr;
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
@@ -19,4 +20,6 @@ pub struct ServerConfig {
     pub hosts: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub admin_from: Vec<AdminNetwork>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vaults_folder: Option<PathBuf>,
 }

@@ -1,7 +1,7 @@
 use std::env;
 use std::net::IpAddr;
 use std::net::SocketAddr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -10,18 +10,20 @@ use clap::Parser;
 use tokio::net::TcpListener;
 use tokio::runtime::Builder;
 
+use sluice_accounts::AccountStore;
 use sluice_s3::AwsFiles;
 use tokio::signal;
 
 use crate::{
-    AddressRule, BucketBoard, CommandLine, ConfigFile, DriveCatalog, MirrorHost, S3App,
-    ServerError, ServerOptions, ServerState, StopSignal, VolumeSource, WebApp,
+    AddressRule, BucketBoard, CommandLine, ConfigFile, DriveCatalog, MirrorHost, PeopleBoard,
+    S3App, ServerError, ServerOptions, ServerState, StopSignal, VolumeSource, WebApp,
 };
 
 pub struct ServerProgram;
 
 impl ServerProgram {
     const CONTAINER_VARIABLE: &'static str = "SLUICE_IN_CONTAINER";
+    const ACCOUNTS: &'static str = "accounts.json";
     const BUCKET_REFRESH: Duration = Duration::from_secs(60);
     const LONGEST_STOP: Duration = Duration::from_secs(5);
 
@@ -42,12 +44,25 @@ impl ServerProgram {
             config.connected_buckets.clone(),
             aws.clone(),
         );
-        let catalog = DriveCatalog::new(config).with_file(config_path.clone());
+        let people = Self::open_people(&config_path, config.vaults_folder.clone())?;
+        let catalog = DriveCatalog::new(config)
+            .with_file(config_path.clone())
+            .with_people(people);
         let state = ServerState::new(catalog, VolumeSource::system()).with_buckets(buckets);
         let slot = state.mirror_slot();
         std::thread::spawn(move || Self::open_mirrors(&config_path, aws, &slot));
         let runtime = Builder::new_multi_thread().enable_all().build()?;
         runtime.block_on(Self::serve_web(options, state, stop))
+    }
+
+    fn open_people(
+        config_path: &Path,
+        folder: Option<PathBuf>,
+    ) -> Result<PeopleBoard, ServerError> {
+        let path = config_path.with_file_name(Self::ACCOUNTS);
+        let accounts = AccountStore::open(path.clone())
+            .map_err(|source| ServerError::ConfigRead { path, source })?;
+        Ok(PeopleBoard::new(accounts, folder))
     }
 
     fn check_address(address: IpAddr) -> Result<(), ServerError> {
@@ -102,11 +117,12 @@ impl ServerProgram {
         eprintln!("sluice-server: S3 at http://{}", s3.local_addr()?);
         let web_app = WebApp::shared_router(&options, Arc::clone(&shared));
         let s3_app = S3App::router(options.s3_listen, &options.hosts, shared);
+        let s3_service = s3_app.into_make_service_with_connect_info::<SocketAddr>();
         let web_service = web_app.into_make_service_with_connect_info::<SocketAddr>();
         let serving = async {
             tokio::try_join!(
                 axum::serve(web, web_service).with_graceful_shutdown(stop.clone().wait()),
-                axum::serve(s3, s3_app).with_graceful_shutdown(stop.clone().wait())
+                axum::serve(s3, s3_service).with_graceful_shutdown(stop.clone().wait())
             )
         };
         tokio::select! {

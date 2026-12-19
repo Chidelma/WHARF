@@ -8,7 +8,7 @@ use axum::middleware::from_fn_with_state;
 use axum::routing::any;
 use tower_http::set_header::SetResponseHeaderLayer;
 
-use crate::{HostRule, RequestGuard, S3Routes, ServerState};
+use crate::{HostRule, RequestGuard, S3Routes, ServerState, VisitorGuard};
 
 pub struct S3App;
 
@@ -22,7 +22,8 @@ impl S3App {
             .route("/{bucket}", any(S3Routes::bucket))
             .route("/{bucket}/", any(S3Routes::bucket))
             .route("/{bucket}/{*key}", any(S3Routes::object))
-            .with_state(state)
+            .with_state(Arc::clone(&state))
+            .layer(from_fn_with_state(state, VisitorGuard::check_admin_address))
             .layer(from_fn_with_state(guard, RequestGuard::check))
             .layer(SetResponseHeaderLayer::overriding(
                 SERVER,

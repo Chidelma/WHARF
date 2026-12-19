@@ -49,7 +49,7 @@ impl CrossRoutes {
         let title = CrossNames::title(&request.paths, &state.buckets().name_of(&request.to)?);
         let upload = BucketUpload::new(root, store);
         let steps = upload.plan(&request).await?;
-        let job = state.jobs().start(title);
+        let job = state.jobs().start(None, title);
         let view = job.view();
         let handle = Handle::current();
         tokio::task::spawn_blocking(move || {
@@ -75,7 +75,7 @@ impl CrossRoutes {
         let title = CrossNames::title(&request.paths, &state.catalog().name_of(&request.to)?);
         let download = BucketDownload::new(root, store);
         let steps = download.plan(&request).await?;
-        let job = state.jobs().start(title);
+        let job = state.jobs().start(None, title);
         let view = job.view();
         let handle = Handle::current();
         tokio::task::spawn_blocking(move || {

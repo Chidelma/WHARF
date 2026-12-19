@@ -11,4 +11,6 @@ pub struct DriveView {
     pub free_bytes: Option<u64>,
     pub shared: bool,
     pub writable: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub vault: bool,
 }

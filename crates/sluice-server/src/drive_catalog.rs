@@ -1,19 +1,20 @@
 use std::fs;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
-use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use sluice_volumes::Volume;
 
 use crate::{
     AdminNetwork, BrowseError, BucketNamer, ConfigFile, DriveAccess, DriveKey, DriveView,
-    ServerConfig, SharedDrive,
+    PeopleBoard, ServerConfig, SharedDrive,
 };
 
 pub struct DriveCatalog {
     drives: RwLock<Vec<SharedDrive>>,
     admin_from: Vec<AdminNetwork>,
     config: Option<PathBuf>,
+    people: Arc<PeopleBoard>,
 }
 
 impl DriveCatalog {
@@ -24,6 +25,7 @@ impl DriveCatalog {
             drives: RwLock::new(config.shared_drives),
             admin_from: config.admin_from,
             config: None,
+            people: Arc::new(PeopleBoard::default()),
         }
     }
 
@@ -32,6 +34,17 @@ impl DriveCatalog {
             config: Some(path),
             ..self
         }
+    }
+
+    pub fn with_people(self, people: PeopleBoard) -> Self {
+        Self {
+            people: Arc::new(people),
+            ..self
+        }
+    }
+
+    pub fn people(&self) -> Arc<PeopleBoard> {
+        Arc::clone(&self.people)
     }
 
     pub fn share(&self, volume: &Volume, access: DriveAccess) -> Result<(), BrowseError> {
@@ -153,6 +166,7 @@ impl DriveCatalog {
             .iter()
             .find(|drive| DriveKey::of(&drive.path) == id)
             .cloned()
+            .or_else(|| self.people.vault(id))
             .ok_or(BrowseError::NotShared)
     }
 
@@ -173,6 +187,7 @@ impl DriveCatalog {
             free_bytes: volume.space.map(|space| space.free_bytes),
             name: volume.name,
             kind: volume.kind,
+            vault: false,
         }
     }
 

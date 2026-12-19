@@ -83,6 +83,9 @@ async fn send(root: &Path, request: axum::http::request::Builder, body: Body) ->
     };
     let state = ServerState::new(DriveCatalog::new(config), VolumeSource::fixed(Vec::new()));
     let response = WebApp::router(&options, state)
+        .layer(axum::Extension(axum::extract::ConnectInfo(
+            std::net::SocketAddr::from(([127, 0, 0, 1], 50000)),
+        )))
         .oneshot(request.header("host", "localhost").body(body).unwrap())
         .await
         .unwrap();

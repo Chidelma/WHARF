@@ -1,10 +1,9 @@
-use std::net::SocketAddr;
 use std::sync::Arc;
 
-use axum::extract::{ConnectInfo, FromRequestParts};
+use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 
-use crate::ServerState;
+use crate::{ServerState, Visitor};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PeerAddress {
@@ -16,11 +15,11 @@ impl FromRequestParts<Arc<ServerState>> for PeerAddress {
 
     async fn from_request_parts(
         parts: &mut Parts,
-        state: &Arc<ServerState>,
+        _state: &Arc<ServerState>,
     ) -> Result<Self, Self::Rejection> {
-        let peer = parts.extensions.get::<ConnectInfo<SocketAddr>>();
+        let visitor = parts.extensions.get::<Visitor>();
         Ok(Self {
-            local: peer.is_some_and(|info| state.catalog().may_change_settings(info.0.ip())),
+            local: visitor.is_some_and(Visitor::is_admin),
         })
     }
 }

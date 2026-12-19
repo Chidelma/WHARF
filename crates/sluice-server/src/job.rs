@@ -7,15 +7,17 @@ use crate::{JobState, JobView};
 pub struct Job {
     pub id: u64,
     pub title: String,
+    pub owner: Option<String>,
     pub progress: TransferProgress,
     outcome: Mutex<Option<(JobState, String)>>,
 }
 
 impl Job {
-    pub fn new(id: u64, title: String) -> Self {
+    pub fn new(id: u64, owner: Option<String>, title: String) -> Self {
         Self {
             id,
             title,
+            owner,
             progress: TransferProgress::default(),
             outcome: Mutex::new(None),
         }

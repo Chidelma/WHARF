@@ -33,6 +33,9 @@ async fn send(request: Request<Body>) -> Response<Body> {
         VolumeSource::fixed(Vec::new()),
     );
     WebApp::router(&options(folder.path().to_path_buf()), state)
+        .layer(axum::Extension(axum::extract::ConnectInfo(
+            std::net::SocketAddr::from(([127, 0, 0, 1], 50000)),
+        )))
         .oneshot(request)
         .await
         .unwrap()

@@ -11,7 +11,8 @@ use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::{
     BucketRoutes, CrossRoutes, FileRoutes, HealthReport, HostRule, MirrorRoutes, PreviewRoutes,
-    RequestGuard, SearchRoutes, ServerOptions, ServerState, ShareRoutes, UploadRoutes, ZipRoutes,
+    RequestGuard, SearchRoutes, ServerOptions, ServerState, SessionRoutes, ShareRoutes,
+    UploadRoutes, VisitorGuard, ZipRoutes,
 };
 
 pub struct WebApp;
@@ -31,6 +32,17 @@ impl WebApp {
             .precompressed_gzip();
         Router::new()
             .route("/api/health", get(HealthReport::answer))
+            .route(
+                "/api/session",
+                get(SessionRoutes::view)
+                    .post(SessionRoutes::sign_in)
+                    .delete(SessionRoutes::sign_out),
+            )
+            .route(
+                "/api/session/password",
+                post(SessionRoutes::change_password),
+            )
+            .route("/api/people", post(SessionRoutes::join))
             .route("/api/drives", get(ServerState::drives))
             .route(
                 "/api/drives/{id}/share",
@@ -81,8 +93,9 @@ impl WebApp {
             .route("/api/jobs/watch", get(FileRoutes::watch_jobs))
             .route("/api/jobs/clear", post(FileRoutes::clear))
             .route("/api/jobs/{job}", delete(FileRoutes::cancel))
-            .with_state(state)
+            .with_state(Arc::clone(&state))
             .fallback_service(files)
+            .layer(from_fn_with_state(state, VisitorGuard::check))
             .layer(from_fn_with_state(guard, RequestGuard::check))
             .layer(Self::header(X_CONTENT_TYPE_OPTIONS, "nosniff"))
             .layer(SetResponseHeaderLayer::if_not_present(

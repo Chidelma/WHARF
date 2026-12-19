@@ -2,16 +2,16 @@ use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::{Extension, Json};
 use futures_util::Stream;
 use sluice_files::{DriveRoot, TransferAction, TransferRunner, TrashRecord};
 
 use crate::{
     BlockingWork, BrowseError, Clock, FileChanges, Job, JobList, JobView, NameRequest, PathsAnswer,
-    PathsRequest, RestoreRequest, ServerState, Transfer, TransferRequest,
+    PathsRequest, RestoreRequest, ServerState, Transfer, TransferRequest, VaultKey, Visitor,
 };
 
 pub struct FileRoutes;
@@ -88,36 +88,44 @@ impl FileRoutes {
         let title = Self::title_of(&request);
         let transfer =
             BlockingWork::run(move || Transfer::plan(&planned, library, &request)).await?;
-        let job = state.jobs().start(title);
+        let job = state.jobs().start(VaultKey::owner(&id), title);
         let view = job.view();
         tokio::task::spawn_blocking(move || Self::run(&root, &transfer, &job));
         Ok((StatusCode::ACCEPTED, Json(view)))
     }
 
-    pub async fn jobs(State(state): Shared) -> Json<JobList> {
+    pub async fn jobs(
+        State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
+    ) -> Json<JobList> {
         Json(JobList {
-            jobs: state.jobs().views(),
+            jobs: state.jobs().views(visitor.vault()),
         })
     }
 
     pub async fn cancel(
         State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<u64>,
     ) -> Result<Json<JobView>, BrowseError> {
-        Ok(Json(state.jobs().cancel(id)?))
+        Ok(Json(state.jobs().cancel(visitor.vault(), id)?))
     }
 
-    pub async fn clear(State(state): Shared) -> Json<JobList> {
-        state.jobs().clear_finished();
+    pub async fn clear(
+        State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
+    ) -> Json<JobList> {
+        state.jobs().clear_finished(visitor.vault());
         Json(JobList {
-            jobs: state.jobs().views(),
+            jobs: state.jobs().views(visitor.vault()),
         })
     }
 
     pub async fn watch_jobs(
         State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
     ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-        let events = futures_util::stream::unfold((state, None), Self::next_jobs);
+        let events = futures_util::stream::unfold((state, visitor, None), Self::next_jobs);
         let heartbeat = Event::default().event(Self::HEARTBEAT).data("");
         let keep_alive = KeepAlive::new()
             .interval(Self::HEARTBEAT_EVERY)
@@ -126,23 +134,27 @@ impl FileRoutes {
     }
 
     async fn next_jobs(
-        watch: (Arc<ServerState>, Option<Vec<JobView>>),
+        watch: (Arc<ServerState>, Visitor, Option<Vec<JobView>>),
     ) -> Option<(
         Result<Event, Infallible>,
-        (Arc<ServerState>, Option<Vec<JobView>>),
+        (Arc<ServerState>, Visitor, Option<Vec<JobView>>),
     )> {
-        let (state, last) = watch;
-        let jobs = Self::changed_jobs(&state, last.as_ref()).await;
+        let (state, visitor, last) = watch;
+        let jobs = Self::changed_jobs(&state, visitor.vault(), last.as_ref()).await;
         let event = Event::default()
             .event(Self::JOBS_EVENT)
             .json_data(JobList { jobs: jobs.clone() })
             .unwrap_or_default();
-        Some((Ok(event), (state, Some(jobs))))
+        Some((Ok(event), (state, visitor, Some(jobs))))
     }
 
-    async fn changed_jobs(state: &ServerState, last: Option<&Vec<JobView>>) -> Vec<JobView> {
+    async fn changed_jobs(
+        state: &ServerState,
+        owner: Option<&str>,
+        last: Option<&Vec<JobView>>,
+    ) -> Vec<JobView> {
         loop {
-            let jobs = state.jobs().views();
+            let jobs = state.jobs().views(owner);
             if last != Some(&jobs) {
                 return jobs;
             }

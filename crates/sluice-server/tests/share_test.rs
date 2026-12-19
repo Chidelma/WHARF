@@ -134,7 +134,7 @@ impl Fixture {
     }
 
     async fn items(&self) -> StatusCode {
-        self.send_from(OTHER, "GET", &self.address("items?path="), json!({}))
+        self.send_from(LOCAL, "GET", &self.address("items?path="), json!({}))
             .await
             .0
     }
@@ -147,7 +147,7 @@ impl Fixture {
     }
 
     async fn first_drive(&self) -> Value {
-        self.send_from(OTHER, "GET", "/api/drives", json!({}))
+        self.send_from(LOCAL, "GET", "/api/drives", json!({}))
             .await
             .1[0]
             .clone()
@@ -257,7 +257,7 @@ async fn sharing_again_keeps_the_bucket_name() {
 async fn another_computer_cannot_share() {
     assert_eq!(
         Fixture::new().share_from(OTHER, "read-only").await.0,
-        StatusCode::FORBIDDEN
+        StatusCode::UNAUTHORIZED
     );
 }
 
@@ -283,7 +283,7 @@ async fn another_computer_cannot_stop_sharing() {
     let answer = fixture
         .send_from(OTHER, "DELETE", &fixture.address("share"), json!({}))
         .await;
-    assert_eq!(answer.0, StatusCode::FORBIDDEN);
+    assert_eq!(answer.0, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
