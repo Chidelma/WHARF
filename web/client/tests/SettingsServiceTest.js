@@ -40,6 +40,19 @@ export default class SettingsServiceTest {
     Assert.equals('Music true 2.5 ', `${drives[0].name} ${drives[0].open} ${limits.file} ${limits.person}`)
   }
 
+  async testAsksBeforeADriveIsOpened() {
+    const page = await this.page()
+    page.askDrive(null, 'c')
+    Assert.equals('c 0', `${page.askedDrive} ${this.calls.length}`)
+  }
+
+  async testAnAnsweredQuestionCloses() {
+    const page = await this.page()
+    page.askDrive(null, 'c')
+    await page.setDrive(null, 'c', true)
+    Assert.equals('', page.askedDrive)
+  }
+
   async testOpensADriveForPeople() {
     const page = await this.page()
     await page.setDrive(null, 'c', true)

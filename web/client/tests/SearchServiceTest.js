@@ -135,7 +135,7 @@ export default class SearchServiceTest {
     const search = this.service()
     search.typed(SearchServiceTest.typing('beach'))
     search.found(SearchServiceTest.hit({ folder: '' }))
-    Assert.equals('Top of the drive', search.results[0].where)
+    Assert.equals('Top folder', search.results[0].where)
   }
 
   async testOldSearchHitsAreDropped() {

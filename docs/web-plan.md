@@ -77,7 +77,7 @@ Three kinds of visitor (`Visitor` in `sluice-server`):
 | Visitor | How | Sees |
 |---|---|---|
 | Admin | The server itself (loopback, not through a proxy), an address in `admin_from`, or an admin account | Every drive and bucket, and the settings |
-| Person | Signed in with a name and a password, or named by the network's proxy (`people_from`) | My files (their own vault) and Shared |
+| Person | Signed in with a name and a password, or named by the network's proxy (`people_from`) | The open drives; on each, My files (their own vault) and Shared (what others share with them) |
 | Nobody | Anyone else | The sign-in page |
 
 `VisitorGuard` finds the visitor before each request, and `AccessRule` refuses
@@ -109,8 +109,9 @@ harmful web pages in a VPN user's browser:
 
 Finder and File Explorer together, built from DuVay components:
 
-- Sidebar: the network drives with free space, then
-  Buckets.
+- Sidebar: New, the list of network drives, then My files, Shared, All files
+  (admins), Recent and Trash of the chosen drive, then Buckets (admins) and the
+  storage.
 - Toolbar: back, forward, path bar (breadcrumbs; click to type a path), view
   switch (every Finder and File Explorer view), search, new folder, upload.
 - Main area: virtual table (list), icon grid, columns (split panels), tabs.
@@ -163,8 +164,9 @@ page files only.
 | W22 Accounts and vaults | The server itself and `admin_from` stay admin. Everyone else signs in with a name and a password of their own, on any device and any network; the first visit makes the account and its vault, one folder that is all they can see, without the sidebar (owner's request and "Vault made by itself", 2026-12-19). Done: crate `sluice-accounts` (Argon2id, sessions of 30 days, a wait after five wrong passwords); `vaults_folder` in `server.json`; pages `/signin` and `/account`; a person's jobs are their own; nothing about drives, buckets or mirrors reaches a person's page; a request through a proxy is never an admin. |
 | W23 Settings | A Settings view for the admin: where the vaults live, the people, the shared drives and buckets (owner's request, 2026-12-19). Done: page `/settings` with the vaults and the people; API `/api/settings`, admins only; the vaults move only when every vault is already in the new place. Sharing a drive stays on the main page, next to its warnings. The shared types of the page are TypeScript, so they add no bytes to the scripts. |
 | W24 People from the network, My files and Shared | A person on the network visits for the first time and their folder is there; a folder for personal items and one for shared items, kept at the top of a drive but shown like drives; a sidebar like Google Drive, OneDrive, Dropbox and iCloud (owner's requests, 2026-12-19 and 2026-12-20). Done: `people_from` in `server.json` (a header from a listed proxy, any VPN or sign-in service); **Settings** makes `Vaults` and `Shared` on the chosen drive; copy and move between two places; the sidebar has New, My files, Shared, Recent, Trash and the storage, and admins keep the drives and buckets below; `/api/recent`. Later, if asked for: a storage limit per person, sharing with chosen people, starred files, and opening a vault as a network drive. |
-| W25 My files for admins | An admin on the server itself also has **My files** (owner's choice, 2026-12-20). Done: the rights come from the address and the name from the sign-in; **My files · Sign in** in the sidebar and the round person button open the sign-in page, which has a way back to the drives; the name gets no admin rights on other devices. Also (owner's requests, 2026-12-20): the **Almost full** mark is below the storage bar, and every icon button shows a pop-up with its name (`HintService`, one pop-up for the whole page). |
+| W25 My files for admins | An admin on the server itself also has **My files** (owner's choice, 2026-12-20). Done: the rights come from the address and the name from the sign-in; **My files · Sign in** in the sidebar and the round person button open the sign-in page, which has a way back to the drives; the name gets no admin rights on other devices. Also (owner's requests, 2026-12-20): the **Almost full** mark is below the storage bar, and every icon button shows a pop-up with its name (`HintService`, one pop-up for the whole page; `PopupService` since W27). |
 | W26 Network drives only | Remove the internal and external drives; only network drives and buckets stay (owner's request, 2026-12-20: "this app is suppose to be like a clone of Cloud Storage providers, where user go to their address ... they can store their files without connecting to the network drive (everything is already configured)"). Done: the server lists network mounts only, on every system; `NetworkFolders` checks each drive, vault and Shared folder when it is opened, for the page and for S3 apps; a disk of the server named in `server.json` stays closed and is named at start; the sidebar has **Network** and **Buckets**; the Docker and K3s examples use an NFS share. |
+| W27 Drives for everyone, sharing with rights, limits | One list of network drives for all people, with My files and Shared on each; every shared item has its own rights; a limit so that no person can fill a drive (owner's request, 2026-12-20). Done: `people` in `server.json` (open drives and limits) and in **Settings**; `Places` turns each place and path into one `Spot` with the right, so every route has the same check; `shares.json` keeps who shares what (`ShareBook`), and `ShareKeeper` moves or ends a share together with its file; view and edit for everyone or for chosen people; the space of a person is counted on the vault, with its Trash; **Empty the Trash**; **All files** for admins. The common `Shared` folder of W24 is gone: its files stay on the drive, and admins find them in All files. Later, if asked for: links for people without an account, starred files, and opening a vault as a network drive. |
 
 Not in the first version: storage spread over several disks, object
 versions, policy files, `bucket.host` addresses, mounting new network

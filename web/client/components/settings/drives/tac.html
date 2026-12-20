@@ -9,11 +9,23 @@
       <loop :for="place of settings.drives">
         <li class="settings-row settings-item">
           <p class="settings-name"><strong>{place.name}</strong><span>{place.connected ? (place.open ? (place.writable ? 'Open for people' : 'Open for people, view only') : 'For admins only') : 'Not connected now'}</span><span class="settings-path">{place.path}</span></p>
-          <button type="button" :class="place.open ? 'settings-button' : 'settings-button settings-main'" :aria-label="(place.open ? 'Close for people: ' : 'Open for people: ') + place.name" :disabled="settings.busy" on:click="settings.setDrive(place.id, !place.open)">{place.open ? 'Close for people' : 'Open for people'}</button>
+          <logic :if="place.open">
+            <button type="button" class="settings-button" :aria-label="'Close for people: ' + place.name" :disabled="settings.busy" on:click="settings.setDrive(place.id, false)">Close for people</button>
+          </logic>
+          <logic else>
+            <button type="button" class="settings-button" :aria-label="'Open for people: ' + place.name" :disabled="settings.busy" on:click="settings.askDrive(place.id)">Open for people…</button>
+          </logic>
+          <logic :if="settings.askedDrive === place.id">
+            <form class="settings-question" on:submit.prevent="settings.setDrive(place.id, true)">
+              <p>Everyone with an account gets My files and Shared on {place.name}. Sluice makes a folder named Vaults there, and can then change files on this drive.</p>
+              <button type="submit" class="settings-button settings-main" :disabled="settings.busy">Open {place.name} for people</button>
+              <button type="button" class="settings-button" on:click="settings.askDrive('')">Cancel</button>
+            </form>
+          </logic>
         </li>
       </loop>
     </ul>
-    <p class="settings-note">Opening a drive also lets Sluice change files on it. Closing a drive deletes nothing.</p>
+    <p class="settings-note">Closing a drive deletes nothing.</p>
     <logic :if="settings.driveNotice !== ''">
       <p class="settings-error" role="alert">{settings.driveNotice}</p>
     </logic>

@@ -32,11 +32,18 @@
   An admin by address has no name until they sign in; signing in adds their
   vault and changes nobody's rights.
 - **Person**: someone with an account who is not an admin.
-- **Vault**: the folder that belongs to one person. They see it as **My
-  files**.
-- **Shared**: the one folder that every person can read and change. With the
-  vault it is all that a person can see. Do not confuse it with a shared
-  drive, which only admins see.
+- **Open drive** (**open for people**): a shared drive that people find in their
+  list of drives. An admin opens and closes it in **Settings**.
+- **Vault**: the folder that belongs to one person on one open drive,
+  `Vaults/<name>`. They see it as **My files**.
+- **All files**: the whole drive, as an admin sees it.
+- **Share**: the right that an owner gives to a file or folder of their vault:
+  **view** or **edit**, for everyone on the drive, for single people, or both.
+- **Shared**: the place on an open drive that lists what others share with the
+  visitor. It is a view of shares, not a folder on the drive. Do not confuse
+  it with a shared drive.
+- **Limits**: the largest size of one file, and the total size of one vault.
+  The Trash of a vault counts.
 - **Person from the network**: a person whose name a trusted proxy sends in a
   header (`people_from`). They have an account and a vault, but no password.
 - **Connected bucket**: a bucket on another S3 service that the server can
@@ -63,7 +70,9 @@
   The check runs each time a drive is opened, because a network drive can drop
   out and leave an empty local folder behind.
 - A person never reads, changes or learns the name of anything outside their
-  vault and Shared. What has no rule is refused.
+  vaults and the shares they were given. What has no rule is refused.
+- A share ends before the item at its path is replaced or deleted, so another
+  item that gets the same name is never shared by accident.
 - The name header is believed only from an address in `proxies`, and a request
   that carries it is never an admin because of its address.
 - Passwords and session codes are stored only as hashes and never logged.

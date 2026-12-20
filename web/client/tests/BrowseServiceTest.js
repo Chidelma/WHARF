@@ -606,7 +606,7 @@ export default class BrowseServiceTest {
 
   async testSharedItemsShowTheirOwnerAndRight() {
     const { rows } = await this.placed(BrowseServiceTest.SHARED, 'shared-a1', '')
-    Assert.equals('Ada · Can edit,Bea · Can view', rows.map((row) => row.shareText).join())
+    Assert.equals('Can edit · Ada,Can view · Bea', rows.map((row) => row.shareText).join())
   }
 
   async testOwnItemsShowThatTheyAreShared() {

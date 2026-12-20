@@ -29,5 +29,5 @@
 .finder-button:disabled { opacity: 0.5; cursor: not-allowed; }
 .finder-sharing { max-height: calc(100dvh - 2rem); overflow-y: auto; }
 .finder-sharing-row { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; align-items: center; gap: 0.75rem; padding: 0.375rem 0; font-size: 0.875rem; overflow-wrap: anywhere; }
-.finder-sharing-row .finder-select { min-height: 44px; }
+.finder-sharing-row .finder-select { min-height: 44px; padding-inline-end: 2rem; background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 1.0625rem center / 5px 5px no-repeat, linear-gradient(135deg, currentColor 50%, transparent 50%) right 0.75rem center / 5px 5px no-repeat, var(--w-surface); appearance: none; -webkit-appearance: none; }
 .finder-sharing-people { max-height: 14rem; margin: 0.25rem 0 1rem; padding: 0.25rem 2px; border-block: 1px solid var(--w-border); overflow-y: auto; }

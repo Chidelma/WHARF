@@ -14,6 +14,9 @@ export default class UploadService {
   /** @type {ServerClient} */
   @Needs
   serverClient
+  /** @type {ApplicationEventPublisher} */
+  @Needs
+  applicationEventPublisher
   asking = false
   clashName = ''
   applyToAll = false
@@ -30,6 +33,7 @@ export default class UploadService {
   _rule = ''
   _refusal = ''
   _tries = 0
+  _finished = 0
 
   /** @param {Event | null} event */
   choose(event) {
@@ -137,6 +141,10 @@ export default class UploadService {
   _rest() {
     this._remembered = ''
     this.applyToAll = false
+    /** @type {JobsSettled} */
+    const settled = { finished: this._finished }
+    this._finished = 0
+    this.applicationEventPublisher.publishEvent(settled, false)
   }
 
   async _check() {
@@ -192,6 +200,7 @@ export default class UploadService {
   async _finishCurrent() {
     this.files.release(this._task().id)
     this._current = null
+    this._finished += 1
     await this._next()
   }
 

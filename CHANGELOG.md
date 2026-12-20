@@ -33,9 +33,15 @@ Docker or K3s, behind your VPN or on your private network.
 
 ### People
 
-- **My files**: every person has a folder that other people cannot open.
-  **Shared**: one folder that everyone can read and change. **Recent** shows
-  the newest files in both. People see no drives and no buckets.
+- A list of network drives, the same for everyone. On each drive, every person
+  has **My files**, which other people cannot open, and **Shared**, with what
+  others share. **Recent** shows the newest files in both. People see nothing
+  else of the drive, and no buckets.
+- Share a file or a folder with everyone on the drive or with chosen people, as
+  **Can view** or **Can edit**. The item stays in the owner's My files, and
+  what others delete goes to the owner's Trash.
+- Two limits, set in **Settings**: the largest file, and the space per person
+  on each drive. The Trash of My files can be emptied to make room.
 - A new person chooses a name and a password on the first visit, and uses them
   on every device.
 - Or your network names the person: with `people_from`, a proxy such as
@@ -44,8 +50,8 @@ Docker or K3s, behind your VPN or on your private network.
 - Admins are the server itself, the addresses in `admin_from`, and people who
   are made an admin in **Settings**. Admins see all network drives and buckets,
   and have **My files** too, after they sign in.
-- **Settings** chooses the network drive that holds the folders of the people,
-  makes a person an admin, gives a new password, or removes a person.
+- **Settings** opens and closes drives for people, sets the limits, makes a
+  person an admin, gives a new password, or removes a person.
 
 ### Buckets, mirrors and S3
 
@@ -62,8 +68,8 @@ Docker or K3s, behind your VPN or on your private network.
 
 ### Limits of this release
 
-- Everyone with an account can change everything in **Shared**. Sharing with
-  chosen people is not possible yet, and there is no size limit per person.
+- Items are shared with people who have an account. There are no links for
+  people without one.
 - Folders are not encrypted, and admins can open them.
 - Folders cannot be dropped on the page for upload; drop the files inside them.
 - Sluice does not encrypt its own traffic. Use a VPN, or put it behind

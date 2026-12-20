@@ -315,7 +315,7 @@ export default class SearchService {
    * @returns {SearchRow}
    */
   static _rowOf(item, folder, drive) {
-    const places = [folder, 'Top of the drive']
+    const places = [folder, 'Top folder']
     return { row: ItemUtils.rowOf(item, folder, drive), parent: folder, where: places[Number(folder === '')] }
   }
 

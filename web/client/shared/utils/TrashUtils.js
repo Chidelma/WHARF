@@ -26,6 +26,6 @@ export class TrashUtils {
    * @returns {string}
    */
   static _fromText(parts) {
-    return parts.length === 0 ? 'Top of the drive' : parts.join(' › ')
+    return parts.length === 0 ? 'Top folder' : parts.join(' › ')
   }
 }

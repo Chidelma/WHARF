@@ -6,6 +6,11 @@ export default class UploadServiceTest {
   /** @type {ServerClient} */
   @Fake
   serverClient
+  /** @type {ApplicationEventPublisher} */
+  @Fake
+  applicationEventPublisher
+  /** @type {JobsSettled[]} */
+  settled = []
   /** @type {string[]} */
   calls = []
   /** @type {UploadStart[]} */
@@ -24,6 +29,8 @@ export default class UploadServiceTest {
   service(answers) {
     this.calls = []
     this.checks = []
+    this.settled = []
+    this.applicationEventPublisher = { publishEvent: (name, event) => this.settled.push(event) }
     const states = [...answers]
     this.files = {
       pick: (accept, multiple) => this.calls.push(`pick ${accept} ${multiple}`),
@@ -101,6 +108,16 @@ export default class UploadServiceTest {
     const upload = this.service([undefined])
     await upload.picked(UploadServiceTest.DROPPED)
     Assert.equals('', this.checks[0].drive)
+  }
+
+  async testTheLastUploadTellsThatTheWorkIsDone() {
+    const upload = this.service([UploadServiceTest.FREE, UploadServiceTest.FREE])
+    await upload.dropped(UploadServiceTest.DROPPED)
+    await upload.dropped(UploadServiceTest.SECOND)
+    await upload.uploadFinished(UploadServiceTest.DONE)
+    const early = this.settled.length
+    await upload.uploadFinished({ ...UploadServiceTest.DONE, id: 'f2' })
+    Assert.equals('0 [{"finished":2}]', `${early} ${JSON.stringify(this.settled)}`)
   }
 
   async testSecondFileWaits() {

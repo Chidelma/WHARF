@@ -13,7 +13,7 @@ export default class ActionService {
   static _TRASH = /** @type {'trash'} */ ('trash')
   static _MOVE = 'move'
   static _ROUTES = { 'true-0': '_sendSame', 'true-2': '_sendSame', 'false-0': '_sendBetween', 'false-1': '_sendAcross', 'false-2': '_sendNowhere' }
-  static _DRIVE_HINT = "Replaced items go to the drive's Trash."
+  static _DRIVE_HINT = 'Replaced items go to the Trash.'
   static _BUCKET_HINT = 'Replaced items in a bucket are overwritten and cannot be restored.'
   static _HINTS = [ActionService._DRIVE_HINT, ActionService._BUCKET_HINT]
   static _NAME_FIELD = '.finder-dialog input'

@@ -223,8 +223,22 @@ only when it is there once. `Caller` then finds or makes the account
 (`AccountStore::from_network`) and its vault. Sluice talks to no VPN: a header
 is what Tailscale Serve, Authelia, authentik and oauth2-proxy have in common.
 
-The vaults and the shared folder are normal folders, `Vaults` and `Shared`, at
-the top of one drive. A sparse bundle per person was looked at and not used:
+The vaults are normal folders, `Vaults/<name>`, at the top of each drive that
+is open for people (W27). **Shared** is not a folder. `Places` reads the place
+id of a request (`mine-<drive>`, `shared-<drive>` or the drive itself for
+admins) and gives a `Spot`: the real path, the right (view or edit) and whose
+room it counts for. Every file route starts there, so no route has a check of
+its own. Shares are in `shares.json`, per drive and owner. `ShareKeeper` ends
+the share of a path before a job puts another item there, and moves it along
+with a rename or a move.
+
+`SpaceRule` checks the limits before an upload or a copy starts, and refuses
+with `413` (file too large) or `507` (no room). `SpaceBook` counts the owner's
+folder, Trash included, and remembers the total for at most 5 minutes, only in
+memory. It holds the room of each running upload, so two uploads at the same
+time cannot pass the limit together.
+
+A sparse bundle per person was looked at and not used:
 only macOS can write one, one damaged part can lose every file of a person,
 and it hides nothing from the owner of the server.
 

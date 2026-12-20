@@ -21,6 +21,7 @@ export default class SettingsService {
   limits = { file: '', person: '' }
   /** @type {PersonView[]} */
   people = []
+  askedDrive = ''
   driveNotice = ''
   limitNotice = ''
   limitsSaved = ''
@@ -42,11 +43,21 @@ export default class SettingsService {
   /**
    * @param {Event | null} event
    * @param {string} id
+   */
+  askDrive(event, id) {
+    this.askedDrive = id
+    this.driveNotice = ''
+  }
+
+  /**
+   * @param {Event | null} event
+   * @param {string} id
    * @param {boolean} open
    */
   async setDrive(event, id, open) {
     const reply = await this._change(() => this.peopleClient.setDrive(id, { open }))
     this.driveNotice = reply.message
+    this.askedDrive = ''
   }
 
   /**

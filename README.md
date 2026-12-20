@@ -8,9 +8,11 @@ also serves each shared drive to S3 apps as one bucket, and can keep a copy
 of a drive in a bucket on any S3-compatible storage service that you choose
 and pay for yourself.
 
-The person who runs the server sees every network drive and bucket. Everyone else sees two
-places: **My files**, a folder that is only theirs, and **Shared**, one folder
-for everyone. They sign in with a name and a password, or your VPN or sign-in
+People choose a network drive from a list. On each drive they see two places:
+**My files**, a folder that is only theirs, and **Shared**, the files and
+folders that other people share with them or with everyone. The person who runs
+the server chooses which drives are in the list, and how much room each person
+gets. People sign in with a name and a password, or your VPN or sign-in
 service tells Sluice who they are. Run Sluice behind your VPN or on your
 private network.
 
@@ -30,16 +32,16 @@ described in [docs/architecture.md](docs/architecture.md).
 ## Using Sluice
 
 1. Start `sluice-server`.
-2. Open the address it prints in a browser. The sidebar starts with **New**
-   (new folder, upload files), then **My files**, **Shared**, **Recent** (the
-   newest files in My files and Shared) and **Trash** (of the place that is
-   open), with the storage at the bottom. My files is there for people with
-   an account; Shared and Recent appear once a drive is chosen in
-   **Settings**. Admins also see the network drives that the server is
-   connected to under **Network**, and the buckets under **Buckets**. The
-   disks inside the server and the disks plugged into it never show. Click a drive that is not shared and
-   press **Share this drive** to open it to the admins and to S3 apps
-   (see **Building** below). Shared drives open like folders in
+2. Open the address it prints in a browser. At the top of the sidebar, choose
+   the **Network drive**. Below it are **My files**, **Shared**, **Recent**
+   (the newest files in both) and **Trash**, with the storage at the bottom.
+   The list has the drives that an admin opened for people in **Settings**.
+   To share a file or a folder, right-click it in My files and choose
+   **Share…** (see **Sharing** below). Admins see every network drive in the
+   list, with **All files** for the whole drive, and the buckets under
+   **Buckets**. The disks inside the server and the disks plugged into it
+   never show. A drive that is not shared has **Share this drive…**, which
+   opens it to the admins and to S3 apps (see **Building** below). Shared drives open like folders in
    Finder or File Explorer. Drag files in to upload them, and use the menus to copy, move,
    rename, preview, search and download. Right-click an item, or the empty
    area, for the menu: Open, Open in new tab, Download, New folder, Cut,
@@ -108,15 +110,16 @@ the container:
   ],
   "hosts": ["sluice.home.example", "192.168.1.10"],
   "admin_from": ["192.168.1.20"],
-  "vaults_folder": "/drives/photos/Vaults",
-  "shared_folder": "/drives/photos/Shared"
+  "people": {
+    "drives": ["/drives/photos"],
+    "limits": { "file_bytes": 5000000000, "person_bytes": 100000000000 }
+  }
 }
 ```
 
 - Sluice opens network drives only: NFS, SMB, AFP, WebDAV, SSHFS and rclone
   mounts. A disk of the server stays closed, also when it is named in
-  `shared_drives`, `vaults_folder` or `shared_folder`; Sluice says so when it
-  starts. When a network drive drops out, Sluice closes it until it is back,
+  `shared_drives` or in `people`; Sluice says so when it starts. When a network drive drops out, Sluice closes it until it is back,
   so no file lands on the server's own disk by mistake.
 - Mount each drive to share into the container, and list it in
   `shared_drives` by its path inside the container, or share it with the
@@ -131,8 +134,8 @@ the container:
   signs in and sees only My files and Shared. A browser on the server itself is
   always an admin. Sluice does not start when
   an entry is not an address or a network.
-- `vaults_folder` is the folder that holds the vaults, and `shared_folder` the
-  folder that everyone shares. See **People and vaults**.
+- `people` lists the drives that are open for people, and the limits. Both can
+  be set in **Settings** too. See **People and their files**.
 - `people_from` lets your VPN or sign-in service name the people. See
   **People from your network**.
 - Inside the container, Sluice listens on every address (`0.0.0.0`). Outside
@@ -149,40 +152,30 @@ starts, so restarting the pod updates Sluice; put a version in place of
 `latest` to stay on one release. Replace the names in capitals, then
 `kubectl apply -f deploy/k3s/sluice.yaml`.
 
-## People and vaults
+## People and their files
 
 A visitor who is not an admin gets a sign-in page. A new person chooses
-**Make your vault**, then a name and a password, and Sluice makes their vault:
-a folder with their name in `vaults_folder`. In the page they see two places,
-which look like drives: **My files** (their vault) and **Shared** (one folder
-that everyone can read and change). They see no drives, no buckets and no
-mirrors. Files can be copied and moved between the two. The same name and
-password open the same vault on any device and on any network or VPN.
+**Create an account**, then a name and a password. On every drive that is open
+for people they get **My files**, their own folder, and **Shared**. They see
+nothing else of the drive, no buckets and no mirrors. The same name and
+password open the same files on any device and on any network or VPN.
 
-- To turn vaults on, open **Settings** (the gear at the top right), choose a
-  drive that is shared for reading and writing, and press **Save**. Sluice
-  makes the folders `Vaults` and `Shared` at the top of that drive. Until
-  then, the sign-in page says that new vaults cannot be made yet. You can also
-  make the folders yourself and name them in `server.json`:
-  `"vaults_folder": "/drives/photos/Vaults"` and
-  `"shared_folder": "/drives/photos/Shared"`. Without `shared_folder` there is
-  no Shared place.
-- Sluice does not take over a `Shared` folder that it did not make and that
-  has files in it, because everyone would see those files. Rename that folder,
-  or name it in `server.json` yourself.
-- When the drive of the vaults is not connected, Sluice makes no new vaults
-  and writes nothing to another disk.
-- To move them, copy the whole `Vaults` and `Shared` folders to the other
-  drive, then choose that drive in **Settings**. Sluice refuses while a vault
-  or the shared files are missing there.
-- Anyone who can reach the page can make a vault, so keep Sluice on your own
-  network or VPN. There is no size limit for a vault.
+- To open a drive, go to **Settings** (the gear at the top right) and press
+  **Open for people…** next to the drive. Sluice makes a folder `Vaults` at the
+  top of that drive, with one folder per person in it, and may then change
+  files on the drive. **Close for people** takes the drive out of the list and
+  deletes nothing. Until a drive is open, the sign-in page says that new
+  accounts cannot be made yet.
+- When a drive is not connected, it leaves the list, and Sluice writes nothing
+  to another disk.
+- Anyone who can reach the page can make an account, so keep Sluice on your own
+  network or VPN, and set limits.
 - A name has 1 to 32 characters, and a password 8 to 128. Five wrong passwords for
   one name from one address mean a wait of one minute.
 - A browser on the server itself, or at an address in `admin_from`, is an
   admin without signing in, so Sluice does not know the name. Press **My
-  files** in the sidebar (or the round person button) and sign in or make a
-  vault. You then see your own files and still see all the drives. Signing in
+  files** in the sidebar (or the round person button) and sign in or make an
+  account. You then have My files and Shared too, and still see all the drives. Signing in
   there does not make the name an admin on other devices.
 - The round person button opens the account page, to change the password or
   to sign out. A new password signs out every other device.
@@ -192,10 +185,43 @@ password open the same vault on any device and on any network or VPN.
 - Names, password hashes (Argon2id) and sign-ins are in `accounts.json` next
   to `server.json`, readable only by the user that runs Sluice. Back it up
   with `server.json`. Passwords and sign-in codes are never stored as text.
-- Vaults are normal folders. Admins can open them, and so can anyone with
-  access to the network drive. They are not encrypted.
+- The folders of the people are normal folders. Admins can open them, and so
+  can anyone with access to the network drive. They are not encrypted.
 - Over plain `http://` a password can be read on the way. A VPN encrypts the
   traffic; on an open network put Sluice behind `https://`.
+
+### Sharing
+
+Choose an item in **My files**, then **Share** (in the toolbar or the
+right-click menu). Choose **Can view** or **Can edit** for everyone on the
+drive, for single people, or for both. The item stays in your My files with
+the mark **Shared**, and the others find it under **Shared** on the same drive,
+with your name and what they may do.
+
+- **Can view**: open, preview, download and copy.
+- **Can edit** on a folder: also add, change, rename and delete what is inside.
+  On a single file: upload a new version of it. The shared item itself can only
+  be renamed, moved or deleted by its owner.
+- What others delete or replace goes to the Trash of the owner.
+- When two people share items with the same name, the second one shows a
+  number, such as `plan 2.txt`.
+- Sharing ends when you choose **No access**, when the item is deleted or
+  replaced by another item, or when your account is removed. It goes along when
+  you rename or move the item.
+- The server checks the right at every action. Who shares what is in
+  `shares.json` next to `server.json`; back it up too.
+
+### Limits
+
+In **Settings** an admin sets the **largest file** and the **space per person
+on each drive**. An empty field means no limit.
+
+- Everything in a person's folder counts, also the files that others add to a
+  folder they share, and the Trash. **Empty the Trash…** makes room at once.
+- A new limit stops new files only. Files that are there already stay, also
+  when they are over the limit.
+- The limits do not count for admins in **All files**, for S3 apps and for
+  files that are put on the drive in another way.
 
 **Behind a proxy.** A request that comes through a proxy on the server, such
 as `tailscale serve`, nginx or a K3s ingress, is never taken for the server
@@ -207,8 +233,8 @@ through `kubectl port-forward`, and use **Settings**.
 ## People from your network
 
 With `people_from`, a person on your network opens the page and is in: no
-account to make, no password. On the first visit Sluice makes their vault.
-The same person gets the same vault on every device.
+account to make, no password. On the first visit Sluice makes their folders.
+The same person gets the same files on every device.
 
 Sluice does not ask the network itself. It stands behind a proxy that knows
 who the visitor is, and reads the name from one request header. So it works

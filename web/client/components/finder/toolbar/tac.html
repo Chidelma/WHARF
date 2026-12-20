@@ -97,9 +97,6 @@
       </div>
       <span class="finder-spacer"></span>
       <button type="button" class="finder-cmd" aria-label="Details pane" :aria-pressed="view.showPane ? 'true' : 'false'" on:click="view.togglePane()"><w-svg-icon path="M3 4h18v16H3zm2 2v12h9V6zm11 0v12h3V6z"></w-svg-icon></button>
-      <logic :if="browse.writable">
-        <button type="button" class="finder-cmd" aria-label="Trash" :aria-pressed="action.showTrash ? 'true' : 'false'" on:click="action.openTrash(browse.driveId)"><w-svg-icon path="M9 2h6l1 2h4v2H4V4h4zM5 8h14l-1 12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zm2.2 2 .8 10h8l.8-10z"></w-svg-icon><span class="finder-cmd-label">Trash</span></button>
-      </logic>
       <logic :if="!browse.isBucket">
         <a class="finder-cmd" :href="browse.zipUrl" download aria-label="Download this folder as zip"><w-svg-icon path="M11 4h2v8.2l2.6-2.6L17 11l-5 5-5-5 1.4-1.4 2.6 2.6zM4 18h16v2H4z"></w-svg-icon></a>
       </logic>

@@ -240,7 +240,7 @@ export default class BrowseService {
   /** @param {JobsSettled} settled */
   @OnEvent
   async settled(settled) {
-    await this._reloadWhen(this.isBucket)
+    await this._reloadWhen([this.isBucket, PlaceUtils.isShared(this.driveId)].some(Boolean))
   }
 
   /**

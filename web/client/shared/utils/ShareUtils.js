@@ -71,7 +71,7 @@ export class ShareUtils {
   static _markTexts(row, mark) {
     const canEdit = mark.level === 'edit'
     const own = ['Shared', 'Shared with everyone'][Number(mark.everyone)]
-    const shareText = [`${mark.owner} · ${ShareUtils._levelText(canEdit)}`, own][Number(mark.owner === '')]
+    const shareText = [`${ShareUtils._levelText(canEdit)} · ${mark.owner}`, own][Number(mark.owner === '')]
     return { shareText, canVersion: [mark.owner !== '', canEdit, !row.folder].every(Boolean) }
   }
 

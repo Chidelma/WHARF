@@ -205,7 +205,7 @@ export default class ActionServiceTest {
     action.serverClient.copy = async () => { throw ActionServiceTest.CLASH }
     action.copy(null, 'bucket-x1', ['beach.jpg'])
     await action.paste(null, 'a1', '')
-    Assert.equals("Replaced items go to the drive's Trash.", action.clashHint)
+    Assert.equals('Replaced items go to the Trash.', action.clashHint)
   }
 
   async testBucketClashChoiceIsSent() {
