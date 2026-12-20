@@ -1,7 +1,7 @@
 <header class="finder-toolbar">
   <div class="finder-bar">
     <button type="button" class="finder-cmd finder-places-button" on:click="shell.openPlaces()"><w-svg-icon path="M3 4h18v16H3zm2 2v12h4V6zm6 0v12h8V6z"></w-svg-icon><span>Places</span></button>
-    <button type="button" class="finder-cmd finder-sidebar-button" :aria-label="shell.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'" :title="shell.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'" aria-controls="finder-sidebar" :aria-expanded="shell.sidebarOpen ? 'true' : 'false'" on:click="shell.toggleSidebar()"><w-svg-icon path="M3 4h18v16H3zm2 2v12h4V6zm6 0v12h8V6z"></w-svg-icon></button>
+    <button type="button" class="finder-cmd finder-sidebar-button" :aria-label="shell.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'" aria-controls="finder-sidebar" :aria-expanded="shell.sidebarOpen ? 'true' : 'false'" on:click="shell.toggleSidebar()"><w-svg-icon path="M3 4h18v16H3zm2 2v12h4V6zm6 0v12h8V6z"></w-svg-icon></button>
     <w-icon-btn icon="‹" aria-label="Back" :disabled="!browse.canGoBack" on:click="browse.back()"></w-icon-btn>
     <w-icon-btn icon="›" aria-label="Forward" :disabled="!browse.canGoForward" on:click="browse.forward()"></w-icon-btn>
     <nav class="finder-path" aria-label="Path">
@@ -21,10 +21,10 @@
       <input type="search" :placeholder="browse.isBucket ? 'Search works on drives only' : (browse.driveId === '' ? 'Search' : 'Search ' + browse.driveName)" :value="search.text" :disabled="browse.driveId === '' || browse.isBucket" on:input="search.typed()" on:keydown.escape="search.clear()" />
     </label>
     <logic :if="drive.visitor === 'admin'">
-      <a class="finder-cmd finder-account" href="/settings" aria-label="Settings" title="Settings"><w-svg-icon path="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3H9l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L4.6 11a7.5 7.5 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L9 21h6l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"></w-svg-icon></a>
+      <a class="finder-cmd finder-account" href="/settings" aria-label="Settings"><w-svg-icon path="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3H9l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L4.6 11a7.5 7.5 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L9 21h6l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"></w-svg-icon></a>
     </logic>
     <logic :if="drive.homes.length > 0">
-      <a class="finder-cmd finder-account" :href="drive.canSignIn ? '/signin' : '/account'" :aria-label="drive.canSignIn ? 'Sign in' : 'Your account'" :title="drive.canSignIn ? 'Sign in' : 'Your account'"><w-svg-icon path="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"></w-svg-icon></a>
+      <a class="finder-cmd finder-account" :href="drive.canSignIn ? '/signin' : '/account'" :aria-label="drive.canSignIn ? 'Sign in' : 'Your account'"><w-svg-icon path="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"></w-svg-icon></a>
     </logic>
   </div>
   <logic :if="browse.driveId !== ''">

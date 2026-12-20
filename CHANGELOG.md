@@ -14,6 +14,10 @@
   moved between them, and between two drives.
 - Admins have **My files** too: an admin on the server itself signs in from
   the sidebar, sees their own files, and keeps all the drives.
+- Every icon button shows a pop-up with its name, for the mouse and for the
+  keyboard.
+- The **Almost full** and **Full** marks are below the storage bar, so the
+  **Sharing** and **Mirror** buttons no longer cover them.
 - A new sidebar, like the cloud drives have: **New**, **My files**,
   **Shared**, **Recent**, **Trash** and the storage. Admins see the drives and
   the buckets below it.

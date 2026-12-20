@@ -1,0 +1,6 @@
+:scope, .finder-hint-place { display: contents; }
+.finder-hint { position: fixed; z-index: 60; box-sizing: border-box; width: max-content; max-width: 15rem; padding: 0.3125rem 0.625rem; border-radius: 6px; background: var(--w-text); color: var(--w-surface); box-shadow: 0 4px 14px rgb(0 0 0 / 30%); font-size: 0.8125rem; line-height: 1.35; overflow-wrap: anywhere; pointer-events: none; opacity: 0; animation: finder-hint-show 120ms ease-out 350ms forwards; }
+.finder-hint[data-side="middle"] { translate: -50% 0; }
+.finder-hint[data-side="end"] { translate: -100% 0; }
+.finder-hint[data-edge="above"] { transform: translateY(-100%); }
+@keyframes finder-hint-show { to { opacity: 1; } }

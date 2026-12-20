@@ -30,6 +30,11 @@
 .finder-drive [id^="w-storage-meter-label"] { font-weight: 600; font-size: 0.9375rem; overflow-wrap: anywhere; }
 .finder-drive-kind { font-size: 0.75rem; color: var(--w-text-muted); }
 .finder-drive w-storage-meter { display: block; min-width: 0; }
+.finder-sidebar .w-storage-meter { flex-flow: row wrap; align-items: center; justify-content: space-between; }
+.finder-sidebar .w-storage-meter-head { display: contents; }
+.finder-sidebar .w-storage-meter-label, .finder-sidebar .w-storage-meter-track { flex: 1 0 100%; box-sizing: border-box; }
+.finder-sidebar .w-storage-meter-state { order: 1; }
+.finder-drive:has(.finder-drive-tool) .w-storage-meter-label { padding-inline-end: 3.5rem; }
 .finder-drive-open { display: flex; flex-direction: column; gap: 0.25rem; width: 100%; min-width: 0; box-sizing: border-box; padding: 0.5rem; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: start; }
 .finder-drive-open { cursor: pointer; }
 .finder-drive-open:hover { background: var(--w-hover); }
@@ -79,4 +84,4 @@
 .finder-drive-tool { position: absolute; inset-block-start: 0.375rem; inset-inline-end: 0.25rem; opacity: 0; }
 .finder-mirror-start { inset-inline-end: 2.125rem; }
 .finder-drive:hover .finder-drive-tool, .finder-drive-tool:focus-visible { opacity: 1; }
-@media (hover: none) { .finder-drive-tool { inset-block-start: 0; inset-inline-end: 0; opacity: 1; } .finder-mirror-start { inset-inline-end: 44px; } .finder-drive:has(.finder-drive-tool) .finder-drive-open { padding-inline-end: 96px; } }
+@media (hover: none) { .finder-drive-tool { inset-block-start: 0; inset-inline-end: 0; opacity: 1; } .finder-mirror-start { inset-inline-end: 44px; } .finder-drive:has(.finder-drive-tool) .finder-drive-open { padding-inline-end: 96px; } .finder-drive:has(.finder-drive-tool) .w-storage-meter-label { padding-inline-end: 0; } }

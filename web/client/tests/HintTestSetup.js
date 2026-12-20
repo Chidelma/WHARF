@@ -1,5 +1,5 @@
 @TestSetup
-export default class StatusTestSetup {
+export default class HintTestSetup {
   static configure() {
     return {}
   }

@@ -3,16 +3,35 @@ export default class ShellServiceTest {
   /** @type {DocumentTitle} */
   @Fake
   documentTitle
+  /** @type {ServerClient} */
+  @Fake
+  serverClient
+
+  async started(report) {
+    this.titles = []
+    this.documentTitle = { set: (title) => this.titles.push(title) }
+    this.serverClient = { getHealth: async () => report }
+    const shell = this.construct(ShellService)
+    await shell.initialize()
+    return shell
+  }
 
   async testInitializeNamesTheDocument() {
-    let title = ''
-    this.documentTitle = { set: (value) => { title = value } }
-    this.construct(ShellService).initialize()
-    Assert.equals("Sluice", title)
+    await this.started(undefined)
+    Assert.equals('Sluice', this.titles.join())
+  }
+
+  async testShowsTheServerVersion() {
+    Assert.equals('Server 26.51.07', (await this.started({ status: 'ok', version: '26.51.07' })).serverText)
+  }
+
+  async testSaysWhenTheServerIsNotReachable() {
+    Assert.equals('Server not reachable', (await this.started(undefined)).serverText)
   }
 
   shell() {
     this.documentTitle = { set: () => true }
+    this.serverClient = { getHealth: async () => undefined }
     return this.construct(ShellService)
   }
 

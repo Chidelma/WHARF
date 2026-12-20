@@ -1,0 +1,5 @@
+<div class="finder-hint-place" aria-hidden="true" on:document:pointerover="hint.point()" on:document:pointerout="hint.leave()" on:document:focusin="hint.focus()" on:document:pointerdown="hint.hide()" on:document:wheel="hint.hide()" on:document:keydown.escape="hint.hide()">
+  <logic :if="hint.hint">
+    <span class="finder-hint" :data-side="hint.hint.side" :data-edge="hint.hint.edge" :style="hint.hint.style">{hint.hint.text}</span>
+  </logic>
+</div>

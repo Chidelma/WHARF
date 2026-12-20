@@ -16,7 +16,7 @@
   <nav aria-label="Places">
     <ul class="finder-nav">
       <logic :if="drive.canSignIn">
-        <li><a class="finder-nav-row" href="/signin" title="Sign in to see your own files"><w-svg-icon path="M2 6a2 2 0 0 1 2-2h5.2l2 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"></w-svg-icon>My files<span class="finder-nav-note">Sign in</span></a></li>
+        <li><a class="finder-nav-row" href="/signin"><w-svg-icon path="M2 6a2 2 0 0 1 2-2h5.2l2 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"></w-svg-icon>My files<span class="finder-nav-note">Sign in</span></a></li>
       </logic>
       <loop :for="row of drive.homes">
         <li><button type="button" class="finder-nav-row" :data-place="row.id" :aria-current="browse.driveId === row.id ? 'true' : 'false'" on:click="browse.openDrive(row.id, row.name, row.writable)"><w-svg-icon :path="row.id === 'vault-shared' ? 'M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05A4.22 4.22 0 0 1 17 16.5V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z' : 'M2 6a2 2 0 0 1 2-2h5.2l2 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z'"></w-svg-icon>{row.name}</button></li>
@@ -44,10 +44,10 @@
                 </button>
               </logic>
               <logic :if="bucket.local && row.shared">
-                <button type="button" class="finder-add finder-drive-tool" :aria-label="'Sharing of ' + row.name" title="Sharing" on:click="drive.explain(row.id)"><w-svg-icon path="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05A4.22 4.22 0 0 1 17 16.5V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"></w-svg-icon></button>
+                <button type="button" class="finder-add finder-drive-tool" :aria-label="'Sharing of ' + row.name" on:click="drive.explain(row.id)"><w-svg-icon path="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05A4.22 4.22 0 0 1 17 16.5V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"></w-svg-icon></button>
               </logic>
               <logic :if="mirror.local && row.canMirror">
-                <button type="button" class="finder-add finder-drive-tool finder-mirror-start" :aria-label="'Mirror ' + row.name + ' to a bucket'" title="Mirror to a bucket" on:click="mirror.startMirror(row.id)"><w-svg-icon path="M4 4h7v7H4zm9 9h7v7h-7zM6.5 13H9v3h4v2H7.5a1 1 0 0 1-1-1zm11-2H15V8h-4V6h5.5a1 1 0 0 1 1 1z"></w-svg-icon></button>
+                <button type="button" class="finder-add finder-drive-tool finder-mirror-start" :aria-label="'Mirror ' + row.name + ' to a bucket'" on:click="mirror.startMirror(row.id)"><w-svg-icon path="M4 4h7v7H4zm9 9h7v7h-7zM6.5 13H9v3h4v2H7.5a1 1 0 0 1-1-1zm11-2H15V8h-4V6h5.5a1 1 0 0 1 1 1z"></w-svg-icon></button>
               </logic>
               <logic :if="row.mirrored">
                 <div class="finder-mirror" :data-tone="row.mirror.tone">
@@ -56,16 +56,16 @@
                     <span class="finder-drive-kind">{row.mirror.detailText}</span>
                   </logic>
                   <div class="finder-mirror-actions">
-                    <button type="button" class="finder-add" :aria-label="'Check ' + row.mirror.title + ' now'" title="Check now" on:click="mirror.syncNow(row.mirror.id)"><w-svg-icon path="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"></w-svg-icon></button>
+                    <button type="button" class="finder-add" :aria-label="'Check ' + row.mirror.title + ' now'" on:click="mirror.syncNow(row.mirror.id)"><w-svg-icon path="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"></w-svg-icon></button>
                     <logic :if="mirror.local">
-                      <button type="button" class="finder-add" :aria-label="(row.mirror.paused ? 'Resume ' : 'Pause ') + row.mirror.title" :title="row.mirror.paused ? 'Resume' : 'Pause'" on:click="mirror.setPaused(row.mirror.id, !row.mirror.paused)"><w-svg-icon :path="row.mirror.paused ? 'M8 5v14l11-7z' : 'M6 19h4V5H6zm8-14v14h4V5z'"></w-svg-icon></button>
+                      <button type="button" class="finder-add" :aria-label="(row.mirror.paused ? 'Resume ' : 'Pause ') + row.mirror.title" on:click="mirror.setPaused(row.mirror.id, !row.mirror.paused)"><w-svg-icon :path="row.mirror.paused ? 'M8 5v14l11-7z' : 'M6 19h4V5H6zm8-14v14h4V5z'"></w-svg-icon></button>
                       <logic :if="row.mirror.canApprove">
                         <button type="button" class="finder-chip" on:click="mirror.allowDeletes(row.mirror.id)">Allow the deletes</button>
                       </logic>
                       <logic :if="row.mirror.canConfirm">
                         <button type="button" class="finder-chip" on:click="mirror.useDrive(row.mirror.id)">Use this drive</button>
                       </logic>
-                      <button type="button" class="finder-remove" :aria-label="'Stop the mirror ' + row.mirror.title" title="Stop the mirror" on:click="mirror.askStop(row.mirror.id, row.mirror.title, row.id)"><w-svg-icon path="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"></w-svg-icon></button>
+                      <button type="button" class="finder-remove" :aria-label="'Stop the mirror ' + row.mirror.title" on:click="mirror.askStop(row.mirror.id, row.mirror.title, row.id)"><w-svg-icon path="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"></w-svg-icon></button>
                     </logic>
                   </div>
                 </div>
