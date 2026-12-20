@@ -4,9 +4,8 @@ import { SizeUtils } from '/shared/utils/SizeUtils.js'
 @Service
 export default class DriveService {
   static _MINE = 'mine'
+  static _SHARED = 'shared'
   static _UNKNOWN_SPACE = 'Space unknown'
-  static _NOT_SHARED = 'Not shared'
-  static _SHARED = ''
   static _PERSON = /** @type {'person'} */ ('person')
   static _ADMIN = /** @type {'admin'} */ ('admin')
   static _NO_MIRROR = /** @type {MirrorRow} */ ({ id: '', title: '', driveId: '', driveName: '', bucketId: '', bucketName: '', stateText: '', detailText: '', tone: '', paused: false, canApprove: false, canConfirm: false, canRestore: false })
@@ -19,12 +18,19 @@ export default class DriveService {
   applicationEventPublisher
   /** @type {DriveRow[]} */
   rows = []
-  /** @type {DriveRow[]} */
-  drives = []
+  /** @type {DriveChoice[]} */
+  choices = []
+  current = ''
   /** @type {DriveRow[]} */
   homes = []
   /** @type {DriveRow[]} */
+  whole = []
+  /** @type {StorageRow[]} */
   storage = []
+  trashId = ''
+  trashName = ''
+  /** @type {SpaceView | void} */
+  _space = undefined
   canSignIn = false
   /** @type {DriveView[]} */
   _drives = []
@@ -44,7 +50,8 @@ export default class DriveService {
   async initialize() {
     await this.load()
     this.visitor = this.#visitorOf()
-    this.#greet()
+    this.#greetWhenAdmin()
+    this.#openFirst()
   }
 
   async load() {
@@ -57,6 +64,19 @@ export default class DriveService {
   mirrorMarks(marks) {
     this._mirrors = marks.rows
     this.#build()
+  }
+
+  /** @param {Event} event */
+  chooseDrive(event) {
+    const select = /** @type {HTMLSelectElement} */ (event.target)
+    this.#choose(select.value)
+    this.#openOrExplain(this.#rowsHere()[0])
+  }
+
+  /** @param {JobsSettled} settled */
+  @OnEvent
+  async settled(settled) {
+    await this.#loadSpace()
   }
 
   /**
@@ -97,8 +117,11 @@ export default class DriveService {
 
   /** @param {PlaceShown} shown */
   @OnEvent
-  placeShown(shown) {
+  async placeShown(shown) {
     this.showHelp = false
+    const rows = this.rows.filter((row) => row.id === shown.place.drive)
+    rows.forEach((row) => this.#follow(row))
+    await this.#loadSpace()
   }
 
   /** @returns {'admin' | 'person'} */
@@ -106,16 +129,57 @@ export default class DriveService {
     return this._drives.some((drive) => drive.vault) ? DriveService._PERSON : DriveService._ADMIN
   }
 
-  #greet() {
-    if (this.visitor === DriveService._PERSON) this.#openVault()
-    else this.#greetAdmin()
+  #greetWhenAdmin() {
+    if (this.visitor === DriveService._ADMIN) this.#greetAdmin()
   }
 
-  #openVault() {
-    const { id, name, shared, writable } = this._drives[0]
+  #openFirst() {
+    this.rows.filter((row) => row.shared).slice(0, 1).forEach((row) => this.#open(row))
+  }
+
+  /** @param {DriveRow} row */
+  #openOrExplain(row) {
+    if (row.shared) this.#open(row)
+    else this.explain(null, row.id)
+  }
+
+  /** @param {DriveRow} row */
+  #open({ id, name, shared, writable }) {
     /** @type {DriveShared} */
-    const vault = { id, name, shared, writable }
-    this.applicationEventPublisher.publishEvent(vault, true)
+    const place = { id, name, shared, writable }
+    this.applicationEventPublisher.publishEvent(place, true)
+  }
+
+  /** @param {DriveRow} row */
+  #follow(row) {
+    this.#choose(row.drive)
+    const [trash] = [...[row, ...this.homes].filter((place) => place.place !== DriveService._SHARED), row]
+    this.trashId = trash.id
+    this.trashName = trash.name
+  }
+
+  /** @param {string} drive */
+  #choose(drive) {
+    this._space = [undefined, this._space][Number(drive === this.current)]
+    this.current = drive
+    this.#build()
+  }
+
+  /** @returns {DriveRow[]} */
+  #rowsHere() {
+    return this.rows.filter((row) => row.drive === this.current)
+  }
+
+  async #loadSpace() {
+    await Promise.all(this.homes.filter(DriveService._isMine).map((row) => this.#askSpace(row.id)))
+    this.#build()
+  }
+
+  /** @param {string} id */
+  async #askSpace(id) {
+    await ReplyUtils.of(async () => {
+      this._space = await this.serverClient.getSpace(id)
+    })
   }
 
   #greetAdmin() {
@@ -168,10 +232,46 @@ export default class DriveService {
 
   #build() {
     this.rows = this._drives.map((drive) => this.#rowOf(drive))
-    this.homes = this.rows.filter((row) => row.home)
-    this.canSignIn = this.homes.length > 0 && !this._drives.some(DriveService._isMine)
-    this.storage = this.homes.slice(0, 1).filter((row) => row.totalBytes > 0)
-    this.drives = this.rows.filter((row) => !row.home)
+    this.choices = this.#choicesOf()
+    this.current = this.#keyNow()
+    this.homes = this.#rowsHere().filter((row) => row.place !== '')
+    this.whole = this.#rowsHere().filter((row) => row.place === '')
+    this.canSignIn = this.#mayJoin()
+    this.storage = this.#storageOf()
+  }
+
+  /** @returns {boolean} */
+  #mayJoin() {
+    return [this.rows.some((row) => row.open), !this.rows.some(DriveService._isMine)].every(Boolean)
+  }
+
+  /** @returns {string} */
+  #keyNow() {
+    const now = this.choices.find((choice) => choice.id === this.current)
+    return [now, ...this.choices].find(Boolean)?.id ?? ''
+  }
+
+  /** @returns {DriveChoice[]} */
+  #choicesOf() {
+    const names = new Map(this.rows.map((row) => [row.drive, row.driveName]))
+    return [...names].map(([id, name]) => ({ id, name }))
+  }
+
+  /** @returns {StorageRow[]} */
+  #storageOf() {
+    const own = this.#ownStorage(this._space)
+    const whole = this.#rowsHere().map((row) => ({ usedBytes: row.usedBytes, totalBytes: row.totalBytes, text: row.spaceText }))
+    return [...own, ...whole].filter((row) => row.totalBytes > 0).slice(0, 1)
+  }
+
+  /**
+   * @param {SpaceView | void} space
+   * @returns {StorageRow[]}
+   */
+  #ownStorage(space) {
+    const limit = this.#bytesOf(space?.person_bytes)
+    const used = this.#bytesOf(space?.used_bytes)
+    return [{ usedBytes: Math.min(used, limit), totalBytes: limit, text: `${SizeUtils.of(used)} of ${SizeUtils.of(limit)} used` }]
   }
 
   /**
@@ -183,11 +283,19 @@ export default class DriveService {
   }
 
   /**
-   * @param {DriveView} drive
+   * @param {DriveRow} drive
    * @returns {boolean}
    */
   static _isMine(drive) {
     return drive.place === DriveService._MINE
+  }
+
+  /**
+   * @param {DriveView} drive
+   * @returns {string}
+   */
+  static _placeOf(drive) {
+    return drive.place ?? ''
   }
 
   /**
@@ -208,15 +316,6 @@ export default class DriveService {
   }
 
   /**
-   * @param {string} name
-   * @param {MirrorRow} mirror
-   * @returns {string}
-   */
-  #labelOf(name, mirror) {
-    return mirror.id === '' ? name : `${name} (Mirrored - ${mirror.bucketName})`
-  }
-
-  /**
    * @param {DriveView} drive
    * @returns {DriveRow}
    */
@@ -226,15 +325,16 @@ export default class DriveService {
     return {
       id: drive.id,
       name: drive.name,
-      label: this.#labelOf(drive.name, mirror),
       path: drive.path,
+      drive: drive.drive,
+      driveName: drive.drive_name,
+      place: DriveService._placeOf(drive),
+      open: drive.open === true,
       shared: drive.shared,
       writable: drive.writable,
-      detailText: this.#noteOf(drive.shared),
       spaceText: this.#spaceText(drive),
       usedBytes: total - this.#bytesOf(drive.free_bytes),
       totalBytes: total,
-      home: drive.place !== undefined,
       mirrored: mirror.id !== '',
       canMirror: DriveService._canMirror(drive, mirror),
       mirror,
@@ -242,19 +342,11 @@ export default class DriveService {
   }
 
   /**
-   * @param {number | null} bytes
+   * @param {number | null | undefined} bytes
    * @returns {number}
    */
   #bytesOf(bytes) {
     return bytes ?? 0
-  }
-
-  /**
-   * @param {boolean} shared
-   * @returns {string}
-   */
-  #noteOf(shared) {
-    return shared ? DriveService._SHARED : DriveService._NOT_SHARED
   }
 
   /**

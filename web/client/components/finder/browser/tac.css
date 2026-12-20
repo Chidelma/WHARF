@@ -142,3 +142,5 @@ tr[data-tac-drag-over] { background: color-mix(in srgb, var(--w-primary) 18%, tr
 @media (prefers-reduced-motion: reduce) { .finder-resize::after { transition: none; } }
 .finder-list th .finder-resize { inset-inline-end: 0; }
 .finder-list th .finder-resize::after { inset-inline-start: auto; inset-inline-end: 0; }
+.finder-mark { display: inline-block; margin-inline-start: 0.5rem; padding: 0.0625rem 0.5rem; border: 1px solid var(--w-border); border-radius: 999px; color: var(--w-text-muted); font-size: 0.75rem; font-weight: 400; white-space: nowrap; }
+.finder-item .finder-mark { margin-inline-start: 0; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; }

@@ -11,3 +11,9 @@
 .finder-link { align-self: flex-start; min-height: 32px; padding: 0 0.25rem; border: 0; background: transparent; color: var(--w-primary); font: inherit; font-size: 0.8125rem; cursor: pointer; }
 .finder-link:focus-visible { outline: 2px solid var(--w-primary); }
 @media (max-width: 47.99rem) { .finder-panel { position: fixed; inset: auto 0 0 0; width: auto; max-height: 50vh; border-inline-start: 0; border-top: 1px solid var(--w-border); z-index: 5; } }
+.finder-trash-question { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--w-border); border-radius: 8px; background: var(--w-surface); font-size: 0.8125rem; }
+.finder-trash-question p { flex: 1 0 100%; margin: 0; }
+.finder-trash-button { min-height: 44px; padding: 0 0.75rem; border: 1px solid var(--w-border); border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.finder-trash-button:hover { background: var(--w-hover); }
+.finder-trash-button:focus-visible { outline: 2px solid var(--w-primary); outline-offset: 2px; }
+.finder-trash-danger { border-color: var(--w-error); color: var(--w-error); }

@@ -9,6 +9,8 @@ pub struct DriveView {
     pub path: String,
     pub drive: String,
     pub drive_name: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub open: bool,
     pub total_bytes: Option<u64>,
     pub free_bytes: Option<u64>,
     pub shared: bool,

@@ -1,18 +1,18 @@
 <section class="settings-card" aria-labelledby="settings-people-title">
   <h2 id="settings-people-title">People</h2>
-  <p class="settings-note">An admin sees every drive and can change these settings from any device. Everyone else sees only their own files and the shared files.</p>
+  <p class="settings-note">An admin sees every drive and can change these settings from any device. Everyone else sees only My files and Shared.</p>
   <logic :if="settings.saved !== ''">
     <p class="settings-saved" role="status">{settings.saved}</p>
   </logic>
   <logic :if="settings.ready">
     <logic :if="settings.people.length === 0">
-      <p>Nobody has made a vault yet.</p>
+      <p>Nobody has an account yet.</p>
     </logic>
     <ul class="settings-people">
       <loop :for="person of settings.people">
         <li class="settings-person">
           <div class="settings-row">
-            <p class="settings-name"><strong>{person.name}</strong><span>{person.admin ? 'Admin' : 'Own files and shared files'}{person.network ? ', signed in by the network' : ''}</span></p>
+            <p class="settings-name"><strong>{person.name}</strong><span>{person.admin ? 'Admin' : 'Own files and Shared'}{person.network ? ', signed in by the network' : ''}</span></p>
             <div class="settings-buttons">
               <button type="button" class="settings-button" :aria-label="(person.admin ? 'Remove admin: ' : 'Make admin: ') + person.name" :disabled="settings.busy" on:click="settings.ask('admin', person.id)">{person.admin ? 'Remove admin' : 'Make admin'}</button>
               <logic :if="!person.network">
@@ -24,7 +24,7 @@
           <logic :if="settings.person.id === person.id">
             <logic :if="settings.question === 'admin'">
               <form class="settings-question" on:submit.prevent="settings.changeAdmin()">
-                <p>{person.admin ? person.name + ' will see only their own files and the shared files.' : person.name + ' will see every drive and every vault, and can change the settings from any device.'}</p>
+                <p>{person.admin ? person.name + ' will see only their own files and the shared files.' : person.name + ' will see every drive and the files of every person, and can change the settings from any device.'}</p>
                 <div class="settings-buttons">
                   <button type="submit" class="settings-button settings-main" :disabled="settings.busy">{person.admin ? 'Remove admin' : 'Make admin'}</button>
                   <button type="button" class="settings-button" on:click="settings.cancel()">Cancel</button>

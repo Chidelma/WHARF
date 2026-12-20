@@ -5,7 +5,6 @@ use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 
-use sluice_accounts::ShareLevel;
 use sluice_s3::AwsFiles;
 use sluice_volumes::Volume;
 
@@ -234,7 +233,7 @@ impl ServerState {
     ) -> Result<Json<FolderView>, BrowseError> {
         let places = Places::new(&state.catalog, visitor);
         let spot = places.read(id, &path)?;
-        let level = spot.level;
+        let locked = places.write(id, &path).is_err();
         let shown = path.clone();
         let shares = state.own_shares(&places, id, &path);
         let view = match ArchivePlace::find(&spot.root, &spot.path)? {
@@ -242,7 +241,7 @@ impl ServerState {
             None => BlockingWork::run(move || FolderReader::read(&spot.root, &spot.path)).await?,
         };
         Ok(Json(FolderView {
-            read_only: view.read_only || level == ShareLevel::View,
+            read_only: view.read_only || locked,
             shares,
             path: shown,
             ..view

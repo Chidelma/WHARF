@@ -9,8 +9,18 @@ export default class ViewService {
   static _WIDTH_STEP = 16
   static _NO_GROUP = ''
   static _WIDTH_BOXES = ':scope > [data-width-key]'
+  static _OFFLINE_TEXT = 'Server not reachable'
 
+  /** @type {ServerClient} */
+  @Needs
+  serverClient
+  /** @type {DocumentTitle} */
+  @Needs
+  documentTitle
   applicationEventPublisher
+  showPlaces = true
+  sidebarOpen = true
+  serverText = ''
   /** @type {ViewChoice['mode']} */
   mode = 'details'
   iconSize = 'medium'
@@ -31,6 +41,40 @@ export default class ViewService {
   widthStyles = {}
   /** @type {WidthGrab | null} */
   _grab = null
+
+  @OnStart
+  async initialize() {
+    this.documentTitle.set("Sluice")
+    this.serverText = this._versionOf(await this.serverClient.getHealth())
+  }
+
+  /** @param {PlaceShown} shown */
+  @OnEvent
+  placeShown(shown) {
+    this.showPlaces = false
+  }
+
+  /** @param {ShareHelp} help */
+  @OnEvent
+  shareHelp(help) {
+    this.showPlaces = false
+  }
+
+  /** @param {PanelOpened} opened */
+  @OnEvent
+  panelOpened(opened) {
+    this.showPlaces = false
+  }
+
+  /** @param {Event | null} event */
+  openPlaces(event) {
+    this.showPlaces = true
+  }
+
+  /** @param {Event | null} event */
+  toggleSidebar(event) {
+    this.sidebarOpen = !this.sidebarOpen
+  }
 
   /**
    * @param {PointerEvent} event
@@ -154,6 +198,14 @@ export default class ViewService {
    */
   closeMenu(event, name) {
     this.menu = this._menuAfterClose(name)
+  }
+
+  /**
+   * @param {HealthReport | void} report
+   * @returns {string}
+   */
+  _versionOf(report) {
+    return report ? `Server ${report.version}` : ViewService._OFFLINE_TEXT
   }
 
   /**

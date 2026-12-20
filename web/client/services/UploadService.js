@@ -25,6 +25,7 @@ export default class UploadService {
   _current = null
   /** @type {FolderWatch | null} */
   _place = null
+  _version = ''
   _remembered = ''
   _rule = ''
   _refusal = ''
@@ -32,7 +33,17 @@ export default class UploadService {
 
   /** @param {Event | null} event */
   choose(event) {
+    this._version = ''
     this.files.pick(UploadService._ANY_FILE, true)
+  }
+
+  /**
+   * @param {Event | null} event
+   * @param {string} name
+   */
+  chooseVersion(event, name) {
+    this._version = name
+    this.files.pick(UploadService._ANY_FILE, false)
   }
 
   /** @param {FolderWatch} watch */
@@ -51,7 +62,7 @@ export default class UploadService {
   /** @param {FilePicked} picked */
   @OnEvent
   async picked(picked) {
-    this._queue(UploadUtils.taskOf(picked, UploadUtils.placeTarget(this._place)))
+    this._queue(UploadUtils.named(UploadUtils.taskOf(picked, UploadUtils.placeTarget(this._place)), this._version))
     await this._startWhenIdle()
   }
 

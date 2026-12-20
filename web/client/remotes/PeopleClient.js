@@ -5,11 +5,19 @@ export default class PeopleClient {
   async getReport() {}
 
   /**
-   * @param {VaultsRequest} body
+   * @param {string} drive
+   * @param {PeopleDriveRequest} body
    * @returns {Promise<PeopleReport | void>}
    */
-  @PostRequest("/api/settings/vaults")
-  async chooseVaults(@RequestBody body) {}
+  @PostRequest("/api/settings/drives/{drive}")
+  async setDrive(@PathVariable("drive") drive, @RequestBody body) {}
+
+  /**
+   * @param {PeopleLimits} body
+   * @returns {Promise<PeopleReport | void>}
+   */
+  @PostRequest("/api/settings/limits")
+  async setLimits(@RequestBody body) {}
 
   /**
    * @param {string} person

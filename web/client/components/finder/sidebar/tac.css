@@ -13,6 +13,10 @@
 .finder-new-button:disabled { opacity: 0.5; box-shadow: none; cursor: default; }
 .finder-new-button:focus-visible, .finder-nav-row:focus-visible { outline: 2px solid var(--w-primary); outline-offset: 2px; }
 .finder-new-menu { position: absolute; inset-block-start: calc(100% + 4px); inset-inline: 0; z-index: 20; padding: 0.25rem; border: 1px solid var(--w-border); border-radius: 10px; background: var(--w-surface); box-shadow: 0 10px 30px rgb(0 0 0 / 30%); }
+.finder-picker { display: grid; gap: 0.25rem; margin-bottom: 0.75rem; font-size: 0.75rem; font-weight: 600; color: var(--w-text-muted); }
+.finder-picker select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 2.25rem 0 0.75rem; border: 1px solid var(--w-border); border-radius: 10px; background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 1.125rem center / 6px 6px no-repeat, linear-gradient(135deg, currentColor 50%, transparent 50%) right 0.75rem center / 6px 6px no-repeat, var(--w-surface); color: var(--w-text); font: inherit; font-size: 1rem; font-weight: 600; text-overflow: ellipsis; cursor: pointer; appearance: none; -webkit-appearance: none; }
+.finder-picker select:hover { border-color: var(--w-text-muted); }
+.finder-picker select:focus-visible { outline: 2px solid var(--w-primary); outline-offset: 2px; }
 .finder-nav { display: grid; gap: 0.125rem; margin: 0; padding: 0; list-style: none; }
 .finder-nav-row { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 40px; box-sizing: border-box; padding: 0 0.75rem; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 0.9375rem; text-align: start; text-decoration: none; cursor: pointer; }
 .finder-nav-note { margin-inline-start: auto; color: var(--w-text-muted); font-size: 0.8125rem; }
@@ -27,20 +31,16 @@
 @media (pointer: coarse) { .finder-nav-row { min-height: 48px; } }
 .finder-drives { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.75rem; }
 .finder-drive { position: relative; display: flex; flex-direction: column; gap: 0.125rem; }
-.finder-drive [id^="w-storage-meter-label"] { font-weight: 600; font-size: 0.9375rem; overflow-wrap: anywhere; }
 .finder-drive-kind { font-size: 0.75rem; color: var(--w-text-muted); }
-.finder-drive w-storage-meter { display: block; min-width: 0; }
 .finder-sidebar .w-storage-meter { flex-flow: row wrap; align-items: center; justify-content: space-between; }
 .finder-sidebar .w-storage-meter-head { display: contents; }
 .finder-sidebar .w-storage-meter-label, .finder-sidebar .w-storage-meter-track { flex: 1 0 100%; box-sizing: border-box; }
 .finder-sidebar .w-storage-meter-state { order: 1; }
-.finder-drive:has(.finder-drive-tool) .w-storage-meter-label { padding-inline-end: 3.5rem; }
 .finder-drive-open { display: flex; flex-direction: column; gap: 0.25rem; width: 100%; min-width: 0; box-sizing: border-box; padding: 0.5rem; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: start; }
 .finder-drive-open { cursor: pointer; }
 .finder-drive-open:hover { background: var(--w-hover); }
 .finder-drive-open:focus-visible { outline: 2px solid var(--w-primary); outline-offset: 2px; }
 .finder-drive-open[aria-current="true"] { background: var(--w-surface-container-high, var(--w-hover)); }
-.finder-drive-unshared { opacity: 0.72; }
 .finder-section-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 1rem 0 0.25rem; }
 .finder-section-head h2 { margin: 0; }
 .finder-add, .finder-remove { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--w-text-muted); cursor: pointer; }
@@ -78,10 +78,11 @@
 @media (prefers-reduced-motion: reduce) { .finder-resize::after { transition: none; } }
 .finder-problems { list-style: none; margin: 0.5rem 0; padding: 0.5rem 0.625rem; display: grid; gap: 0.375rem; border-left: 3px solid var(--w-warning, #b26a00); border-radius: 4px; background: var(--w-surface-container, transparent); font-size: 0.8125rem; overflow-wrap: anywhere; }
 .finder-chip:disabled { opacity: 0.5; cursor: default; }
-.finder-drive .finder-mirror { padding: 0 0.5rem 0.25rem; }
+.finder-drive .finder-mirror { padding: 0 0.75rem 0.25rem; }
+.finder-nav .finder-mirror { padding-inline-start: 2.75rem; }
 .finder-drive .finder-mirror:hover { background: transparent; }
 .finder-mirror-short { flex: 1 0 100%; }
 .finder-drive-tool { position: absolute; inset-block-start: 0.375rem; inset-inline-end: 0.25rem; opacity: 0; }
 .finder-mirror-start { inset-inline-end: 2.125rem; }
 .finder-drive:hover .finder-drive-tool, .finder-drive-tool:focus-visible { opacity: 1; }
-@media (hover: none) { .finder-drive-tool { inset-block-start: 0; inset-inline-end: 0; opacity: 1; } .finder-mirror-start { inset-inline-end: 44px; } .finder-drive:has(.finder-drive-tool) .finder-drive-open { padding-inline-end: 96px; } .finder-drive:has(.finder-drive-tool) .w-storage-meter-label { padding-inline-end: 0; } }
+@media (hover: none) { .finder-drive-tool { inset-block-start: 0; inset-inline-end: 0; opacity: 1; } .finder-mirror-start { inset-inline-end: 44px; } .finder-drive:has(.finder-drive-tool) > .finder-nav-row { padding-inline-end: 96px; } }

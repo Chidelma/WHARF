@@ -739,8 +739,12 @@ async fn on_a_read_only_drive_nobody_can_change_anything() {
     let (status, _) = fixture
         .upload(&ada, "mine", "", "a.txt", "1234", "ask")
         .await;
+    let (_, folder) = fixture.get(&ada, &fixture.mine("items?path=")).await;
+    let (space, _) = fixture.get(&ada, &fixture.mine("space")).await;
     assert_eq!(drives[0]["writable"], json!(false));
+    assert_eq!(folder["read_only"], json!(true));
     assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(space, StatusCode::OK);
 }
 
 #[tokio::test]

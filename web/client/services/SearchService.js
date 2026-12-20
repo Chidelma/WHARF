@@ -4,10 +4,15 @@ import { KindUtils } from '/shared/utils/KindUtils.js'
 @Service
 export default class SearchService {
   static _SECOND_MS = 1000
+  static _RECENT = /** @type {'recent'} */ ('recent')
+  static _SLASH = '/'
 
   /** @type {SearchClient} */
   @Needs
   searchClient
+  /** @type {ServerClient} */
+  @Needs
+  serverClient
   /** @type {ApplicationEventPublisher} */
   @Needs
   applicationEventPublisher
@@ -26,6 +31,10 @@ export default class SearchService {
   _place = null
   _query = ''
   _showHidden = false
+  showRecent = false
+  recentLoading = false
+  /** @type {RecentRow[]} */
+  recentRows = []
 
   /** @param {Event} event */
   typed(event) {
@@ -70,7 +79,7 @@ export default class SearchService {
   @OnEvent
   folderWatched(watch) {
     this._place = watch
-    this.folderText = SearchService._scopeText(watch.path.split('/').at(-1))
+    this.folderText = SearchService._scopeText(watch.path.split(SearchService._SLASH).at(-1))
     this._stopWhenActive()
   }
 
@@ -84,6 +93,30 @@ export default class SearchService {
   @OnEvent
   found(hit) {
     this._takeWhenCurrent(hit)
+  }
+
+  /**
+   * @param {Event | null} event
+   * @param {string} drive
+   */
+  async openRecent(event, drive) {
+    /** @type {PanelOpened} */
+    const opened = { panel: SearchService._RECENT }
+    this.applicationEventPublisher.publishEvent(opened, false)
+    this.recentLoading = true
+    this.recentRows = this._recentRowsOf(await this.serverClient.getRecent(drive))
+    this.recentLoading = false
+  }
+
+  /** @param {Event | null} event */
+  closeRecent(event) {
+    this.showRecent = false
+  }
+
+  /** @param {PanelOpened} opened */
+  @OnEvent
+  panelOpened(opened) {
+    this.showRecent = opened.panel === SearchService._RECENT
   }
 
   _start() {
@@ -117,6 +150,31 @@ export default class SearchService {
     this.results = [...this.results, ...SearchService._rowsOf(hit, drive, this._showHidden)]
     this.searching = !hit.done
     this.summary = SearchService._summaryOf(this.results.length, hit)
+  }
+
+  /**
+   * @param {RecentFile[] | void} files
+   * @returns {RecentRow[]}
+   */
+  _recentRowsOf(files) {
+    return (files || []).map(SearchService._recentRowOf)
+  }
+
+  /**
+   * @param {RecentFile} file
+   * @returns {RecentRow}
+   */
+  static _recentRowOf(file) {
+    const folders = file.folder.split(SearchService._SLASH).filter(Boolean)
+    return {
+      id: [file.drive, ...folders, file.item.name].join(SearchService._SLASH),
+      drive: file.drive,
+      place: file.place,
+      folder: file.folder,
+      name: file.item.name,
+      whereText: [file.place, ...folders].join(' › '),
+      changedText: new Date(Number(file.item.modified_seconds) * SearchService._SECOND_MS).toLocaleString(),
+    }
   }
 
   /**

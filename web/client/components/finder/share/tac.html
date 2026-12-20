@@ -5,7 +5,7 @@
       <button type="button" class="finder-share-close" on:click="drive.closeHelp()">Close</button>
     </div>
     <logic :if="bucket.local">
-      <p class="finder-share-note">Every admin, and every S3 tool on an admin computer, can use the files of a shared drive. People who sign in to a vault cannot.</p>
+      <p class="finder-share-note">Every admin, and every S3 tool on an admin computer, can use the files of a shared drive. Other people cannot, until you open the drive for them in Settings.</p>
       <form on:submit.prevent="drive.share()">
         <fieldset class="finder-share-choices">
           <legend>They can</legend>

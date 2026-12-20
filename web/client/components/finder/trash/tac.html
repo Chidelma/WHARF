@@ -1,7 +1,7 @@
 <logic :if="action.showTrash">
   <aside class="finder-panel" aria-label="Trash">
     <div class="finder-panel-head">
-      <h2>Trash of {browse.driveName}</h2>
+      <h2>Trash of {action.trashName}</h2>
       <button type="button" class="finder-link" on:click="action.closeTrash()">Close</button>
     </div>
     <p class="finder-panel-note">Items stay here for 30 days.</p>
@@ -18,6 +18,16 @@
           </li>
         </loop>
       </ul>
+      <logic :if="action.canEmpty && !action.askingEmpty">
+        <button type="button" class="finder-link" on:click="action.askEmpty(true)">Empty the Trash…</button>
+      </logic>
+      <logic :if="action.askingEmpty">
+        <div class="finder-trash-question" role="group" aria-label="Empty the Trash">
+          <p>Delete everything in the Trash for good? Nobody can get these items back.</p>
+          <button type="button" class="finder-trash-button finder-trash-danger" on:click="action.emptyTrash()">Delete for good</button>
+          <button type="button" class="finder-trash-button" on:click="action.askEmpty(false)">Cancel</button>
+        </div>
+      </logic>
     </logic>
   </aside>
 </logic>

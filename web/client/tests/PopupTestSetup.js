@@ -1,5 +1,5 @@
 @TestSetup
-export default class ItemMenuTestSetup {
+export default class PopupTestSetup {
   static configure() {
     return {}
   }

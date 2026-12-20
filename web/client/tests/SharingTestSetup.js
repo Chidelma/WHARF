@@ -1,5 +1,5 @@
 @TestSetup
-export default class ShellTestSetup {
+export default class SharingTestSetup {
   static configure() {
     return {}
   }

@@ -1,33 +1,29 @@
 import { ReplyUtils } from '/shared/utils/ReplyUtils.js'
+import { SizeUtils } from '/shared/utils/SizeUtils.js'
 
 @Service
 export default class SettingsService {
-  static _VAULTS = 'Vaults'
-  static _WINDOWS_MARK = '\\'
-  static _MARKS = ['/', SettingsService._WINDOWS_MARK]
+  static _LIMITS_SAVED = 'The limits are saved.'
   static _NOBODY = /** @type {PersonView} */ ({ id: '', name: '', admin: false, network: false })
-  static _EMPTY = /** @type {PeopleReport} */ ({ vaults_folder: '', shared_folder: '', vaults_connected: false, people: [] })
+  static _EMPTY = /** @type {PeopleReport} */ ({ drives: [], limits: {}, people: [] })
 
   /** @type {PeopleClient} */
   @Needs
   peopleClient
-  /** @type {ServerClient} */
-  @Needs
-  serverClient
   /** @type {DocumentTitle} */
   @Needs
   documentTitle
   ready = false
   busy = false
-  vaultsFolder = ''
-  sharedFolder = ''
-  vaultsConnected = false
+  /** @type {PeopleDrive[]} */
+  drives = []
+  /** @type {LimitForm} */
+  limits = { file: '', person: '' }
   /** @type {PersonView[]} */
   people = []
-  /** @type {VaultPlace[]} */
-  places = []
-  place = ''
-  vaultsNotice = ''
+  driveNotice = ''
+  limitNotice = ''
+  limitsSaved = ''
   peopleNotice = ''
   saved = ''
   /** @type {'' | 'admin' | 'password' | 'remove'} */
@@ -40,21 +36,35 @@ export default class SettingsService {
   async initialize() {
     this.documentTitle.set("Settings - Sluice")
     this._show(await this.peopleClient.getReport())
-    this.places = this._placesOf(await this.serverClient.getDrives())
-    this.place = this._placeNow()
     this.ready = true
   }
 
-  /** @param {Event} event */
-  choosePlace(event) {
-    const select = /** @type {HTMLSelectElement} */ (event.target)
-    this.place = select.value
+  /**
+   * @param {Event | null} event
+   * @param {string} id
+   * @param {boolean} open
+   */
+  async setDrive(event, id, open) {
+    const reply = await this._change(() => this.peopleClient.setDrive(id, { open }))
+    this.driveNotice = reply.message
+  }
+
+  /**
+   * @param {Event} event
+   * @param {keyof LimitForm} field
+   */
+  typeLimit(event, field) {
+    const input = /** @type {HTMLInputElement} */ (event.target)
+    this.limits = { ...this.limits, [field]: input.value }
+    this.limitsSaved = ''
   }
 
   /** @param {Event | null} event */
-  async savePlace(event) {
-    const reply = await this._change(() => this.peopleClient.chooseVaults({ drive: this.place }))
-    this.vaultsNotice = reply.message
+  async saveLimits(event) {
+    const limits = { file_bytes: SizeUtils.bytesOf(this.limits.file), person_bytes: SizeUtils.bytesOf(this.limits.person) }
+    const reply = await this._change(() => this.peopleClient.setLimits(limits))
+    this.limitNotice = reply.message
+    this.limitsSaved = ['', SettingsService._LIMITS_SAVED][Number(reply.ok)]
   }
 
   /**
@@ -143,10 +153,9 @@ export default class SettingsService {
 
   /** @param {PeopleReport | void} report */
   _show(report) {
-    const { vaults_folder, shared_folder, vaults_connected, people } = this._reportOf(report)
-    this.vaultsFolder = vaults_folder
-    this.sharedFolder = shared_folder
-    this.vaultsConnected = vaults_connected
+    const { drives, limits, people } = this._reportOf(report)
+    this.drives = drives
+    this.limits = { file: SizeUtils.gigabytesOf(limits.file_bytes), person: SizeUtils.gigabytesOf(limits.person_bytes) }
     this.people = people
   }
 
@@ -164,36 +173,5 @@ export default class SettingsService {
    */
   _personOf(id) {
     return this.people.find((person) => person.id === id) ?? SettingsService._NOBODY
-  }
-
-  /**
-   * @param {DriveView[] | void} drives
-   * @returns {VaultPlace[]}
-   */
-  _placesOf(drives) {
-    return this._listOf(drives).filter((drive) => drive.writable).map((drive) => SettingsService._placeOf(drive))
-  }
-
-  /**
-   * @param {DriveView[] | void} drives
-   * @returns {DriveView[]}
-   */
-  _listOf(drives) {
-    return drives || []
-  }
-
-  /**
-   * @param {DriveView} drive
-   * @returns {VaultPlace}
-   */
-  static _placeOf(drive) {
-    const mark = SettingsService._MARKS[Number(drive.path.includes(SettingsService._WINDOWS_MARK))]
-    return { id: drive.id, name: drive.name, folder: [drive.path.replace(/[\\/]$/, ''), SettingsService._VAULTS].join(mark) }
-  }
-
-  /** @returns {string} */
-  _placeNow() {
-    const now = this.places.find((place) => place.folder === this.vaultsFolder)
-    return [now, ...this.places].find(Boolean)?.id ?? ''
   }
 }

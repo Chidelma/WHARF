@@ -24,6 +24,10 @@
       </logic>
       <dt>Modified</dt>
       <dd>{browse.selected.modifiedText}</dd>
+      <logic :if="browse.selected.shareText !== ''">
+        <dt>Sharing</dt>
+        <dd>{browse.selected.shareText}</dd>
+      </logic>
     </dl>
     <div class="finder-details-buttons">
       <logic :if="!browse.selected.folder">

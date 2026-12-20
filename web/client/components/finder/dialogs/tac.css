@@ -27,3 +27,7 @@
 .finder-field select { background: var(--w-surface); }
 .finder-credentials { margin-bottom: 1rem; }
 .finder-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.finder-sharing { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.finder-sharing-row { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; align-items: center; gap: 0.75rem; padding: 0.375rem 0; font-size: 0.875rem; overflow-wrap: anywhere; }
+.finder-sharing-row .finder-select { min-height: 44px; }
+.finder-sharing-people { max-height: 14rem; margin: 0.25rem 0 1rem; padding: 0.25rem 2px; border-block: 1px solid var(--w-border); overflow-y: auto; }

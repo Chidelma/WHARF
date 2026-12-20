@@ -16,4 +16,6 @@ export interface ItemRow {
   modifiedSeconds: number
   sizeText: string
   modifiedText: string
+  shareText: string
+  canVersion: boolean
 }

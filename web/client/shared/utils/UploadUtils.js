@@ -9,6 +9,24 @@ export class UploadUtils {
   }
 
   /**
+   * @param {UploadTask} task
+   * @param {string} name
+   * @returns {UploadTask}
+   */
+  static named(task, name) {
+    return { ...task, name: UploadUtils._nameOf(task, name) }
+  }
+
+  /**
+   * @param {UploadTask} task
+   * @param {string} name
+   * @returns {string}
+   */
+  static _nameOf(task, name) {
+    return name || task.name
+  }
+
+  /**
    * @param {string} zone
    * @returns {UploadTarget}
    */

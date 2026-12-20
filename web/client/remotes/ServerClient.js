@@ -94,9 +94,42 @@ export default class ServerClient {
   @PostRequest("/api/drives/{drive}/transfer")
   async transfer(@PathVariable("drive") drive, @RequestBody body) {}
 
-  /** @returns {Promise<RecentFile[] | void>} */
+  /**
+   * @param {string} drive
+   * @returns {Promise<RecentFile[] | void>}
+   */
   @GetRequest("/api/recent")
-  async getRecent() {}
+  async getRecent(@RequestParam("drive") drive) {}
+
+  /**
+   * @param {string} drive
+   * @returns {Promise<void>}
+   */
+  @DeleteRequest("/api/drives/{drive}/trash")
+  async emptyTrash(@PathVariable("drive") drive) {}
+
+  /**
+   * @param {string} drive
+   * @returns {Promise<SpaceView | void>}
+   */
+  @GetRequest("/api/drives/{drive}/space")
+  async getSpace(@PathVariable("drive") drive) {}
+
+  /**
+   * @param {string} drive
+   * @param {string} path
+   * @returns {Promise<SharingView | void>}
+   */
+  @GetRequest("/api/drives/{drive}/sharing")
+  async getSharing(@PathVariable("drive") drive, @RequestParam("path") path) {}
+
+  /**
+   * @param {string} drive
+   * @param {SharingRequest} body
+   * @returns {Promise<SharingView | void>}
+   */
+  @PostRequest("/api/drives/{drive}/sharing")
+  async saveSharing(@PathVariable("drive") drive, @RequestBody body) {}
 
   /** @returns {Promise<BucketView[] | void>} */
   @GetRequest("/api/buckets")

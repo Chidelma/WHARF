@@ -81,6 +81,22 @@ export default class UploadServiceTest {
     Assert.equals('d2 Music', `${this.checks[0].drive} ${this.checks[0].path}`)
   }
 
+  async testANewVersionKeepsTheNameOfTheSharedFile() {
+    const upload = this.service([UploadServiceTest.TAKEN])
+    upload.folderWatched({ drive: 'shared-a1', path: '' })
+    upload.chooseVersion(null, 'plan.txt')
+    await upload.picked(UploadServiceTest.DROPPED)
+    Assert.equals('pick  false plan.txt true', `${this.calls[0]} ${this.checks[0].name} ${upload.asking}`)
+  }
+
+  async testAnOrdinaryUploadKeepsItsOwnName() {
+    const upload = this.service([UploadServiceTest.FREE])
+    upload.chooseVersion(null, 'plan.txt')
+    upload.choose(null)
+    await upload.picked(UploadServiceTest.DROPPED)
+    Assert.equals('beach.jpg', this.checks[0].name)
+  }
+
   async testPickedFileBeforeAnyFolderHasNoDrive() {
     const upload = this.service([undefined])
     await upload.picked(UploadServiceTest.DROPPED)

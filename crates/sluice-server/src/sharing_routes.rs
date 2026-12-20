@@ -44,7 +44,7 @@ impl SharingRoutes {
         Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
     ) -> Result<Json<SpaceView>, BrowseError> {
-        let spot = Places::new(state.catalog(), &visitor).own(&id)?;
+        let spot = Places::new(state.catalog(), &visitor).counted(&id)?;
         let rule = state.space_rule();
         let limits = rule.limits();
         let used_bytes = BlockingWork::run(move || Ok(rule.used(&spot))).await?;

@@ -1,9 +1,9 @@
 <div class="gate-brand">
   <img src="/shared/assets/icon.svg" alt="" aria-hidden="true" width="40" height="40" />
-  <h1>{signIn.joining ? 'Make your vault' : 'Sign in to Sluice'}</h1>
+  <h1>{signIn.joining ? 'Create your account' : 'Sign in to Sluice'}</h1>
 </div>
 <logic :if="signIn.joining">
-  <p class="gate-note">A vault is your own folder on this server. Other people cannot open it. The person who runs the server can. You also get a Shared folder that everyone can read and change.</p>
+  <p class="gate-note">You get your own folder, My files. Other people cannot open it, but the person who runs the server can. You choose what to share.</p>
   <form class="gate-form" on:submit.prevent="signIn.join()">
     <label class="gate-field"><span>Name</span>
       <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required :value="signIn.form.name" on:input="signIn.typeField('name')" />
@@ -18,9 +18,9 @@
     <logic :if="signIn.notice !== ''">
       <p class="gate-error" role="alert">{signIn.notice}</p>
     </logic>
-    <button type="submit" class="gate-button gate-button-main" :disabled="signIn.busy">{signIn.busy ? 'One moment…' : 'Make my vault'}</button>
+    <button type="submit" class="gate-button gate-button-main" :disabled="signIn.busy">{signIn.busy ? 'One moment…' : 'Create my account'}</button>
   </form>
-  <p class="gate-other">Do you have a vault already? <button type="button" class="gate-link" on:click="signIn.choose(false)">Sign in</button></p>
+  <p class="gate-other">Do you have an account already? <button type="button" class="gate-link" on:click="signIn.choose(false)">Sign in</button></p>
 </logic>
 <logic else>
   <p class="gate-note">Use the same name and password on all your devices.</p>
@@ -37,12 +37,12 @@
     <button type="submit" class="gate-button gate-button-main" :disabled="signIn.busy">{signIn.busy ? 'One moment…' : 'Sign in'}</button>
   </form>
   <logic :if="signIn.vaultsReady">
-    <p class="gate-other">Are you new here? <button type="button" class="gate-link" on:click="signIn.choose(true)">Make your vault</button></p>
+    <p class="gate-other">Are you new here? <button type="button" class="gate-link" on:click="signIn.choose(true)">Create an account</button></p>
   </logic>
   <logic else>
     <p class="gate-other">{signIn.closed}</p>
   </logic>
 </logic>
 <logic :if="signIn.admin">
-  <p class="gate-other">You manage this server, so you see all drives. Sign in to see your own files too. <a class="gate-link" href="/">Back to the drives</a></p>
+  <p class="gate-other">You manage this server, so you see all drives. Sign in to get My files and Shared too. <a class="gate-link" href="/">Back to the drives</a></p>
 </logic>

@@ -12,5 +12,5 @@
 .settings-main:hover { background: var(--w-primary); filter: brightness(1.08); }
 .settings-button:disabled { opacity: 0.5; cursor: default; }
 .settings-button:focus-visible { outline: 2px solid var(--w-primary); outline-offset: 2px; }
-.settings-field select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 2.25rem 0 0.75rem; border: 1px solid var(--w-border); border-radius: 8px; background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 1.125rem center / 6px 6px no-repeat, linear-gradient(135deg, currentColor 50%, transparent 50%) right 0.75rem center / 6px 6px no-repeat, var(--w-surface); color: inherit; font: inherit; font-size: 1rem; font-weight: 400; text-overflow: ellipsis; appearance: none; -webkit-appearance: none; }
-.settings-field select:focus-visible { outline: 2px solid var(--w-primary); outline-offset: 2px; }
+.settings-field input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 0.75rem; border: 1px solid var(--w-border); border-radius: 8px; background: var(--w-surface); color: inherit; font: inherit; font-size: 1rem; font-weight: 400; }
+.settings-field input:focus-visible { outline: 2px solid var(--w-primary); outline-offset: 2px; }

@@ -325,6 +325,7 @@ impl DriveCatalog {
             id: DriveKey::of(&volume.path),
             drive: DriveKey::of(&volume.path),
             drive_name: volume.name.clone(),
+            open: self.setup().is_open(&volume.path),
             path: volume.path.display().to_string(),
             shared: self.is_shared(&volume.path),
             writable: self.is_writable(&volume.path),

@@ -1,15 +1,15 @@
-<logic :if="recent.showing">
+<logic :if="search.showRecent">
   <aside class="finder-panel" aria-label="Recent">
     <div class="finder-panel-head">
       <h2>Recent</h2>
-      <button type="button" class="finder-link" on:click="recent.close()">Close</button>
+      <button type="button" class="finder-link" on:click="search.closeRecent()">Close</button>
     </div>
-    <p class="finder-panel-note">{drive.canSignIn ? 'The newest shared files.' : 'The newest files in My files and Shared.'}</p>
-    <logic :if="recent.rows.length === 0">
-      <p class="finder-panel-empty">{recent.loading ? 'One moment…' : 'No files yet.'}</p>
+    <p class="finder-panel-note">The newest files in My files and Shared on this drive.</p>
+    <logic :if="search.recentRows.length === 0">
+      <p class="finder-panel-empty">{search.recentLoading ? 'One moment…' : 'No files yet.'}</p>
     </logic>
     <ul class="finder-panel-list">
-      <loop :for="file of recent.rows">
+      <loop :for="file of search.recentRows">
         <li><button type="button" class="finder-recent-file" on:click="browse.openRecent(file)">
           <span class="finder-recent-name">{file.name}</span>
           <span class="finder-recent-where">{file.whereText}</span>

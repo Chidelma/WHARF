@@ -9,11 +9,11 @@ export default class DriveServiceTest {
   /** @type {ShareHelp[]} */
   published = []
 
-  static PHOTOS = { id: 'a1', name: 'Photos', total_bytes: 2000000000000, free_bytes: 500000000000, shared: true }
-  static HAVEN = { id: 'b2', name: 'HAVEN', total_bytes: null, free_bytes: null, shared: false, path: '/Volumes/HAVEN' }
+  static PHOTOS = { id: 'a1', name: 'Photos', drive: 'a1', drive_name: 'Photos', total_bytes: 2000000000000, free_bytes: 500000000000, shared: true }
+  static HAVEN = { id: 'b2', name: 'HAVEN', drive: 'b2', drive_name: 'HAVEN', total_bytes: null, free_bytes: null, shared: false, path: '/Volumes/HAVEN' }
 
-  static VAULT = { id: 'vault-1', name: 'My files', total_bytes: 100, free_bytes: 25, shared: true, writable: true, vault: true, place: 'mine' }
-  static COMMON = { ...DriveServiceTest.VAULT, id: 'vault-shared', name: 'Shared', place: 'shared' }
+  static VAULT = { id: 'mine-a1', name: 'My files', drive: 'a1', drive_name: 'Photos', total_bytes: 100, free_bytes: 25, shared: true, writable: true, vault: true, place: 'mine' }
+  static COMMON = { ...DriveServiceTest.VAULT, id: 'shared-a1', name: 'Shared', place: 'shared' }
 
   async rows() {
     this.serverClient = { getDrives: async () => [DriveServiceTest.PHOTOS, DriveServiceTest.HAVEN] }
@@ -34,20 +34,12 @@ export default class DriveServiceTest {
     Assert.equals(1500000000000, (await this.rows())[0].usedBytes)
   }
 
-  async testASharedDriveHasNoNote() {
-    Assert.equals('', (await this.rows())[0].detailText)
-  }
-
   async testSaysWhenSpaceIsUnknown() {
     Assert.equals('Space unknown', (await this.rows())[1].spaceText)
   }
 
   async testKeepsTheMountPath() {
     Assert.equals('/Volumes/HAVEN', (await this.rows())[1].path)
-  }
-
-  async testMarksDrivesThatAreNotShared() {
-    Assert.equals('Not shared', (await this.rows())[1].detailText)
   }
 
   async greeted(drives) {
@@ -65,7 +57,7 @@ export default class DriveServiceTest {
 
   async testTheOtherServicesHearOfAnAdmin() {
     await this.greeted([DriveServiceTest.PHOTOS])
-    Assert.equals('[{"admin":true}]', JSON.stringify(this.published))
+    Assert.equals('{"admin":true}', JSON.stringify(this.published[0]))
   }
 
   async testAPersonIsKnown() {
@@ -74,7 +66,7 @@ export default class DriveServiceTest {
 
   async testTheVaultOfAPersonOpens() {
     await this.greeted([DriveServiceTest.VAULT])
-    Assert.equals('[{"id":"vault-1","name":"My files","shared":true,"writable":true}]', JSON.stringify(this.published))
+    Assert.equals('[{"id":"mine-a1","name":"My files","shared":true,"writable":true}]', JSON.stringify(this.published))
   }
 
   async testNoAnswerMeansNoDrives() {
@@ -214,11 +206,11 @@ export default class DriveServiceTest {
 
   async testOpeningAPlaceHidesTheHelp() {
     const drives = await this.explained('HAVEN', '/Volumes/HAVEN')
-    drives.placeShown({ place: { drive: 'd1', driveName: 'Backup', path: '' }, back: [], forward: [] })
+    await drives.placeShown({ place: { drive: 'd1', driveName: 'Backup', path: '' }, back: [], forward: [] })
     Assert.equals(false, drives.showHelp)
   }
 
-  static ANVIL = { id: 'c3', name: 'ANVIL', total_bytes: 100, free_bytes: 50, shared: true }
+  static ANVIL = { id: 'c3', name: 'ANVIL', drive: 'c3', drive_name: 'ANVIL', total_bytes: 100, free_bytes: 50, shared: true }
   static MIRROR = { id: 'pair-1', title: 'Photos → Backup', driveId: 'a1', driveName: 'Photos', bucketId: 'bucket-x1', bucketName: 'Backup', stateText: 'Up to date', detailText: '', tone: 'good', paused: false, canApprove: false, canConfirm: false, canRestore: false }
 
   async listed() {
@@ -228,33 +220,10 @@ export default class DriveServiceTest {
     return drives
   }
 
-  async testTheDrivesComeInOneList() {
-    Assert.equals('Photos,HAVEN,ANVIL', (await this.listed()).drives.map((row) => row.name).join(','))
-  }
-
-  async testNoDrivesMeansAnEmptyList() {
-    this.serverClient = { getDrives: async () => undefined }
-    const drives = this.construct(DriveService)
-    await drives.load()
-    Assert.equals(0, drives.drives.length)
-  }
-
-  async testAMirroredDriveNamesItsBucket() {
-    const drives = await this.listed()
-    drives.mirrorMarks({ rows: [DriveServiceTest.MIRROR] })
-    Assert.equals('Photos (Mirrored - Backup)', drives.rows[0].label)
-  }
-
-  async testADriveWithoutAMirrorKeepsItsName() {
-    const drives = await this.listed()
-    drives.mirrorMarks({ rows: [DriveServiceTest.MIRROR] })
-    Assert.equals('ANVIL', drives.rows[2].label)
-  }
-
   async testAMirroredDriveCarriesItsMirror() {
     const drives = await this.listed()
     drives.mirrorMarks({ rows: [DriveServiceTest.MIRROR] })
-    Assert.equals('Up to date', drives.drives[0].mirror.stateText)
+    Assert.equals('Up to date', drives.whole[0].mirror.stateText)
   }
 
   async testAMirroredDriveIsMarked() {
@@ -285,27 +254,93 @@ export default class DriveServiceTest {
     Assert.equals(true, drives.rows[0].mirrored)
   }
 
-  async testAPersonSeesTheirFilesAndTheSharedFilesAsDrives() {
-    const { homes, drives, storage } = await this.greeted([DriveServiceTest.VAULT, DriveServiceTest.COMMON])
-    Assert.equals('My files,Shared 0 1', `${homes.map((row) => row.name).join()} ${drives.length} ${storage.length}`)
+  static MUSIC = { ...DriveServiceTest.VAULT, id: 'mine-c3', drive: 'c3', drive_name: 'Music' }
+
+  async person(space) {
+    const service = await this.greeted([DriveServiceTest.VAULT, DriveServiceTest.COMMON, DriveServiceTest.MUSIC])
+    this.serverClient.getSpace = async () => space
+    service.serverClient = this.serverClient
+    return service
   }
 
-  async testAnAdminWithoutANameCanSignIn() {
-    Assert.equals(true, (await this.greeted([{ ...DriveServiceTest.COMMON, vault: false }, DriveServiceTest.PHOTOS])).canSignIn)
+  shown(drive) {
+    return { place: { drive, driveName: '', path: '' }, back: [], forward: [] }
   }
 
-  async testAnAdminWithANameHasTheirFiles() {
-    const drives = [DriveServiceTest.VAULT, DriveServiceTest.COMMON].map((drive) => ({ ...drive, vault: false }))
+  async testEveryDriveIsInTheListOnce() {
+    const { choices, current } = await this.person()
+    Assert.equals('Photos,Music a1', `${choices.map((choice) => choice.name).join()} ${current}`)
+  }
+
+  async testOnlyTheChosenDriveShowsItsPlaces() {
+    const { homes, whole } = await this.person()
+    Assert.equals('My files,Shared 0', `${homes.map((row) => row.name).join()} ${whole.length}`)
+  }
+
+  async testChoosingADriveOpensItsFiles() {
+    const service = await this.person()
+    service.chooseDrive({ target: { value: 'c3' } })
+    Assert.equals('c3 mine-c3 1', `${service.current} ${this.published.at(-1).id} ${service.homes.length}`)
+  }
+
+  async testChoosingADriveThatIsNotSharedOffersToShareIt() {
+    const service = await this.greeted([DriveServiceTest.PHOTOS, DriveServiceTest.HAVEN])
+    service.chooseDrive({ target: { value: 'b2' } })
+    Assert.equals('true HAVEN', `${service.showHelp} ${service.help.name}`)
+  }
+
+  async testTheListFollowsAnOpenedTab() {
+    const service = await this.person()
+    await service.placeShown(this.shown('mine-c3'))
+    Assert.equals('c3 mine-c3', `${service.current} ${service.trashId}`)
+  }
+
+  async testABucketKeepsTheChosenDrive() {
+    const service = await this.person()
+    await service.placeShown(this.shown('bucket-x1'))
+    Assert.equals('a1', service.current)
+  }
+
+  async testTheTrashOfSharedIsTheOwnTrash() {
+    const service = await this.person()
+    await service.placeShown(this.shown('shared-a1'))
+    Assert.equals('mine-a1 My files', `${service.trashId} ${service.trashName}`)
+  }
+
+  async testAllFilesHasItsOwnTrash() {
+    const service = await this.greeted([DriveServiceTest.VAULT, DriveServiceTest.PHOTOS])
+    await service.placeShown(this.shown('a1'))
+    Assert.equals('a1', service.trashId)
+  }
+
+  async testALimitShowsTheRoomThatIsUsed() {
+    const service = await this.person({ used_bytes: 2000000, person_bytes: 8000000, file_bytes: null })
+    await service.settled({ finished: 1 })
+    Assert.equals('2.0 MB of 8.0 MB used', service.storage[0].text)
+  }
+
+  async testWithoutALimitTheRoomOfTheDriveShows() {
+    const service = await this.person({ used_bytes: 2000000, person_bytes: null, file_bytes: null })
+    await service.settled({ finished: 1 })
+    Assert.equals('25 bytes free of 100 bytes', service.storage[0].text)
+  }
+
+  async testAnAdminCanSignInWhenADriveIsOpenForPeople() {
+    Assert.equals(true, (await this.greeted([{ ...DriveServiceTest.PHOTOS, open: true }])).canSignIn)
+  }
+
+  async testNobodySignsInWhenNoDriveIsOpen() {
+    Assert.equals(false, (await this.greeted([DriveServiceTest.PHOTOS])).canSignIn)
+  }
+
+  async testAnAdminWithTheirOwnFilesIsSignedIn() {
+    const drives = [{ ...DriveServiceTest.VAULT, vault: false }, { ...DriveServiceTest.PHOTOS, open: true }]
     const { canSignIn, visitor } = await this.greeted(drives)
     Assert.equals('false admin', `${canSignIn} ${visitor}`)
   }
 
-  async testNobodySignsInBeforeTheVaultsAreSetUp() {
-    Assert.equals(false, (await this.greeted([DriveServiceTest.PHOTOS])).canSignIn)
-  }
-
-  async testTheSharedFilesCannotBeMirrored() {
+  async testTheFilesOfAPersonCannotBeMirrored() {
     const { rows } = await this.greeted([DriveServiceTest.COMMON])
-    Assert.equals('true false', `${rows[0].home} ${rows[0].canMirror}`)
+    Assert.equals('shared false', `${rows[0].place} ${rows[0].canMirror}`)
   }
 }

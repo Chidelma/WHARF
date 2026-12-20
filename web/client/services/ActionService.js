@@ -38,6 +38,9 @@ export default class ActionService {
   showJobs = false
   dragging = false
   showTrash = false
+  trashName = ''
+  canEmpty = false
+  askingEmpty = false
   /** @type {TrashRow[]} */
   trashRows = []
   _drive = ''
@@ -198,9 +201,13 @@ export default class ActionService {
   /**
    * @param {Event | null} event
    * @param {string} drive
+   * @param {string} name
    */
-  async openTrash(event, drive) {
+  async openTrash(event, drive, name) {
     this._aim(drive, '')
+    this.trashName = name
+    this.canEmpty = PlaceUtils.isMine(drive)
+    this.askingEmpty = false
     /** @type {PanelOpened} */
     const opened = { panel: ActionService._TRASH }
     this.applicationEventPublisher.publishEvent(opened, false)
@@ -228,6 +235,22 @@ export default class ActionService {
     await this._loadTrash()
   }
 
+  /**
+   * @param {Event | null} event
+   * @param {boolean} asking
+   */
+  askEmpty(event, asking) {
+    this.askingEmpty = asking
+  }
+
+  /** @param {Event | null} event */
+  async emptyTrash(event) {
+    this._report(await ReplyUtils.of(() => this.serverClient.emptyTrash(this._drive)))
+    this.askingEmpty = false
+    await this._loadTrash()
+    this._tellSettled(0)
+  }
+
   /** @param {Event | null} event */
   dismissNotice(event) {
     this.notice = ''
@@ -245,8 +268,13 @@ export default class ActionService {
   /** @param {number} before */
   _settleAfter(before) {
     if (before === 0 || this.runningCount > 0) return
+    this._tellSettled(before)
+  }
+
+  /** @param {number} finished */
+  _tellSettled(finished) {
     /** @type {JobsSettled} */
-    const settled = { finished: before }
+    const settled = { finished }
     this.applicationEventPublisher.publishEvent(settled, false)
   }
 

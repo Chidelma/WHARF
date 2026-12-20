@@ -1,0 +1,21 @@
+<section class="settings-card" aria-labelledby="settings-limits-title">
+  <h2 id="settings-limits-title">Limits for people</h2>
+  <p class="settings-note">So that one person cannot fill a drive. Leave a field empty for no limit. The limits count for My files and for files in shared folders, not for admins in All files.</p>
+  <logic :if="settings.ready">
+    <form class="settings-row" on:submit.prevent="settings.saveLimits()">
+      <label class="settings-field"><span>Largest file, in GB</span>
+        <input type="number" inputmode="decimal" min="0" step="any" placeholder="No limit" :value="settings.limits.file" on:input="settings.typeLimit('file')" />
+      </label>
+      <label class="settings-field"><span>Space per person on each drive, in GB</span>
+        <input type="number" inputmode="decimal" min="0" step="any" placeholder="No limit" :value="settings.limits.person" on:input="settings.typeLimit('person')" />
+      </label>
+      <button type="submit" class="settings-button settings-main" :disabled="settings.busy">Save the limits</button>
+    </form>
+    <logic :if="settings.limitsSaved !== ''">
+      <p class="settings-saved" role="status">{settings.limitsSaved}</p>
+    </logic>
+    <logic :if="settings.limitNotice !== ''">
+      <p class="settings-error" role="alert">{settings.limitNotice}</p>
+    </logic>
+  </logic>
+</section>

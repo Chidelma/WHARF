@@ -8,6 +8,22 @@ export class PlaceUtils {
   }
 
   /**
+   * @param {string} place
+   * @returns {boolean}
+   */
+  static isMine(place) {
+    return place.startsWith('mine-')
+  }
+
+  /**
+   * @param {string} place
+   * @returns {boolean}
+   */
+  static isShared(place) {
+    return place.startsWith('shared-')
+  }
+
+  /**
    * @param {string} from
    * @param {string} to
    * @returns {number}

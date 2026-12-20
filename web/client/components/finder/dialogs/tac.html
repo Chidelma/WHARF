@@ -189,3 +189,42 @@ aws_secret_access_key = YOUR_SECRET_ACCESS_KEY</pre>
     </form>
   </div>
 </logic>
+<logic :if="sharing.showing">
+  <div class="finder-backdrop">
+    <form class="finder-dialog finder-sharing" role="dialog" aria-modal="true" aria-labelledby="finder-sharing-title" aria-describedby="finder-sharing-text" on:submit.prevent="sharing.save()" on:keydown.escape="sharing.close()">
+      <h2 id="finder-sharing-title">Share {sharing.name}</h2>
+      <p id="finder-sharing-text">They see it under Shared on this drive. Your other files stay private.</p>
+      <label class="finder-sharing-row"><strong>Everyone on this drive</strong>
+        <select class="finder-select" autofocus on:change="sharing.chooseEveryone()">
+          <option value="" :selected="sharing.everyone === ''">No access</option>
+          <option value="view" :selected="sharing.everyone === 'view'">Can view</option>
+          <option value="edit" :selected="sharing.everyone === 'edit'">Can edit</option>
+        </select>
+      </label>
+      <logic :if="sharing.people.length > 0">
+        <div class="finder-sharing-people" role="group" aria-label="People">
+          <loop :for="person of sharing.people">
+            <label class="finder-sharing-row"><span>{person.name}</span>
+              <select class="finder-select" on:change="sharing.choosePerson(person.name)">
+                <option value="" :selected="person.level === ''">{sharing.everyone === '' ? 'No access' : 'Same as everyone'}</option>
+                <option value="view" :selected="person.level === 'view'">Can view</option>
+                <option value="edit" :selected="person.level === 'edit'">Can edit</option>
+              </select>
+            </label>
+          </loop>
+        </div>
+      </logic>
+      <logic else>
+        <p class="finder-hint">{sharing.busy ? 'One moment…' : 'Nobody else has an account yet.'}</p>
+      </logic>
+      <p class="finder-hint">Can edit means: add, change and delete. What they delete goes to your Trash.</p>
+      <logic :if="sharing.notice !== ''">
+        <p class="finder-error" role="alert">{sharing.notice}</p>
+      </logic>
+      <div class="finder-dialog-buttons">
+        <button type="button" class="finder-button" on:click="sharing.close()">Cancel</button>
+        <button type="submit" class="finder-button finder-button-main" :disabled="sharing.busy">Save</button>
+      </div>
+    </form>
+  </div>
+</logic>

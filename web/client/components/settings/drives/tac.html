@@ -1,0 +1,21 @@
+<section class="settings-card" aria-labelledby="settings-drives-title">
+  <h2 id="settings-drives-title">Network drives for people</h2>
+  <p class="settings-note">On an open drive, every person gets <strong>My files</strong>, which only they and the admins can open, and <strong>Shared</strong>, with what others share with them. They never see the rest of the drive. Their files are kept in a folder named Vaults on the drive.</p>
+  <logic :if="settings.ready">
+    <logic :if="settings.drives.length === 0">
+      <p>No network drives yet. Connect an NFS or SMB share to the server, and it shows here.</p>
+    </logic>
+    <ul class="settings-list">
+      <loop :for="place of settings.drives">
+        <li class="settings-row settings-item">
+          <p class="settings-name"><strong>{place.name}</strong><span>{place.connected ? (place.open ? (place.writable ? 'Open for people' : 'Open for people, view only') : 'For admins only') : 'Not connected now'}</span><span class="settings-path">{place.path}</span></p>
+          <button type="button" :class="place.open ? 'settings-button' : 'settings-button settings-main'" :aria-label="(place.open ? 'Close for people: ' : 'Open for people: ') + place.name" :disabled="settings.busy" on:click="settings.setDrive(place.id, !place.open)">{place.open ? 'Close for people' : 'Open for people'}</button>
+        </li>
+      </loop>
+    </ul>
+    <p class="settings-note">Opening a drive also lets Sluice change files on it. Closing a drive deletes nothing.</p>
+    <logic :if="settings.driveNotice !== ''">
+      <p class="settings-error" role="alert">{settings.driveNotice}</p>
+    </logic>
+  </logic>
+</section>

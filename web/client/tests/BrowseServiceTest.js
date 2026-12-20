@@ -584,4 +584,50 @@ export default class BrowseServiceTest {
     await browse.back()
     Assert.equals('c3 false', `${browse.driveId} ${browse.writable}`)
   }
+
+  static SHARED = {
+    ...BrowseServiceTest.TOP,
+    read_only: true,
+    shares: {
+      Photos: { owner: 'Ada', level: 'edit', everyone: false },
+      'notes.txt': { owner: 'Bea', level: 'view', everyone: true },
+    },
+  }
+
+  async placed(folder, drive, path) {
+    this.serverClient = { getItems: async () => folder }
+    this.applicationEventPublisher = { publishEvent: () => undefined }
+    this.folderClient = { watch: async () => undefined }
+    const browse = this.construct(BrowseService)
+    await browse.openDrive(null, drive, 'Files', true)
+    await browse.openPath(null, path)
+    return browse
+  }
+
+  async testSharedItemsShowTheirOwnerAndRight() {
+    const { rows } = await this.placed(BrowseServiceTest.SHARED, 'shared-a1', '')
+    Assert.equals('Ada · Can edit,Bea · Can view', rows.map((row) => row.shareText).join())
+  }
+
+  async testOwnItemsShowThatTheyAreShared() {
+    const shares = { Photos: { owner: '', level: 'edit', everyone: true }, 'notes.txt': { owner: '', level: 'edit', everyone: false } }
+    const { rows, isMine } = await this.placed({ ...BrowseServiceTest.TOP, shares }, 'mine-a1', '')
+    Assert.equals('Shared with everyone,Shared true', `${rows.map((row) => row.shareText).join()} ${isMine}`)
+  }
+
+  async testOnlyASharedFileWithTheRightToEditTakesANewVersion() {
+    const shares = { Photos: { owner: 'Ada', level: 'edit', everyone: false }, 'notes.txt': { owner: 'Ada', level: 'edit', everyone: false } }
+    const { rows } = await this.placed({ ...BrowseServiceTest.SHARED, shares }, 'shared-a1', '')
+    Assert.equals('false,true', rows.map((row) => row.canVersion).join())
+  }
+
+  async testASharedFolderSaysWhatIsAllowed() {
+    const view = await this.placed({ ...BrowseServiceTest.PHOTOS, read_only: true }, 'shared-a1', 'Photos')
+    const edit = await this.placed(BrowseServiceTest.PHOTOS, 'shared-a1', 'Photos')
+    Assert.equals('Can view, Can edit', [view.rightText, edit.rightText].join(', '))
+  }
+
+  async testOwnFoldersSayNothingAboutRights() {
+    Assert.equals('', (await this.placed(BrowseServiceTest.PHOTOS, 'mine-a1', 'Photos')).rightText)
+  }
 }

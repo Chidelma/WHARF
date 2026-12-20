@@ -46,6 +46,7 @@ impl PlaceList {
             path: String::new(),
             drive: key.clone(),
             drive_name: name.clone(),
+            open: false,
             total_bytes: space.map(|space| space.total_bytes),
             free_bytes: space.map(|space| space.free_bytes),
             shared: true,

@@ -6,8 +6,13 @@ export default class SearchServiceTest {
   /** @type {ApplicationEventPublisher} */
   @Fake
   applicationEventPublisher
+  /** @type {ServerClient} */
+  @Fake
+  serverClient
   /** @type {SearchRequest[]} */
   requests = []
+  published = []
+  asked = []
 
   static PLACE = { drive: 'd1', path: 'Photos/Trips' }
   static PHOTO = { name: 'beach.jpg', kind: 'file', size_bytes: 2048, modified_seconds: 0, hidden: false }
@@ -16,6 +21,7 @@ export default class SearchServiceTest {
   service() {
     this.requests = []
     this.searchClient = { found: () => {} }
+    this.serverClient = { getRecent: async () => [] }
     this.applicationEventPublisher = { publishEvent: (name, model) => this.requests.push(model) }
     const search = this.construct(SearchService)
     search.folderWatched(SearchServiceTest.PLACE)
@@ -196,9 +202,57 @@ export default class SearchServiceTest {
   async testSearchBeforeAnyFolderHasNoDrive() {
     this.requests = []
     this.searchClient = { found: () => {} }
+    this.serverClient = { getRecent: async () => [] }
     this.applicationEventPublisher = { publishEvent: (name, model) => this.requests.push(model) }
     const search = this.construct(SearchService)
     search.typed(SearchServiceTest.typing('beach'))
     Assert.equals('', this.requests[0].drive)
+  }
+
+  static RECENT = { drive: 'shared-a1', place: 'Shared', folder: 'Trip/Photos', item: { name: 'sea.png', kind: 'file', size_bytes: 3, modified_seconds: 1000, hidden: false, opens: false } }
+
+  async opened(files) {
+    this.published = []
+    this.asked = []
+    this.searchClient = { found: () => {} }
+    this.serverClient = { getRecent: async (drive) => this.asked.push(drive) && files }
+    this.applicationEventPublisher = { publishEvent: (name, event) => this.published.push({ name, event }) }
+    const recent = this.construct(SearchService)
+    await recent.openRecent(null, 'a1')
+    return recent
+  }
+
+  async testShowsWhereAFileIs() {
+    const { recentRows } = await this.opened([SearchServiceTest.RECENT])
+    Assert.equals('sea.png in Shared › Trip › Photos', `${recentRows[0].name} in ${recentRows[0].whereText}`)
+  }
+
+  async testAsksForTheChosenDrive() {
+    await this.opened([])
+    Assert.equals('a1', this.asked.join())
+  }
+
+  async testNoAnswerShowsNoFiles() {
+    const recent = await this.opened(undefined)
+    Assert.equals('0 false', `${recent.recentRows.length} ${recent.recentLoading}`)
+  }
+
+  async testOpeningTellsTheOtherPanels() {
+    await this.opened([])
+    Assert.equals('[{"name":"PanelOpened","event":{"panel":"recent"}}]', JSON.stringify(this.published))
+  }
+
+  async testTheTrashTakesItsPlace() {
+    const recent = await this.opened([])
+    recent.panelOpened({ panel: 'recent' })
+    recent.panelOpened({ panel: 'trash' })
+    Assert.equals(false, recent.showRecent)
+  }
+
+  async testItCloses() {
+    const recent = await this.opened([])
+    recent.panelOpened({ panel: 'recent' })
+    recent.closeRecent(null)
+    Assert.equals(false, recent.showRecent)
   }
 }

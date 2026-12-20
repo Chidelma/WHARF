@@ -4,7 +4,7 @@ import { ReplyUtils } from '/shared/utils/ReplyUtils.js'
 @Service
 export default class SignInService {
   static _HOME = '/'
-  static _CLOSED = 'New vaults cannot be made yet. Ask the person who runs this server'
+  static _CLOSED = 'New accounts cannot be made yet. Ask the person who runs this server'
   static _DIFFERENT = 'The two passwords are not the same.'
 
   /** @type {SessionClient} */

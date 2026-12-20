@@ -1,10 +1,13 @@
 <footer class="finder-status">
   <span>{browse.driveId === "" ? "" : browse.countText}</span>
+  <logic :if="browse.rightText !== ''">
+    <span>{browse.rightText}</span>
+  </logic>
   <logic :if="action.notice !== '' && action.dialog === ''">
     <span class="finder-notice" role="status">{action.notice} <button type="button" class="finder-link" on:click="action.dismissNotice()">Dismiss</button></span>
   </logic>
   <logic :if="upload.notice !== ''">
     <span class="finder-notice" role="status">{upload.notice} <button type="button" class="finder-link" on:click="upload.dismissNotice()">Dismiss</button></span>
   </logic>
-  <span>{shell.serverText}</span>
+  <span>{view.serverText}</span>
 </footer>

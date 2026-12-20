@@ -1,5 +1,5 @@
-<div class="finder-hint-place" aria-hidden="true" on:document:pointerover="hint.point()" on:document:pointerout="hint.leave()" on:document:focusin="hint.focus()" on:document:pointerdown="hint.hide()" on:document:wheel="hint.hide()" on:document:keydown.escape="hint.hide()">
-  <logic :if="hint.hint">
-    <span class="finder-hint" :data-side="hint.hint.side" :data-edge="hint.hint.edge" :style="hint.hint.style">{hint.hint.text}</span>
+<div class="finder-hint-place" aria-hidden="true" on:document:pointerover="popup.point()" on:document:pointerout="popup.leave()" on:document:focusin="popup.focus()" on:document:pointerdown="popup.hide()" on:document:wheel="popup.hide()" on:document:keydown.escape="popup.hide()">
+  <logic :if="popup.hint">
+    <span class="finder-hint" :data-side="popup.hint.side" :data-edge="popup.hint.edge" :style="popup.hint.style">{popup.hint.text}</span>
   </logic>
 </div>

@@ -3,4 +3,5 @@ export interface FolderView {
   items: ItemView[]
   truncated: boolean
   read_only: boolean
+  shares?: Record<string, ShareMark>
 }

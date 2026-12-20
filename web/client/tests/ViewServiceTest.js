@@ -3,11 +3,19 @@ export default class ViewServiceTest {
   /** @type {ApplicationEventPublisher} */
   @Fake
   applicationEventPublisher
+  /** @type {DocumentTitle} */
+  @Fake
+  documentTitle
+  /** @type {ServerClient} */
+  @Fake
+  serverClient
   /** @type {ViewChoice[]} */
   choices = []
 
   view() {
     this.choices = []
+    this.documentTitle = { set: () => true }
+    this.serverClient = { getHealth: async () => undefined }
     this.applicationEventPublisher = { publishEvent: (name, choice) => this.choices.push(choice) }
     return this.construct(ViewService)
   }
@@ -236,5 +244,74 @@ export default class ViewServiceTest {
     view.nudge({ target: this.handleIn(this.table(), 0, 'details') }, 'name', 1)
     view.nudge({ target: this.handleIn(this.table(), 0, 'details') }, 'name', 1)
     Assert.equals(332, view.widths.name)
+  }
+
+  async started(report) {
+    this.titles = []
+    this.applicationEventPublisher = { publishEvent: () => undefined }
+    this.documentTitle = { set: (title) => this.titles.push(title) }
+    this.serverClient = { getHealth: async () => report }
+    const view = this.construct(ViewService)
+    await view.initialize()
+    return view
+  }
+
+  async testInitializeNamesTheDocument() {
+    await this.started(undefined)
+    Assert.equals('Sluice', this.titles.join())
+  }
+
+  async testShowsTheServerVersion() {
+    Assert.equals('Server 26.51.07', (await this.started({ status: 'ok', version: '26.51.07' })).serverText)
+  }
+
+  async testSaysWhenTheServerIsNotReachable() {
+    Assert.equals('Server not reachable', (await this.started(undefined)).serverText)
+  }
+
+  async testPlacesShowFirst() {
+    Assert.equals(true, this.view().showPlaces)
+  }
+
+  async testShowingAFolderHidesThePlaces() {
+    const view = this.view()
+    view.placeShown({ place: { drive: 'd1', driveName: 'Backup', path: '' }, back: [], forward: [] })
+    Assert.equals(false, view.showPlaces)
+  }
+
+  async testPlacesButtonBringsThePlacesBack() {
+    const view = this.view()
+    view.placeShown({ place: { drive: 'd1', driveName: 'Backup', path: '' }, back: [], forward: [] })
+    view.openPlaces(null)
+    Assert.equals(true, view.showPlaces)
+  }
+
+  async testOpeningAPanelShowsTheFolderPane() {
+    const view = this.view()
+    view.panelOpened({ panel: 'recent' })
+    Assert.equals(false, view.showPlaces)
+  }
+
+  async testShareHelpShowsTheFolderPane() {
+    const view = this.view()
+    view.shareHelp({ id: 'b2' })
+    Assert.equals(false, view.showPlaces)
+  }
+
+  async testSidebarShowsFirst() {
+    Assert.equals(true, this.view().sidebarOpen)
+  }
+
+  async testSidebarButtonHidesTheSidebar() {
+    const view = this.view()
+    view.toggleSidebar(null)
+    Assert.equals(false, view.sidebarOpen)
+  }
+
+  async testSidebarButtonShowsItAgain() {
+    const view = this.view()
+    view.toggleSidebar(null)
+    view.toggleSidebar(null)
+    Assert.equals(true, view.sidebarOpen)
   }
 }

@@ -5,6 +5,7 @@ import { PlaceUtils } from '/shared/utils/PlaceUtils.js'
 import { PreviewUtils } from '/shared/utils/PreviewUtils.js'
 import { ReplyUtils } from '/shared/utils/ReplyUtils.js'
 import { RowUtils } from '/shared/utils/RowUtils.js'
+import { ShareUtils } from '/shared/utils/ShareUtils.js'
 import { UploadUtils } from '/shared/utils/UploadUtils.js'
 
 @Service
@@ -47,6 +48,8 @@ export default class BrowseService {
   /** @type {Record<string, boolean>} */
   _writableDrives = {}
   isBucket = false
+  isMine = false
+  rightText = ''
   path = ''
   dropZone = ''
   zipUrl = ''
@@ -276,6 +279,7 @@ export default class BrowseService {
     this.driveId = target.drive
     this.driveName = target.driveName
     this.isBucket = PlaceUtils.isBucket(target.drive)
+    this.isMine = PlaceUtils.isMine(target.drive)
     this.crumbs = ItemUtils.crumbsOf(target.path)
     this.canGoBack = this._backStack.length > 0
     this.canGoForward = this._forwardStack.length > 0
@@ -298,6 +302,7 @@ export default class BrowseService {
     this._folder = await this._folderAt(place.drive, place.path)
     this.message = this._messageOf(this._folder)
     this.writable = this._canWrite(place.drive, this._folder)
+    this.rightText = ShareUtils.rightText(place, this.writable)
     this._arrange()
     await this._loadColumns()
   }
@@ -317,7 +322,7 @@ export default class BrowseService {
   }
 
   _arrange() {
-    this.rows = RowUtils.arranged(this._itemsOf(this._folder), this.path, this._choice, this.driveId)
+    this.rows = ShareUtils.marked(RowUtils.arranged(this._itemsOf(this._folder), this.path, this._choice, this.driveId), this._folder)
     this.countText = ItemUtils.countText(this.rows.length)
     this._choose(ItemUtils.present(this._selectedNames, this.rows))
   }

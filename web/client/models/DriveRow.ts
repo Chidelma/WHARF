@@ -1,15 +1,16 @@
 export interface DriveRow {
   id: string
   name: string
-  label: string
   path: string
+  drive: string
+  driveName: string
+  place: string
+  open: boolean
   shared: boolean
   writable: boolean
-  detailText: string
   spaceText: string
   usedBytes: number
   totalBytes: number
-  home: boolean
   mirrored: boolean
   canMirror: boolean
   mirror: MirrorRow

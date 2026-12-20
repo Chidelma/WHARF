@@ -9,6 +9,43 @@ export class SizeUtils {
     return `${SizeUtils._round(amount, power)} ${SizeUtils._units()[power]}`
   }
 
+  /**
+   * @param {string} gigabytes
+   * @returns {number | null}
+   */
+  static bytesOf(gigabytes) {
+    return SizeUtils._limitOf(Math.round(Number(gigabytes) * SizeUtils._gigabyte()))
+  }
+
+  /**
+   * @param {number | null | undefined} bytes
+   * @returns {string}
+   */
+  static gigabytesOf(bytes) {
+    return SizeUtils._amountOf(bytes)
+  }
+
+  /**
+   * @param {number} bytes
+   * @returns {number | null}
+   */
+  static _limitOf(bytes) {
+    return bytes > 0 ? bytes : null
+  }
+
+  /**
+   * @param {number | null | undefined} bytes
+   * @returns {string}
+   */
+  static _amountOf(bytes) {
+    return bytes ? String(bytes / SizeUtils._gigabyte()) : ''
+  }
+
+  /** @returns {number} */
+  static _gigabyte() {
+    return SizeUtils._step() ** 3
+  }
+
   /** @returns {string[]} */
   static _units() {
     return ['bytes', 'KB', 'MB', 'GB', 'TB', 'PB']

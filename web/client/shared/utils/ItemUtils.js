@@ -193,6 +193,8 @@ export class ItemUtils {
       modifiedSeconds: ItemUtils._secondsOf(item),
       sizeText: ItemUtils._sizeText(item, folder),
       modifiedText: ItemUtils._dateText(item.modified_seconds),
+      shareText: '',
+      canVersion: false,
     }
   }
 

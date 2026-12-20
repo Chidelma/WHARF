@@ -37,6 +37,7 @@ export default class ActionServiceTest {
       newFolder: this.record('newFolder'),
       rename: this.record('rename'),
       trash: this.record('trash'),
+      emptyTrash: this.record('emptyTrash'),
       transfer: this.record('transfer'),
       copy: this.record('copy'),
       restore: this.record('restore'),
@@ -350,7 +351,7 @@ export default class ActionServiceTest {
 
   async testTrashIsListed() {
     const action = this.action()
-    await action.openTrash(null, 'a1')
+    await action.openTrash(null, 'a1', 'Photos')
     Assert.equals('Photos', action.trashRows[0].fromText)
   }
 
@@ -376,7 +377,7 @@ export default class ActionServiceTest {
 
   async testPutBackIsSent() {
     const action = this.action()
-    await action.openTrash(null, 'a1')
+    await action.openTrash(null, 'a1', 'Photos')
     await action.restore(null, 'abc')
     Assert.equals('restore ["a1",{"ids":["abc"]}]', this.calls[0])
   }
@@ -393,5 +394,27 @@ export default class ActionServiceTest {
     action.startNewFolder(null, 'a1', '')
     action.closeDialog(null)
     Assert.equals('', action.dialog)
+  }
+
+  async testOnlyTheOwnTrashCanBeEmptied() {
+    const action = this.action()
+    await action.openTrash(null, 'a1', 'Photos')
+    const whole = action.canEmpty
+    await action.openTrash(null, 'mine-a1', 'My files')
+    Assert.equals('false true My files', `${whole} ${action.canEmpty} ${action.trashName}`)
+  }
+
+  async testEmptyingAsksFirst() {
+    const action = this.action()
+    await action.openTrash(null, 'mine-a1', 'My files')
+    action.askEmpty(null, true)
+    Assert.equals('true 0', `${action.askingEmpty} ${this.calls.length}`)
+  }
+
+  async testEmptyingTheTrashAsksTheServer() {
+    const action = this.action()
+    await action.openTrash(null, 'mine-a1', 'My files')
+    await action.emptyTrash(null)
+    Assert.equals('emptyTrash ["mine-a1"] false', `${this.calls.join()} ${action.askingEmpty}`)
   }
 }

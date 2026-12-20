@@ -1,19 +1,12 @@
 @Test(SettingsTestSetup, {"partition":"tests"})
 export default class SettingsServiceTest {
   static ADA = { id: 'vault-1', name: 'Ada', admin: false, network: false }
-  static REPORT = { vaults_folder: '/Volumes/Music/Vaults', shared_folder: '/Volumes/Music/Shared', vaults_connected: true, people: [SettingsServiceTest.ADA] }
-  static DRIVES = [
-    { id: 'a', name: 'Films', path: '/Volumes/Films', shared: true, writable: false },
-    { id: 'b', name: 'Photos', path: '/Volumes/Photos', shared: true, writable: true },
-    { id: 'c', name: 'Music', path: '/Volumes/Music', shared: true, writable: true },
-  ]
+  static MUSIC = { id: 'c', name: 'Music', path: '/Volumes/Music', open: true, connected: true, writable: true }
+  static REPORT = { drives: [SettingsServiceTest.MUSIC], limits: { file_bytes: 2500000000 }, people: [SettingsServiceTest.ADA] }
 
   /** @type {PeopleClient} */
   @Fake
   peopleClient
-  /** @type {ServerClient} */
-  @Fake
-  serverClient
   /** @type {DocumentTitle} */
   @Fake
   documentTitle
@@ -29,8 +22,7 @@ export default class SettingsServiceTest {
       this.calls.push(`${kind} ${JSON.stringify(args)}`)
       return answer()
     }
-    this.peopleClient = { getReport: async () => report, chooseVaults: call('vaults'), setAdmin: call('admin'), setPassword: call('password'), removePerson: call('remove') }
-    this.serverClient = { getDrives: async () => SettingsServiceTest.DRIVES }
+    this.peopleClient = { getReport: async () => report, setDrive: call('drive'), setLimits: call('limits'), setAdmin: call('admin'), setPassword: call('password'), removePerson: call('remove') }
     this.documentTitle = { set: () => undefined }
     const page = this.construct(SettingsService)
     await page.initialize()
@@ -43,35 +35,35 @@ export default class SettingsServiceTest {
     return page
   }
 
-  async testShowsWhereTheVaultsAre() {
+  async testShowsTheDrivesAndTheLimits() {
+    const { drives, limits } = await this.page()
+    Assert.equals('Music true 2.5 ', `${drives[0].name} ${drives[0].open} ${limits.file} ${limits.person}`)
+  }
+
+  async testOpensADriveForPeople() {
     const page = await this.page()
-    Assert.equals('/Volumes/Music/Vaults /Volumes/Music/Shared true', `${page.vaultsFolder} ${page.sharedFolder} ${page.vaultsConnected}`)
-  }
-
-  async testOnlyWritableDrivesCanHoldTheVaults() {
-    Assert.equals('Photos,Music', (await this.page()).places.map((place) => place.name).join())
-  }
-
-  async testTheDriveInUseIsChosen() {
-    Assert.equals('c', (await this.page()).place)
-  }
-
-  async testWithoutAPlaceTheFirstDriveIsChosen() {
-    const page = await this.page(undefined, { vaults_folder: '', vaults_connected: false, people: [] })
-    Assert.equals('b', page.place)
-  }
-
-  async testSavesTheChosenDrive() {
-    const page = await this.page()
-    page.choosePlace({ target: { value: 'b' } })
-    await page.savePlace(null)
-    Assert.equals('vaults [{"drive":"b"}]', this.calls.join())
+    await page.setDrive(null, 'c', true)
+    Assert.equals('drive ["c",{"open":true}] ', `${this.calls.join()} ${page.driveNotice}`)
   }
 
   async testARefusedDriveShowsTheReason() {
     const page = await this.page(SettingsServiceTest.refusal)
-    await page.savePlace(null)
-    Assert.equals('The vault of Ada is not there yet.', page.vaultsNotice)
+    await page.setDrive(null, 'c', true)
+    Assert.equals('The vault of Ada is not there yet.', page.driveNotice)
+  }
+
+  async testSavesTheLimitsInBytes() {
+    const page = await this.page()
+    page.typeLimit({ target: { value: '' } }, 'file')
+    page.typeLimit({ target: { value: '0.5' } }, 'person')
+    await page.saveLimits(null)
+    Assert.equals('limits [{"file_bytes":null,"person_bytes":500000000}] The limits are saved.', `${this.calls.join()} ${page.limitsSaved}`)
+  }
+
+  async testARefusedLimitShowsTheReason() {
+    const page = await this.page(SettingsServiceTest.refusal)
+    await page.saveLimits(null)
+    Assert.equals('The vault of Ada is not there yet. ', `${page.limitNotice} ${page.limitsSaved}`)
   }
 
   async testAsksBeforeAChange() {
@@ -99,7 +91,7 @@ export default class SettingsServiceTest {
   }
 
   async testRemovesAPerson() {
-    const page = await this.asked('remove', () => ({ vaults_folder: '', vaults_connected: false, people: [] }))
+    const page = await this.asked('remove', () => ({ drives: [], limits: {}, people: [] }))
     await page.removePerson(null)
     Assert.equals('remove ["vault-1"] 0', `${this.calls.join()} ${page.people.length}`)
   }
