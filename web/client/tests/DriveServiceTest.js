@@ -9,10 +9,10 @@ export default class DriveServiceTest {
   /** @type {ShareHelp[]} */
   published = []
 
-  static PHOTOS = { id: 'a1', name: 'Photos', kind: 'external', total_bytes: 2000000000000, free_bytes: 500000000000, shared: true }
-  static HAVEN = { id: 'b2', name: 'HAVEN', kind: 'network', total_bytes: null, free_bytes: null, shared: false, path: '/Volumes/HAVEN' }
+  static PHOTOS = { id: 'a1', name: 'Photos', total_bytes: 2000000000000, free_bytes: 500000000000, shared: true }
+  static HAVEN = { id: 'b2', name: 'HAVEN', total_bytes: null, free_bytes: null, shared: false, path: '/Volumes/HAVEN' }
 
-  static VAULT = { id: 'vault-1', name: 'My files', kind: 'internal', total_bytes: 100, free_bytes: 25, shared: true, writable: true, vault: true, place: 'mine' }
+  static VAULT = { id: 'vault-1', name: 'My files', total_bytes: 100, free_bytes: 25, shared: true, writable: true, vault: true, place: 'mine' }
   static COMMON = { ...DriveServiceTest.VAULT, id: 'vault-shared', name: 'Shared', place: 'shared' }
 
   async rows() {
@@ -218,71 +218,63 @@ export default class DriveServiceTest {
     Assert.equals(false, drives.showHelp)
   }
 
-  static ANVIL = { id: 'c3', name: 'ANVIL', kind: 'external', total_bytes: 100, free_bytes: 50, shared: true }
+  static ANVIL = { id: 'c3', name: 'ANVIL', total_bytes: 100, free_bytes: 50, shared: true }
   static MIRROR = { id: 'pair-1', title: 'Photos → Backup', driveId: 'a1', driveName: 'Photos', bucketId: 'bucket-x1', bucketName: 'Backup', stateText: 'Up to date', detailText: '', tone: 'good', paused: false, canApprove: false, canConfirm: false, canRestore: false }
 
-  async grouped() {
+  async listed() {
     this.serverClient = { getDrives: async () => [DriveServiceTest.PHOTOS, DriveServiceTest.HAVEN, DriveServiceTest.ANVIL] }
     const drives = this.construct(DriveService)
     await drives.load()
     return drives
   }
 
-  async testGroupsComeInKindOrder() {
-    Assert.equals('External,Network', (await this.grouped()).groups.map((group) => group.title).join(','))
+  async testTheDrivesComeInOneList() {
+    Assert.equals('Photos,HAVEN,ANVIL', (await this.listed()).drives.map((row) => row.name).join(','))
   }
 
-  async testAGroupHoldsItsDrives() {
-    Assert.equals('Photos,ANVIL', (await this.grouped()).groups[0].rows.map((row) => row.name).join(','))
-  }
-
-  async testAKindWithoutDrivesHasNoGroup() {
-    Assert.equals(2, (await this.grouped()).groups.length)
-  }
-
-  async testNoDrivesMeansNoGroups() {
+  async testNoDrivesMeansAnEmptyList() {
     this.serverClient = { getDrives: async () => undefined }
     const drives = this.construct(DriveService)
     await drives.load()
-    Assert.equals(0, drives.groups.length)
+    Assert.equals(0, drives.drives.length)
   }
 
   async testAMirroredDriveNamesItsBucket() {
-    const drives = await this.grouped()
+    const drives = await this.listed()
     drives.mirrorMarks({ rows: [DriveServiceTest.MIRROR] })
     Assert.equals('Photos (Mirrored - Backup)', drives.rows[0].label)
   }
 
   async testADriveWithoutAMirrorKeepsItsName() {
-    const drives = await this.grouped()
+    const drives = await this.listed()
     drives.mirrorMarks({ rows: [DriveServiceTest.MIRROR] })
     Assert.equals('ANVIL', drives.rows[2].label)
   }
 
   async testAMirroredDriveCarriesItsMirror() {
-    const drives = await this.grouped()
+    const drives = await this.listed()
     drives.mirrorMarks({ rows: [DriveServiceTest.MIRROR] })
-    Assert.equals('Up to date', drives.groups[0].rows[0].mirror.stateText)
+    Assert.equals('Up to date', drives.drives[0].mirror.stateText)
   }
 
   async testAMirroredDriveIsMarked() {
-    const drives = await this.grouped()
+    const drives = await this.listed()
     drives.mirrorMarks({ rows: [DriveServiceTest.MIRROR] })
     Assert.equals(true, drives.rows[0].mirrored)
   }
 
   async testAMirroredDriveCannotStartAnother() {
-    const drives = await this.grouped()
+    const drives = await this.listed()
     drives.mirrorMarks({ rows: [DriveServiceTest.MIRROR] })
     Assert.equals(false, drives.rows[0].canMirror)
   }
 
   async testASharedDriveCanStartAMirror() {
-    Assert.equals(true, (await this.grouped()).rows[2].canMirror)
+    Assert.equals(true, (await this.listed()).rows[2].canMirror)
   }
 
   async testADriveThatIsNotSharedCannotStartAMirror() {
-    Assert.equals(false, (await this.grouped()).rows[1].canMirror)
+    Assert.equals(false, (await this.listed()).rows[1].canMirror)
   }
 
   async testMarksBeforeTheDrivesAreKept() {
@@ -294,8 +286,8 @@ export default class DriveServiceTest {
   }
 
   async testAPersonSeesTheirFilesAndTheSharedFilesAsDrives() {
-    const { homes, groups, storage } = await this.greeted([DriveServiceTest.VAULT, DriveServiceTest.COMMON])
-    Assert.equals('My files,Shared 0 1', `${homes.map((row) => row.name).join()} ${groups.length} ${storage.length}`)
+    const { homes, drives, storage } = await this.greeted([DriveServiceTest.VAULT, DriveServiceTest.COMMON])
+    Assert.equals('My files,Shared 0 1', `${homes.map((row) => row.name).join()} ${drives.length} ${storage.length}`)
   }
 
   async testAnAdminWithoutANameCanSignIn() {

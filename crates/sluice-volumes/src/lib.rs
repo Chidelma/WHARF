@@ -6,9 +6,7 @@ mod mount_table;
 mod pending_volume;
 mod space_reader;
 mod volume;
-mod volume_kind;
 mod volume_list;
-mod volume_rule;
 mod volume_space;
 #[cfg(windows)]
 mod windows_mounts;
@@ -21,9 +19,7 @@ pub use mount_table::MountTable;
 pub use pending_volume::PendingVolume;
 pub use space_reader::SpaceReader;
 pub use volume::Volume;
-pub use volume_kind::VolumeKind;
 pub use volume_list::VolumeList;
-pub use volume_rule::VolumeRule;
 pub use volume_space::VolumeSpace;
 #[cfg(windows)]
 pub use windows_mounts::WindowsMounts;

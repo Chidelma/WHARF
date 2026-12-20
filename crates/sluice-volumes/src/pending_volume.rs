@@ -1,7 +1,7 @@
 use std::sync::mpsc::Receiver;
 use std::time::Instant;
 
-use crate::{MountEntry, SpaceReader, Volume, VolumeRule, VolumeSpace};
+use crate::{MountEntry, SpaceReader, Volume, VolumeSpace};
 
 pub struct PendingVolume {
     entry: MountEntry,
@@ -18,7 +18,6 @@ impl PendingVolume {
         let wait = deadline.saturating_duration_since(Instant::now());
         let space = self.space.recv_timeout(wait).ok().flatten();
         Volume {
-            kind: VolumeRule::kind_of(&self.entry),
             name: self.entry.name,
             path: self.entry.path,
             space,

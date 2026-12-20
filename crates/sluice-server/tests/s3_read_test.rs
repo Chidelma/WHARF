@@ -7,8 +7,8 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use http_body_util::BodyExt;
 use sluice_server::{
-    CivilTime, DriveAccess, DriveCatalog, S3App, S3KeyCode, ServerConfig, ServerState, SharedDrive,
-    VolumeSource,
+    CivilTime, DriveAccess, DriveCatalog, NetworkFolders, S3App, S3KeyCode, ServerConfig,
+    ServerState, SharedDrive, VolumeSource,
 };
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -56,7 +56,10 @@ fn router(root: &Path) -> axum::Router {
             access: DriveAccess::ReadOnly,
         }],
     };
-    let state = ServerState::new(DriveCatalog::new(config), VolumeSource::fixed(Vec::new()));
+    let state = ServerState::new(
+        DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()])),
+        VolumeSource::fixed(Vec::new()),
+    );
     S3App::router("127.0.0.1:9000".parse().unwrap(), &[], Arc::new(state)).layer(axum::Extension(
         axum::extract::ConnectInfo(std::net::SocketAddr::from(([127, 0, 0, 1], 50000))),
     ))

@@ -10,10 +10,10 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sluice_accounts::AccountStore;
 use sluice_server::{
-    ConfigFile, DriveAccess, DriveCatalog, DriveKey, PeopleBoard, PeoplePlaces, ServerConfig,
-    ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
+    ConfigFile, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeoplePlaces,
+    ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
 };
-use sluice_volumes::{Volume, VolumeKind};
+use sluice_volumes::Volume;
 use tempfile::TempDir;
 use tower::ServiceExt;
 
@@ -47,9 +47,13 @@ impl Fixture {
         let path = settings.path().join("server.json");
         fs::write(&path, serde_json::to_string(&config).unwrap()).unwrap();
         let accounts = AccountStore::open(settings.path().join("accounts.json")).unwrap();
-        let catalog = DriveCatalog::new(config)
+        let catalog = DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()]))
             .with_file(path.clone())
-            .with_people(PeopleBoard::new(accounts, PeoplePlaces::default()));
+            .with_people(PeopleBoard::new(
+                accounts,
+                PeoplePlaces::default(),
+                NetworkFolders::fixed(vec![std::env::temp_dir()]),
+            ));
         let volumes = vec![Self::volume(&drive), Self::volume(&second)];
         let state = Arc::new(ServerState::new(catalog, VolumeSource::fixed(volumes)));
         let options = ServerOptions {
@@ -80,7 +84,6 @@ impl Fixture {
         Volume {
             name: String::from("Drive"),
             path: drive.path().to_path_buf(),
-            kind: VolumeKind::External,
             space: None,
         }
     }

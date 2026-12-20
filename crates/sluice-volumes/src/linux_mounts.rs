@@ -1,16 +1,11 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::MountEntry;
 
 pub struct LinuxMounts;
 
 impl LinuxMounts {
-    const ROOT_NAME: &'static str = "Computer";
     const FIELD_COUNT: usize = 3;
-    const LOCAL_SYSTEMS: [&'static str; 16] = [
-        "ext2", "ext3", "ext4", "xfs", "btrfs", "bcachefs", "f2fs", "jfs", "zfs", "vfat", "exfat",
-        "ntfs", "ntfs3", "fuseblk", "hfsplus", "apfs",
-    ];
     const NETWORK_SYSTEMS: [&'static str; 9] = [
         "nfs",
         "nfs4",
@@ -47,28 +42,9 @@ impl LinuxMounts {
         let [_, path, system] = fields.as_slice() else {
             return None;
         };
-        Self::known(system).map(|local| Self::entry(&Self::unescape(path), local))
-    }
-
-    fn known(system: &str) -> Option<bool> {
-        let local = Self::LOCAL_SYSTEMS.contains(&system).then_some(true);
-        local.or(Self::NETWORK_SYSTEMS.contains(&system).then_some(false))
-    }
-
-    fn entry(path: &str, local: bool) -> MountEntry {
-        let path = PathBuf::from(path);
-        MountEntry {
-            name: Self::name_of(&path),
-            path,
-            local,
-            removable: false,
-        }
-    }
-
-    fn name_of(path: &Path) -> String {
-        path.file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| String::from(Self::ROOT_NAME))
+        Self::NETWORK_SYSTEMS
+            .contains(system)
+            .then(|| MountEntry::at(PathBuf::from(Self::unescape(path))))
     }
 
     fn unescape(path: &str) -> String {

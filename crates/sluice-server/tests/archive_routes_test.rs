@@ -8,8 +8,8 @@ use flate2::read::GzDecoder;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sluice_server::{
-    DriveAccess, DriveCatalog, DriveKey, ServerConfig, ServerOptions, ServerState, SharedDrive,
-    VolumeSource, WebApp,
+    DriveAccess, DriveCatalog, DriveKey, NetworkFolders, ServerConfig, ServerOptions, ServerState,
+    SharedDrive, VolumeSource, WebApp,
 };
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -81,7 +81,10 @@ async fn send(root: &Path, request: axum::http::request::Builder, body: Body) ->
         }],
         ..ServerConfig::default()
     };
-    let state = ServerState::new(DriveCatalog::new(config), VolumeSource::fixed(Vec::new()));
+    let state = ServerState::new(
+        DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()])),
+        VolumeSource::fixed(Vec::new()),
+    );
     let response = WebApp::router(&options, state)
         .layer(axum::Extension(axum::extract::ConnectInfo(
             std::net::SocketAddr::from(([127, 0, 0, 1], 50000)),

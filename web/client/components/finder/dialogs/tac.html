@@ -21,7 +21,7 @@
     <div class="finder-dialog" role="alertdialog" aria-modal="true" aria-labelledby="finder-upload-title" aria-describedby="finder-upload-text" on:document:keydown.escape="upload.stopAll()">
       <h2 id="finder-upload-title">{upload.clashName} is already here</h2>
       <p id="finder-upload-text">Choose what to do with the file you are uploading.</p>
-      <label class="finder-check"><input type="checkbox" :checked="upload.applyToAll" on:change="upload.toggleApplyToAll()"> Do this for the other files too</label>
+      <label class="finder-check"><input type="checkbox" :checked="upload.applyToAll" on:click="upload.toggleApplyToAll()"> Do this for the other files too</label>
       <div class="finder-dialog-buttons">
         <button type="button" class="finder-button" on:click="upload.stopAll()">Stop uploading</button>
         <button type="button" class="finder-button" on:click="upload.chooseClash('skip')">Skip</button>

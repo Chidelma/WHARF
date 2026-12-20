@@ -30,8 +30,9 @@ server); it copies no code from either.
 
 ## Words
 
-- **Drive**: an internal disk, an external drive or a mounted network share
-  of the server machine. People see drives, folders and files.
+- **Drive**: a network share (NFS, SMB) that is mounted on the server. Until
+  W26 also the internal and external disks of the server machine. Admins see
+  drives; other people see My files and Shared.
 - **Shared drive**: a drive the server's config lets people reach. Nothing
   else is visible.
 - **Bucket**: the S3 name of one shared drive. A bucket is the whole drive,
@@ -108,7 +109,7 @@ harmful web pages in a VPN user's browser:
 
 Finder and File Explorer together, built from DuVay components:
 
-- Sidebar: Internal, External and Network drives with free space, then
+- Sidebar: the network drives with free space, then
   Buckets.
 - Toolbar: back, forward, path bar (breadcrumbs; click to type a path), view
   switch (every Finder and File Explorer view), search, new folder, upload.
@@ -163,6 +164,7 @@ page files only.
 | W23 Settings | A Settings view for the admin: where the vaults live, the people, the shared drives and buckets (owner's request, 2026-12-19). Done: page `/settings` with the vaults and the people; API `/api/settings`, admins only; the vaults move only when every vault is already in the new place. Sharing a drive stays on the main page, next to its warnings. The shared types of the page are TypeScript, so they add no bytes to the scripts. |
 | W24 People from the network, My files and Shared | A person on the network visits for the first time and their folder is there; a folder for personal items and one for shared items, kept at the top of a drive but shown like drives; a sidebar like Google Drive, OneDrive, Dropbox and iCloud (owner's requests, 2026-12-19 and 2026-12-20). Done: `people_from` in `server.json` (a header from a listed proxy, any VPN or sign-in service); **Settings** makes `Vaults` and `Shared` on the chosen drive; copy and move between two places; the sidebar has New, My files, Shared, Recent, Trash and the storage, and admins keep the drives and buckets below; `/api/recent`. Later, if asked for: a storage limit per person, sharing with chosen people, starred files, and opening a vault as a network drive. |
 | W25 My files for admins | An admin on the server itself also has **My files** (owner's choice, 2026-12-20). Done: the rights come from the address and the name from the sign-in; **My files · Sign in** in the sidebar and the round person button open the sign-in page, which has a way back to the drives; the name gets no admin rights on other devices. Also (owner's requests, 2026-12-20): the **Almost full** mark is below the storage bar, and every icon button shows a pop-up with its name (`HintService`, one pop-up for the whole page). |
+| W26 Network drives only | Remove the internal and external drives; only network drives and buckets stay (owner's request, 2026-12-20: "this app is suppose to be like a clone of Cloud Storage providers, where user go to their address ... they can store their files without connecting to the network drive (everything is already configured)"). Done: the server lists network mounts only, on every system; `NetworkFolders` checks each drive, vault and Shared folder when it is opened, for the page and for S3 apps; a disk of the server named in `server.json` stays closed and is named at start; the sidebar has **Network** and **Buckets**; the Docker and K3s examples use an NFS share. |
 
 Not in the first version: storage spread over several disks, object
 versions, policy files, `bucket.host` addresses, mounting new network

@@ -11,10 +11,10 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sluice_accounts::AccountStore;
 use sluice_server::{
-    AdminNetwork, DriveAccess, DriveCatalog, DriveKey, PeopleBoard, PeoplePlaces, S3App,
-    ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
+    AdminNetwork, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeoplePlaces,
+    S3App, ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
 };
-use sluice_volumes::{Volume, VolumeKind};
+use sluice_volumes::Volume;
 use tempfile::TempDir;
 use tower::ServiceExt;
 
@@ -127,17 +127,18 @@ impl Fixture {
         };
         let accounts = AccountStore::open(settings.path().join("accounts.json")).unwrap();
         let folder = vaults.then(|| drive.path().join("Vaults"));
-        let catalog = DriveCatalog::new(config).with_people(PeopleBoard::new(
-            accounts,
-            PeoplePlaces {
-                vaults: folder,
-                shared: Some(drive.path().join("Shared")),
-            },
-        ));
+        let catalog = DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()]))
+            .with_people(PeopleBoard::new(
+                accounts,
+                PeoplePlaces {
+                    vaults: folder,
+                    shared: Some(drive.path().join("Shared")),
+                },
+                NetworkFolders::fixed(vec![std::env::temp_dir()]),
+            ));
         let volume = Volume {
             name: String::from("Photos"),
             path: drive.path().to_path_buf(),
-            kind: VolumeKind::External,
             space: None,
         };
         let state = Arc::new(ServerState::new(catalog, VolumeSource::fixed(vec![volume])));
@@ -221,11 +222,11 @@ async fn a_person_sees_only_their_files_and_the_shared_files() {
     assert_eq!(
         answer.body,
         json!([{
-            "id": VaultKey::of("Ada"), "name": "My files", "path": "", "kind": "external",
+            "id": VaultKey::of("Ada"), "name": "My files", "path": "",
             "total_bytes": null, "free_bytes": null, "shared": true, "writable": true, "vault": true,
             "place": "mine"
         }, {
-            "id": VaultKey::SHARED, "name": "Shared", "path": "", "kind": "external",
+            "id": VaultKey::SHARED, "name": "Shared", "path": "",
             "total_bytes": null, "free_bytes": null, "shared": true, "writable": true, "vault": true,
             "place": "shared"
         }])

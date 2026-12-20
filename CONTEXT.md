@@ -22,6 +22,9 @@
 - **Sync pass**: one full round of scanning, listing, deciding and acting for a
   sync pair.
 
+- **Drive** (also **network drive**): an NFS, SMB or other network share that
+  is mounted on the server. Disks inside the server or plugged into it are not
+  drives in Sluice.
 - **Shared drive**: a drive listed in the server's `server.json`, by hand or
   with the **Share this drive** button. The web page opens it, and S3 apps reach it as one bucket.
 - **Admin**: a browser on the server itself, at an address in `admin_from`, or
@@ -56,6 +59,9 @@
 - Credentials live only in the server's AWS credentials file
   (`~/.aws/credentials` or `AWS_SHARED_CREDENTIALS_FILE`); Sluice stores
   only profile names and never shows or logs a key.
+- Sluice opens nothing, and writes no person's file, on a disk of the server.
+  The check runs each time a drive is opened, because a network drive can drop
+  out and leave an empty local folder behind.
 - A person never reads, changes or learns the name of anything outside their
   vault and Shared. What has no rule is refused.
 - The name header is believed only from an address in `proxies`, and a request

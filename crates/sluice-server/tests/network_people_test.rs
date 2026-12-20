@@ -11,8 +11,8 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sluice_accounts::AccountStore;
 use sluice_server::{
-    AdminNetwork, ConfigFile, DriveCatalog, PeopleBoard, PeoplePlaces, PeopleSource, S3App,
-    ServerConfig, ServerOptions, ServerState, VaultKey, VolumeSource, WebApp,
+    AdminNetwork, ConfigFile, DriveCatalog, NetworkFolders, PeopleBoard, PeoplePlaces,
+    PeopleSource, S3App, ServerConfig, ServerOptions, ServerState, VaultKey, VolumeSource, WebApp,
 };
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -54,13 +54,15 @@ impl Fixture {
         };
         let accounts = AccountStore::open(settings.path().join("accounts.json")).unwrap();
         let folder = vaults_chosen.then(|| vaults.path().to_path_buf());
-        let catalog = DriveCatalog::new(config).with_people(PeopleBoard::new(
-            accounts,
-            PeoplePlaces {
-                vaults: folder,
-                shared: None,
-            },
-        ));
+        let catalog = DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()]))
+            .with_people(PeopleBoard::new(
+                accounts,
+                PeoplePlaces {
+                    vaults: folder,
+                    shared: None,
+                },
+                NetworkFolders::fixed(vec![std::env::temp_dir()]),
+            ));
         let state = Arc::new(ServerState::new(catalog, VolumeSource::fixed(Vec::new())));
         let options = ServerOptions {
             listen: "127.0.0.1:8080".parse().unwrap(),

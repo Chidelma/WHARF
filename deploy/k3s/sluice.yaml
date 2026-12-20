@@ -62,7 +62,6 @@ spec:
       labels:
         app: sluice
     spec:
-      nodeName: YOUR_NODE_WITH_THE_DRIVES
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -121,7 +120,7 @@ spec:
         - name: temporary
           emptyDir: {}
         - name: photos
-          hostPath: { path: /mnt/photos, type: Directory }
+          nfs: { server: YOUR_NAS_ADDRESS, path: /photos }
 ---
 apiVersion: v1
 kind: Service

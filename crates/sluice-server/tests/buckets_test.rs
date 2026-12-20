@@ -10,8 +10,8 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sluice_s3::AwsFiles;
 use sluice_server::{
-    AdminNetwork, BucketBoard, ConfigFile, DriveAccess, DriveCatalog, DriveKey, ServerConfig,
-    ServerOptions, ServerState, SharedDrive, VolumeSource, WebApp,
+    AdminNetwork, BucketBoard, ConfigFile, DriveAccess, DriveCatalog, DriveKey, NetworkFolders,
+    ServerConfig, ServerOptions, ServerState, SharedDrive, VolumeSource, WebApp,
 };
 use sluice_test_server::TestServer;
 use tempfile::TempDir;
@@ -94,8 +94,11 @@ impl Fixture {
             Vec::new(),
             AwsFiles::in_folder(aws.path()),
         );
-        let state = ServerState::new(DriveCatalog::new(config), VolumeSource::fixed(Vec::new()))
-            .with_buckets(board);
+        let state = ServerState::new(
+            DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()])),
+            VolumeSource::fixed(Vec::new()),
+        )
+        .with_buckets(board);
         let options = ServerOptions {
             listen: "127.0.0.1:8080".parse().unwrap(),
             s3_listen: "127.0.0.1:9000".parse().unwrap(),

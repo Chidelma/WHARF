@@ -4,6 +4,14 @@ use std::path::PathBuf;
 pub struct MountEntry {
     pub name: String,
     pub path: PathBuf,
-    pub local: bool,
-    pub removable: bool,
+}
+
+impl MountEntry {
+    pub fn at(path: PathBuf) -> Self {
+        let name = path.file_name().unwrap_or(path.as_os_str());
+        Self {
+            name: name.to_string_lossy().into_owned(),
+            path,
+        }
+    }
 }

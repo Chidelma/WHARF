@@ -4,7 +4,9 @@ use std::path::PathBuf;
 use axum::body::Body;
 use axum::http::{Request, Response, StatusCode};
 use http_body_util::BodyExt;
-use sluice_server::{DriveCatalog, ServerConfig, ServerOptions, ServerState, VolumeSource, WebApp};
+use sluice_server::{
+    DriveCatalog, NetworkFolders, ServerConfig, ServerOptions, ServerState, VolumeSource, WebApp,
+};
 use tempfile::TempDir;
 use tower::ServiceExt;
 
@@ -29,7 +31,10 @@ fn options(web: PathBuf) -> ServerOptions {
 async fn send(request: Request<Body>) -> Response<Body> {
     let folder = web_folder();
     let state = ServerState::new(
-        DriveCatalog::new(ServerConfig::default()),
+        DriveCatalog::new(
+            ServerConfig::default(),
+            NetworkFolders::fixed(vec![std::env::temp_dir()]),
+        ),
         VolumeSource::fixed(Vec::new()),
     );
     WebApp::router(&options(folder.path().to_path_buf()), state)

@@ -4,15 +4,17 @@
 
 ## [26.51.07] - 2026-12-20
 
-The first release. Sluice is a web file server for the drives and S3 buckets
-of a home server. It runs as a container, on Docker or K3s, behind your VPN or
-on your private network.
+The first release. Sluice is cloud storage for your own network: people open
+its address, sign in and store their files, with nothing to set up. The files
+are on your network drives and in S3 buckets. It runs as a container, on
+Docker or K3s, behind your VPN or on your private network.
 
 ### Browse and work with files
 
-- The page lists every drive of the server: internal, external and network,
-  with its free space. A drive opens after an admin shares it, **Read only** or
-  **Read and write**.
+- Admins see the network drives (NFS, SMB and others) that the server is
+  connected to, with their free space. A drive opens after an admin shares it,
+  **Read only** or **Read and write**. The server's own disks never show and
+  never open.
 - Ten views, such as icons, list, details, columns and gallery, with sort and
   group. Columns and the sidebar can be made wider or narrower. Folders open in
   tabs, and an open folder updates by itself.
@@ -40,10 +42,10 @@ on your private network.
   Tailscale Serve, Authelia, authentik or oauth2-proxy tells Sluice who the
   visitor is, and the first visit makes their folder.
 - Admins are the server itself, the addresses in `admin_from`, and people who
-  are made an admin in **Settings**. Admins see all drives and have **My
-  files** too, after they sign in.
-- **Settings** chooses the drive that holds the folders of the people, makes a
-  person an admin, gives a new password, or removes a person.
+  are made an admin in **Settings**. Admins see all network drives and buckets,
+  and have **My files** too, after they sign in.
+- **Settings** chooses the network drive that holds the folders of the people,
+  makes a person an admin, gives a new password, or removes a person.
 
 ### Buckets, mirrors and S3
 

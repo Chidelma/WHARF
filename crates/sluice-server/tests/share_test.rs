@@ -9,11 +9,11 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sluice_s3::AwsFiles;
 use sluice_server::{
-    BucketBoard, ConfigFile, DriveAccess, DriveCatalog, DriveKey, MirrorHost, ServerConfig,
-    ServerOptions, ServerState, VolumeSource, WebApp,
+    BucketBoard, ConfigFile, DriveAccess, DriveCatalog, DriveKey, MirrorHost, NetworkFolders,
+    ServerConfig, ServerOptions, ServerState, VolumeSource, WebApp,
 };
 use sluice_test_server::TestServer;
-use sluice_volumes::{Volume, VolumeKind};
+use sluice_volumes::Volume;
 use tempfile::TempDir;
 use tower::ServiceExt;
 
@@ -39,12 +39,19 @@ impl Fixture {
         let settings = TempDir::new().unwrap();
         let path = settings.path().join("server.json");
         fs::write(&path, text).unwrap();
-        let catalog = DriveCatalog::new(ConfigFile::load(&path).unwrap()).with_file(path);
+        let catalog = DriveCatalog::new(
+            ConfigFile::load(&path).unwrap(),
+            NetworkFolders::fixed(vec![std::env::temp_dir()]),
+        )
+        .with_file(path);
         Self::build(settings, catalog)
     }
 
     fn without_file() -> Self {
-        let catalog = DriveCatalog::new(ServerConfig::default());
+        let catalog = DriveCatalog::new(
+            ServerConfig::default(),
+            NetworkFolders::fixed(vec![std::env::temp_dir()]),
+        );
         Self::build(TempDir::new().unwrap(), catalog)
     }
 
@@ -59,7 +66,6 @@ impl Fixture {
         let volume = Volume {
             name: String::from("My Photos"),
             path: drive.path().to_path_buf(),
-            kind: VolumeKind::External,
             space: None,
         };
         let state = ServerState::new(catalog, VolumeSource::fixed(vec![volume]))
@@ -296,7 +302,7 @@ async fn an_unknown_drive_cannot_be_shared() {
         answer,
         (
             StatusCode::NOT_FOUND,
-            json!({ "message": "this drive is not connected to the server" })
+            json!({ "message": "this is not a network drive that is connected to the server now" })
         )
     );
 }

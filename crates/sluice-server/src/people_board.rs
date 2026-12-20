@@ -6,21 +6,22 @@ use std::sync::{PoisonError, RwLock};
 use sluice_accounts::{AccountError, AccountStore, SignedIn};
 
 use crate::{
-    BrowseError, DriveAccess, PeoplePlaces, PeopleReport, PersonView, SharedDrive, SharedFolder,
-    VaultKey, Visitor,
+    BrowseError, DriveAccess, NetworkFolders, PeoplePlaces, PeopleReport, PersonView, SharedDrive,
+    SharedFolder, VaultKey, Visitor,
 };
 
-#[derive(Default)]
 pub struct PeopleBoard {
     accounts: AccountStore,
     places: RwLock<PeoplePlaces>,
+    folders: NetworkFolders,
 }
 
 impl PeopleBoard {
-    pub fn new(accounts: AccountStore, places: PeoplePlaces) -> Self {
+    pub fn new(accounts: AccountStore, places: PeoplePlaces, folders: NetworkFolders) -> Self {
         Self {
             accounts,
             places: RwLock::new(places),
+            folders,
         }
     }
 
@@ -28,8 +29,10 @@ impl PeopleBoard {
         &self.accounts
     }
 
-    pub fn folder(&self) -> Option<PathBuf> {
-        self.places().vaults
+    pub fn open_folder(&self) -> Result<PathBuf, BrowseError> {
+        let folder = self.places().vaults.ok_or(BrowseError::NoVaults)?;
+        self.folders.check(&folder)?;
+        Ok(folder)
     }
 
     pub fn places(&self) -> PeoplePlaces {
@@ -40,7 +43,7 @@ impl PeopleBoard {
     }
 
     pub fn join(&self, name: &str, password: &str) -> Result<String, BrowseError> {
-        let folder = self.folder().ok_or(BrowseError::NoVaults)?;
+        let folder = self.open_folder()?;
         self.accounts
             .create(name, password, &|name| Self::make_vault(&folder, name))
             .inspect_err(|error| Self::undo(error, &folder, name))
@@ -48,7 +51,7 @@ impl PeopleBoard {
     }
 
     pub fn network_visitor(&self, name: &str) -> Result<Visitor, BrowseError> {
-        let folder = self.folder().ok_or(BrowseError::NoVaults)?;
+        let folder = self.open_folder()?;
         let person = self
             .accounts
             .from_network(name, &|name| Self::open_vault(&folder, name))?;
@@ -79,11 +82,12 @@ impl PeopleBoard {
 
     pub fn report(&self) -> PeopleReport {
         let places = self.places();
+        let connected = self.open_folder().is_ok_and(|folder| folder.is_dir());
         let folder = places.vaults.unwrap_or_default();
         let shared = places.shared.unwrap_or_default();
         let people = self.accounts.people();
         PeopleReport {
-            vaults_connected: folder.is_dir(),
+            vaults_connected: connected,
             vaults_folder: folder.display().to_string(),
             shared_folder: shared.display().to_string(),
             people: people.into_iter().map(Self::person_view).collect(),
@@ -123,7 +127,7 @@ impl PeopleBoard {
     }
 
     fn vault(&self, id: &str) -> Option<PathBuf> {
-        let folder = self.folder()?;
+        let folder = self.places().vaults?;
         self.person(id).map(|person| folder.join(person.name))
     }
 

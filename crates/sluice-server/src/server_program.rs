@@ -15,9 +15,9 @@ use sluice_s3::AwsFiles;
 use tokio::signal;
 
 use crate::{
-    AddressRule, BucketBoard, CommandLine, ConfigFile, DriveCatalog, MirrorHost, PeopleBoard,
-    PeoplePlaces, S3App, ServerConfig, ServerError, ServerOptions, ServerState, StopSignal,
-    VolumeSource, WebApp,
+    AddressRule, BucketBoard, CommandLine, ConfigFile, DriveCatalog, MirrorHost, NetworkFolders,
+    PeopleBoard, PeoplePlaces, S3App, ServerConfig, ServerError, ServerOptions, ServerState,
+    StopSignal, VolumeSource, WebApp,
 };
 
 pub struct ServerProgram;
@@ -46,7 +46,8 @@ impl ServerProgram {
             aws.clone(),
         );
         let people = Self::open_people(&config_path, &config)?;
-        let catalog = DriveCatalog::new(config)
+        Self::name_closed_folders(&config);
+        let catalog = DriveCatalog::new(config, NetworkFolders::system())
             .with_file(config_path.clone())
             .with_people(people);
         let state = ServerState::new(catalog, VolumeSource::system()).with_buckets(buckets);
@@ -54,6 +55,21 @@ impl ServerProgram {
         std::thread::spawn(move || Self::open_mirrors(&config_path, aws, &slot));
         let runtime = Builder::new_multi_thread().enable_all().build()?;
         runtime.block_on(Self::serve_web(options, state, stop))
+    }
+
+    fn name_closed_folders(config: &ServerConfig) {
+        let drives = config.shared_drives.iter().map(|drive| &drive.path);
+        let folders = NetworkFolders::system();
+        drives
+            .chain(&config.vaults_folder)
+            .chain(&config.shared_folder)
+            .filter(|path| folders.check(path).is_err())
+            .for_each(|path| {
+                eprintln!(
+                    "sluice-server: {} is not on a network drive that is connected now, so it stays closed",
+                    path.display()
+                );
+            });
     }
 
     fn open_people(config_path: &Path, config: &ServerConfig) -> Result<PeopleBoard, ServerError> {
@@ -64,7 +80,7 @@ impl ServerProgram {
             vaults: config.vaults_folder.clone(),
             shared: config.shared_folder.clone(),
         };
-        Ok(PeopleBoard::new(accounts, places))
+        Ok(PeopleBoard::new(accounts, places, NetworkFolders::system()))
     }
 
     fn check_address(address: IpAddr) -> Result<(), ServerError> {

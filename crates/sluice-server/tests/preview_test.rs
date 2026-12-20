@@ -6,8 +6,8 @@ use axum::http::{HeaderMap, Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::Value;
 use sluice_server::{
-    DriveAccess, DriveCatalog, DriveKey, ServerConfig, ServerOptions, ServerState, SharedDrive,
-    TextReader, VolumeSource, WebApp,
+    DriveAccess, DriveCatalog, DriveKey, NetworkFolders, ServerConfig, ServerOptions, ServerState,
+    SharedDrive, TextReader, VolumeSource, WebApp,
 };
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -58,7 +58,10 @@ fn router(root: &Path) -> axum::Router {
             access: DriveAccess::ReadOnly,
         }],
     };
-    let state = ServerState::new(DriveCatalog::new(config), VolumeSource::fixed(Vec::new()));
+    let state = ServerState::new(
+        DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()])),
+        VolumeSource::fixed(Vec::new()),
+    );
     WebApp::router(&options, state).layer(axum::Extension(axum::extract::ConnectInfo(
         std::net::SocketAddr::from(([127, 0, 0, 1], 50000)),
     )))

@@ -2,7 +2,6 @@ export interface DriveRow {
   id: string
   name: string
   label: string
-  kind: string
   path: string
   shared: boolean
   writable: boolean

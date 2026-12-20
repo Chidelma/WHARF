@@ -61,9 +61,9 @@ impl S3Routes {
 
     pub async fn buckets(State(state): Shared, method: Method) -> Answer {
         match method {
-            Method::GET | Method::HEAD => {
-                Ok(Self::xml(Self::bucket_list_xml(&state.catalog().buckets())))
-            }
+            Method::GET | Method::HEAD => Ok(Self::xml(Self::bucket_list_xml(
+                &state.catalog().connected_drives(),
+            ))),
             _ => Err(S3Error::NotImplemented),
         }
     }

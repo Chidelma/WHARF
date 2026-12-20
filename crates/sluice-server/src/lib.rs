@@ -330,6 +330,8 @@ mod visitor_guard;
 pub use visitor_guard::VisitorGuard;
 mod admin_request;
 pub use admin_request::AdminRequest;
+mod network_folders;
+pub use network_folders::NetworkFolders;
 mod new_password_request;
 pub use new_password_request::NewPasswordRequest;
 mod people_report;

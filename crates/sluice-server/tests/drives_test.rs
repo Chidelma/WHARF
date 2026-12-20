@@ -5,17 +5,16 @@ use axum::http::Request;
 use http_body_util::BodyExt;
 use serde_json::Value;
 use sluice_server::{
-    DriveAccess, DriveCatalog, DriveKey, ServerConfig, ServerOptions, ServerState, SharedDrive,
-    VolumeSource, WebApp,
+    DriveAccess, DriveCatalog, DriveKey, NetworkFolders, ServerConfig, ServerOptions, ServerState,
+    SharedDrive, VolumeSource, WebApp,
 };
-use sluice_volumes::{Volume, VolumeKind, VolumeSpace};
+use sluice_volumes::{Volume, VolumeSpace};
 use tower::ServiceExt;
 
-fn volume(name: &str, path: &str, kind: VolumeKind, space: Option<VolumeSpace>) -> Volume {
+fn volume(name: &str, path: &str, space: Option<VolumeSpace>) -> Volume {
     Volume {
         name: String::from(name),
         path: PathBuf::from(path),
-        kind,
         space,
     }
 }
@@ -26,14 +25,9 @@ fn volumes() -> Vec<Volume> {
         free_bytes: 400,
     };
     vec![
-        volume("Macintosh HD", "/", VolumeKind::Internal, Some(space)),
-        volume(
-            "Photos",
-            "/Volumes/Photos",
-            VolumeKind::External,
-            Some(space),
-        ),
-        volume("HAVEN", "/Volumes/HAVEN", VolumeKind::Network, None),
+        volume("Backup", "/Volumes/Backup", Some(space)),
+        volume("Photos", "/Volumes/Photos", Some(space)),
+        volume("HAVEN", "/Volumes/HAVEN", None),
     ]
 }
 
@@ -63,7 +57,10 @@ async fn drives() -> Value {
         hosts: Vec::new(),
         config: None,
     };
-    let state = ServerState::new(DriveCatalog::new(config()), VolumeSource::fixed(volumes()));
+    let state = ServerState::new(
+        DriveCatalog::new(config(), NetworkFolders::fixed(vec![std::env::temp_dir()])),
+        VolumeSource::fixed(volumes()),
+    );
     let request = Request::get("/api/drives")
         .header("host", "localhost:8080")
         .body(Body::empty())
@@ -87,11 +84,6 @@ async fn every_drive_is_listed() {
 #[tokio::test]
 async fn drive_name_is_given() {
     assert_eq!(drives().await[1]["name"], "Photos");
-}
-
-#[tokio::test]
-async fn drive_kind_is_given() {
-    assert_eq!(drives().await[2]["kind"], "network");
 }
 
 #[tokio::test]

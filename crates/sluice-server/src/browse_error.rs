@@ -10,7 +10,7 @@ use sluice_files::FileError;
 pub enum BrowseError {
     #[error("this drive is not shared")]
     NotShared,
-    #[error("this drive is not connected to the server")]
+    #[error("this is not a network drive that is connected to the server now")]
     NoSuchDrive,
     #[error("this path is not allowed")]
     BadPath,

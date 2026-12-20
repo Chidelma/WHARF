@@ -24,34 +24,10 @@ fn space_of_a_missing_folder_is_unknown() {
     ));
 }
 
-#[cfg(any(target_os = "macos", windows))]
 #[test]
-fn the_system_disk_is_listed() {
-    assert!(!sluice_volumes::VolumeList::read().is_empty());
-}
-
-#[cfg(target_os = "macos")]
-fn mac_root() -> sluice_volumes::Volume {
-    sluice_volumes::VolumeList::read()
-        .into_iter()
-        .find(|volume| volume.path == std::path::Path::new("/"))
-        .unwrap()
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn the_mac_root_has_space() {
-    assert!(mac_root().space.is_some());
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn the_mac_root_is_internal() {
-    assert_eq!(mac_root().kind, sluice_volumes::VolumeKind::Internal);
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn the_mac_root_has_a_name() {
-    assert!(!mac_root().name.is_empty());
+fn the_system_disk_is_not_listed() {
+    let root = std::env::current_dir().unwrap();
+    let disk = root.ancestors().last().unwrap().to_path_buf();
+    let listed = sluice_volumes::VolumeList::read();
+    assert!(listed.iter().all(|volume| volume.path != disk));
 }

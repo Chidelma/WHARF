@@ -3,15 +3,17 @@ use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
+use sluice_accounts::AccountStore;
 use sluice_volumes::Volume;
 
 use crate::{
     AdminNetwork, BrowseError, BucketNamer, ConfigFile, DriveAccess, DriveKey, DriveView,
-    PeopleBoard, PeoplePlaces, PeopleSource, ServerConfig, SharedDrive,
+    NetworkFolders, PeopleBoard, PeoplePlaces, PeopleSource, ServerConfig, SharedDrive,
 };
 
 pub struct DriveCatalog {
     drives: RwLock<Vec<SharedDrive>>,
+    folders: NetworkFolders,
     admin_from: Vec<AdminNetwork>,
     config: Option<PathBuf>,
     people: Arc<PeopleBoard>,
@@ -21,12 +23,17 @@ pub struct DriveCatalog {
 impl DriveCatalog {
     const NO_FILE: &'static str = "This server has no settings file to save shared drives in.";
 
-    pub fn new(config: ServerConfig) -> Self {
+    pub fn new(config: ServerConfig, folders: NetworkFolders) -> Self {
         Self {
             drives: RwLock::new(config.shared_drives),
+            people: Arc::new(PeopleBoard::new(
+                AccountStore::default(),
+                PeoplePlaces::default(),
+                folders.clone(),
+            )),
+            folders,
             admin_from: config.admin_from,
             config: None,
-            people: Arc::new(PeopleBoard::default()),
             people_from: config.people_from,
         }
     }
@@ -78,7 +85,7 @@ impl DriveCatalog {
     }
 
     pub fn stop_sharing(&self, id: &str) -> Result<(), BrowseError> {
-        let path = self.shared_root(id)?;
+        let path = self.shared(id)?.path;
         let mut drives = self.write();
         self.change(&mut drives, &|kept| kept.retain(|drive| drive.path != path))
     }
@@ -135,11 +142,11 @@ impl DriveCatalog {
     }
 
     pub fn shared_root(&self, id: &str) -> Result<PathBuf, BrowseError> {
-        self.shared(id).map(|drive| drive.path)
+        self.connected(id).map(|drive| drive.path)
     }
 
     pub fn writable_root(&self, id: &str) -> Result<PathBuf, BrowseError> {
-        let drive = self.shared(id)?;
+        let drive = self.connected(id)?;
         Self::check_writable(&drive)?;
         Ok(drive.path)
     }
@@ -157,11 +164,17 @@ impl DriveCatalog {
         self.read().clone()
     }
 
+    pub fn connected_drives(&self) -> Vec<SharedDrive> {
+        self.buckets()
+            .into_iter()
+            .filter(|drive| self.folders.check(&drive.path).is_ok())
+            .collect()
+    }
+
     pub fn bucket(&self, name: &str) -> Result<SharedDrive, BrowseError> {
-        self.read()
-            .iter()
+        self.connected_drives()
+            .into_iter()
             .find(|drive| drive.bucket == name)
-            .cloned()
             .ok_or(BrowseError::NotShared)
     }
 
@@ -181,6 +194,12 @@ impl DriveCatalog {
 
     fn real(path: &Path) -> PathBuf {
         fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+    }
+
+    fn connected(&self, id: &str) -> Result<SharedDrive, BrowseError> {
+        let drive = self.shared(id)?;
+        self.folders.check(&drive.path)?;
+        Ok(drive)
     }
 
     fn shared(&self, id: &str) -> Result<SharedDrive, BrowseError> {
@@ -208,7 +227,6 @@ impl DriveCatalog {
             total_bytes: volume.space.map(|space| space.total_bytes),
             free_bytes: volume.space.map(|space| space.free_bytes),
             name: volume.name,
-            kind: volume.kind,
             vault: false,
             place: None,
         }

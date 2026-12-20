@@ -1,12 +1,14 @@
 # Sluice
 
-Sluice is a file server for your own network. It shows the drives of one
-computer in the web browser, like Finder and File Explorer, and serves each
-shared drive to S3 apps as one bucket. It can also keep a copy of a drive in
-a bucket on any S3-compatible storage service that you choose and pay for
-yourself.
+Sluice is cloud storage for your own network. People open its address in the
+web browser, sign in, and store their files. They do not connect to a network
+drive and have nothing to set up. Behind the page, the files are on your own
+network drives (NFS or SMB shares, such as a NAS) and in S3 buckets. Sluice
+also serves each shared drive to S3 apps as one bucket, and can keep a copy
+of a drive in a bucket on any S3-compatible storage service that you choose
+and pay for yourself.
 
-The person who runs the server sees every drive. Everyone else sees two
+The person who runs the server sees every network drive and bucket. Everyone else sees two
 places: **My files**, a folder that is only theirs, and **Shared**, one folder
 for everyone. They sign in with a name and a password, or your VPN or sign-in
 service tells Sluice who they are. Run Sluice behind your VPN or on your
@@ -33,9 +35,9 @@ described in [docs/architecture.md](docs/architecture.md).
    newest files in My files and Shared) and **Trash** (of the place that is
    open), with the storage at the bottom. My files is there for people with
    an account; Shared and Recent appear once a drive is chosen in
-   **Settings**. Admins also see every drive of the server's computer under
-   **Internal**, **External** and **Network**, and the buckets under
-   **Buckets**. Click a drive that is not shared and
+   **Settings**. Admins also see the network drives that the server is
+   connected to under **Network**, and the buckets under **Buckets**. The
+   disks inside the server and the disks plugged into it never show. Click a drive that is not shared and
    press **Share this drive** to open it to the admins and to S3 apps
    (see **Building** below). Shared drives open like folders in
    Finder or File Explorer. Drag files in to upload them, and use the menus to copy, move,
@@ -89,9 +91,12 @@ docker run -d --name sluice \
   -p 8080:8080 -p 9000:9000 \
   -v sluice-config:/config \
   -v ~/.aws:/home/sluice/.aws:ro \
-  -v /mnt/photos:/drives/photos \
+  --mount 'type=volume,src=photos,dst=/drives/photos,volume-driver=local,volume-opt=type=nfs,volume-opt=device=:/photos,"volume-opt=o=addr=192.168.1.30,nfsvers=4"' \
   ghcr.io/chidelma/sluice:latest
 ```
+
+Put the address of your NAS and the path of its share there. A share that the
+server has already mounted works too: `-v /mnt/photos:/drives/photos`.
 
 Then write `/config/server.json` (for example with `docker cp`) and restart
 the container:
@@ -108,6 +113,11 @@ the container:
 }
 ```
 
+- Sluice opens network drives only: NFS, SMB, AFP, WebDAV, SSHFS and rclone
+  mounts. A disk of the server stays closed, also when it is named in
+  `shared_drives`, `vaults_folder` or `shared_folder`; Sluice says so when it
+  starts. When a network drive drops out, Sluice closes it until it is back,
+  so no file lands on the server's own disk by mistake.
 - Mount each drive to share into the container, and list it in
   `shared_drives` by its path inside the container, or share it with the
   **Share this drive** button. The user `sluice` (id
@@ -131,7 +141,7 @@ the container:
 - The container stops cleanly on `docker stop`.
 
 K3s: [deploy/k3s/sluice.yaml](deploy/k3s/sluice.yaml) is an example. It runs
-one pod on the node that has the drives (`hostPath` volumes), keeps
+one pod with the share of a NAS as an `nfs` volume, keeps
 `server.json` on a small volume, mounts the AWS credentials from a Secret, and
 runs with a read-only root file system and no extra privileges. It uses
 `ghcr.io/chidelma/sluice:latest` and fetches it again each time the pod
@@ -154,8 +164,8 @@ password open the same vault on any device and on any network or VPN.
   makes the folders `Vaults` and `Shared` at the top of that drive. Until
   then, the sign-in page says that new vaults cannot be made yet. You can also
   make the folders yourself and name them in `server.json`:
-  `"vaults_folder": "/Volumes/Data/Vaults"` and
-  `"shared_folder": "/Volumes/Data/Shared"`. Without `shared_folder` there is
+  `"vaults_folder": "/drives/photos/Vaults"` and
+  `"shared_folder": "/drives/photos/Shared"`. Without `shared_folder` there is
   no Shared place.
 - Sluice does not take over a `Shared` folder that it did not make and that
   has files in it, because everyone would see those files. Rename that folder,
@@ -183,7 +193,7 @@ password open the same vault on any device and on any network or VPN.
   to `server.json`, readable only by the user that runs Sluice. Back it up
   with `server.json`. Passwords and sign-in codes are never stored as text.
 - Vaults are normal folders. Admins can open them, and so can anyone with
-  access to the server's disk. They are not encrypted.
+  access to the network drive. They are not encrypted.
 - Over plain `http://` a password can be read on the way. A VPN encrypts the
   traffic; on an open network put Sluice behind `https://`.
 

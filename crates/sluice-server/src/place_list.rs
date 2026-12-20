@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use sluice_volumes::{Volume, VolumeKind};
+use sluice_volumes::Volume;
 
 use crate::{DriveCatalog, DriveView, HomePlace, PeopleBoard, VaultKey, Visitor};
 
@@ -44,7 +44,6 @@ impl PlaceList {
             id,
             name: place.title().to_string(),
             path: String::new(),
-            kind: volume.map_or(VolumeKind::Internal, |volume| volume.kind),
             total_bytes: space.map(|space| space.total_bytes),
             free_bytes: space.map(|space| space.free_bytes),
             shared: true,

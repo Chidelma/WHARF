@@ -3,10 +3,7 @@ import { SizeUtils } from '/shared/utils/SizeUtils.js'
 
 @Service
 export default class DriveService {
-  static _HOME = 'home'
   static _MINE = 'mine'
-  static _KINDS = ['internal', 'external', 'network']
-  static _KIND_NAMES = { internal: 'Internal', external: 'External', network: 'Network' }
   static _UNKNOWN_SPACE = 'Space unknown'
   static _NOT_SHARED = 'Not shared'
   static _SHARED = ''
@@ -22,8 +19,8 @@ export default class DriveService {
   applicationEventPublisher
   /** @type {DriveRow[]} */
   rows = []
-  /** @type {DriveGroup[]} */
-  groups = []
+  /** @type {DriveRow[]} */
+  drives = []
   /** @type {DriveRow[]} */
   homes = []
   /** @type {DriveRow[]} */
@@ -174,7 +171,7 @@ export default class DriveService {
     this.homes = this.rows.filter((row) => row.home)
     this.canSignIn = this.homes.length > 0 && !this._drives.some(DriveService._isMine)
     this.storage = this.homes.slice(0, 1).filter((row) => row.totalBytes > 0)
-    this.groups = DriveService._KINDS.map((kind) => this.#groupOf(kind)).filter(DriveService._filled)
+    this.drives = this.rows.filter((row) => !row.home)
   }
 
   /**
@@ -186,27 +183,11 @@ export default class DriveService {
   }
 
   /**
-   * @param {string} kind
-   * @returns {DriveGroup}
-   */
-  #groupOf(kind) {
-    return { title: DriveService._KIND_NAMES[kind], rows: this.rows.filter((row) => row.kind === kind) }
-  }
-
-  /**
    * @param {DriveView} drive
    * @returns {boolean}
    */
   static _isMine(drive) {
     return drive.place === DriveService._MINE
-  }
-
-  /**
-   * @param {DriveGroup} group
-   * @returns {boolean}
-   */
-  static _filled(group) {
-    return group.rows.length > 0
   }
 
   /**
@@ -246,7 +227,6 @@ export default class DriveService {
       id: drive.id,
       name: drive.name,
       label: this.#labelOf(drive.name, mirror),
-      kind: this.#kindOf(drive),
       path: drive.path,
       shared: drive.shared,
       writable: drive.writable,
@@ -259,14 +239,6 @@ export default class DriveService {
       canMirror: DriveService._canMirror(drive, mirror),
       mirror,
     }
-  }
-
-  /**
-   * @param {DriveView} drive
-   * @returns {string}
-   */
-  #kindOf(drive) {
-    return drive.place ? DriveService._HOME : drive.kind
   }
 
   /**

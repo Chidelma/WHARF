@@ -10,8 +10,8 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sluice_s3::AwsFiles;
 use sluice_server::{
-    BucketBoard, DriveAccess, DriveCatalog, DriveKey, MirrorHost, ServerConfig, ServerOptions,
-    ServerState, SharedDrive, VolumeSource, WebApp,
+    BucketBoard, DriveAccess, DriveCatalog, DriveKey, MirrorHost, NetworkFolders, ServerConfig,
+    ServerOptions, ServerState, SharedDrive, VolumeSource, WebApp,
 };
 use sluice_test_server::TestServer;
 use tempfile::TempDir;
@@ -68,9 +68,12 @@ impl Fixture {
             AwsFiles::in_folder(aws.path()),
         );
         let host = MirrorHost::open(&config_path, AwsFiles::in_folder(aws.path())).unwrap();
-        let state = ServerState::new(DriveCatalog::new(config), VolumeSource::fixed(Vec::new()))
-            .with_buckets(board)
-            .with_mirrors(host);
+        let state = ServerState::new(
+            DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()])),
+            VolumeSource::fixed(Vec::new()),
+        )
+        .with_buckets(board)
+        .with_mirrors(host);
         let options = ServerOptions {
             listen: "127.0.0.1:8080".parse().unwrap(),
             s3_listen: "127.0.0.1:9000".parse().unwrap(),
@@ -375,17 +378,20 @@ async fn the_mirror_list_is_json() {
 #[tokio::test(flavor = "multi_thread")]
 async fn mirrors_that_are_still_opening_say_so() {
     let state = ServerState::new(
-        DriveCatalog::new(ServerConfig {
-            listen: None,
-            s3_listen: None,
-            hosts: Vec::new(),
-            admin_from: Vec::new(),
-            people_from: None,
-            shared_folder: None,
-            vaults_folder: None,
-            connected_buckets: Vec::new(),
-            shared_drives: Vec::new(),
-        }),
+        DriveCatalog::new(
+            ServerConfig {
+                listen: None,
+                s3_listen: None,
+                hosts: Vec::new(),
+                admin_from: Vec::new(),
+                people_from: None,
+                shared_folder: None,
+                vaults_folder: None,
+                connected_buckets: Vec::new(),
+                shared_drives: Vec::new(),
+            },
+            NetworkFolders::fixed(vec![std::env::temp_dir()]),
+        ),
         VolumeSource::fixed(Vec::new()),
     );
     let options = ServerOptions {

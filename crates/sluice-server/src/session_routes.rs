@@ -31,7 +31,7 @@ impl SessionRoutes {
     }
 
     fn may_join(people: &PeopleBoard, joining: &Result<(), BrowseError>) -> bool {
-        people.folder().is_some() && joining.is_ok()
+        people.open_folder().is_ok() && joining.is_ok()
     }
 
     fn problem_of(visitor: &Visitor, joining: Result<(), BrowseError>) -> String {
