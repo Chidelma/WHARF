@@ -1,6 +1,6 @@
 @Service
 export default class HintService {
-  static _ICONS = ':is(button, a, w-icon-btn)[aria-label]'
+  static _ICONS = ':is(button, a)[aria-label]'
   static _LABEL = 'aria-label'
   static _TOUCH = 'touch'
   static _KEYBOARD = ':focus-visible'

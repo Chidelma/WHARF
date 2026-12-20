@@ -2,8 +2,8 @@
   <div class="finder-bar">
     <button type="button" class="finder-cmd finder-places-button" on:click="shell.openPlaces()"><w-svg-icon path="M3 4h18v16H3zm2 2v12h4V6zm6 0v12h8V6z"></w-svg-icon><span>Places</span></button>
     <button type="button" class="finder-cmd finder-sidebar-button" :aria-label="shell.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'" aria-controls="finder-sidebar" :aria-expanded="shell.sidebarOpen ? 'true' : 'false'" on:click="shell.toggleSidebar()"><w-svg-icon path="M3 4h18v16H3zm2 2v12h4V6zm6 0v12h8V6z"></w-svg-icon></button>
-    <w-icon-btn icon="‹" aria-label="Back" :disabled="!browse.canGoBack" on:click="browse.back()"></w-icon-btn>
-    <w-icon-btn icon="›" aria-label="Forward" :disabled="!browse.canGoForward" on:click="browse.forward()"></w-icon-btn>
+    <button type="button" class="finder-cmd" aria-label="Back" :disabled="!browse.canGoBack" on:click="browse.back()"><w-svg-icon path="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4-4.6-4.6z"></w-svg-icon></button>
+    <button type="button" class="finder-cmd" aria-label="Forward" :disabled="!browse.canGoForward" on:click="browse.forward()"><w-svg-icon path="M10 6 8.6 7.4l4.6 4.6-4.6 4.6L10 18l6-6z"></w-svg-icon></button>
     <nav class="finder-path" aria-label="Path">
       <logic :if="browse.driveId === ''">
         <span class="finder-crumb-here">Drives</span>
