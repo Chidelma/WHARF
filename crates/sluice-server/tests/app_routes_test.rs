@@ -28,14 +28,17 @@ struct Fixture {
 
 impl Fixture {
     fn new(access: DriveAccess) -> Self {
+        Self::beside(access, &[])
+    }
+
+    fn beside(access: DriveAccess, others: &[&TempDir]) -> Self {
         let drive = TempDir::new().unwrap();
         fs::create_dir(drive.path().join("Vaults")).unwrap();
         let path = drive.path().to_path_buf();
+        let others = others.iter().map(|other| other.path().to_path_buf());
+        let shared = [path.clone()].into_iter().chain(others);
         let config = ServerConfig {
-            shared_drives: vec![SharedDrive {
-                path: path.clone(),
-                access,
-            }],
+            shared_drives: shared.map(|path| SharedDrive { path, access }).collect(),
             people: PeopleSetup {
                 drives: vec![path],
                 ..PeopleSetup::default()
@@ -117,6 +120,31 @@ async fn the_report_names_the_address_for_apps() {
     let fixture = Fixture::new(DriveAccess::ReadWrite);
     let report = fixture.report().await;
     assert_eq!(report["address"], "http://name-of-this-server:9000");
+}
+
+#[tokio::test]
+async fn the_report_lists_the_drives_for_new_apps() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    let key = DriveKey::of(fixture.drive.path());
+    assert_eq!(fixture.report().await["drives"][0]["id"], json!(key));
+}
+
+#[tokio::test]
+async fn a_drive_that_is_closed_for_people_comes_first() {
+    let closed = TempDir::new().unwrap();
+    let fixture = Fixture::beside(DriveAccess::ReadWrite, &[&closed]);
+    let report = fixture.report().await;
+    assert_eq!(
+        report["drives"][0]["id"],
+        json!(DriveKey::of(closed.path()))
+    );
+    assert_eq!(report["drives"].as_array().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn a_read_only_drive_is_not_offered_for_apps() {
+    let fixture = Fixture::new(DriveAccess::ReadOnly);
+    assert_eq!(fixture.report().await["drives"], json!([]));
 }
 
 #[tokio::test]

@@ -6,7 +6,8 @@
 
 The first release. Sluice is cloud storage for your own network: people open
 its address, sign in and store their files, with nothing to set up. The files
-are on your network drives and in S3 buckets. It runs as a container, on
+are on your network drives and in S3 buckets. Apps on your network keep their
+files there too, with any S3 SDK. It runs as a container, on
 Docker or K3s, behind your VPN or on your private network.
 
 ### Browse and work with files
@@ -47,13 +48,24 @@ Docker or K3s, behind your VPN or on your private network.
 - Or your network names the person: with `people_from`, a proxy such as
   Tailscale Serve, Authelia, authentik or oauth2-proxy tells Sluice who the
   visitor is, and the first visit makes their folder.
-- Admins are the server itself, the addresses in `admin_from`, and people who
-  are made an admin in **Settings**. Admins see all network drives and buckets,
+- Admins are the addresses in `admin_from` and the people who are made an admin
+  in **Settings**. The server itself is an admin until there is an admin account. Admins see all network drives and buckets,
   and have **My files** too, after they sign in.
 - **Settings** opens and closes drives for people, sets the limits, makes a
   person an admin, gives a new password, or removes a person.
 
-### Buckets, mirrors and S3
+### Apps
+
+- An admin adds an app in **Settings**. The app gets its own folder on the
+  chosen drive, which it sees as one S3 bucket, and its own key. It sees nothing
+  else.
+- Every request to the S3 port (9000) must be signed with the key of an app.
+  Signed links work for up to 7 days.
+- Each app has its own limits: the largest file and the space. An admin can give
+  it a new key or remove it; its files stay.
+- Checked with the AWS CLI, the AWS SDK for Rust and rclone.
+
+### Buckets and mirrors
 
 - Every bucket of the AWS profiles on the server shows in the page. Other S3
   services, such as RustFS, work through a profile with an `endpoint_url`.
@@ -61,15 +73,14 @@ Docker or K3s, behind your VPN or on your private network.
 - A mirror copies a drive to one bucket and keeps copying its changes. Deleted
   files stay in the bucket for 30 days, and a large delete waits for your
   approval. A mirror can be restored to a new, empty drive.
-- Shared drives answer the S3 API on port 9000, one bucket per drive, for admins
-  only. Checked with the AWS CLI and rclone.
-- Sluice stores no secret keys. It reads the AWS credentials file of the
+- Sluice stores no AWS keys. It reads the AWS credentials file of the
   server.
 
 ### Limits of this release
 
 - Items are shared with people who have an account. There are no links for
   people without one.
+- Deletes and overwrites by apps are final; they do not go to the Trash.
 - Folders are not encrypted, and admins can open them.
 - Folders cannot be dropped on the page for upload; drop the files inside them.
 - Sluice does not encrypt its own traffic. Use a VPN, or put it behind

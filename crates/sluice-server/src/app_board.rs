@@ -1,11 +1,11 @@
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 
 use sluice_accounts::{App, AppStore};
 
 use crate::{
-    AppFolder, AppKeyView, AppLimits, AppReport, AppRequest, AppView, BrowseError, DriveAccess,
-    DriveCatalog, SharedDrive,
+    AppDrive, AppFolder, AppKeyView, AppLimits, AppReport, AppRequest, AppView, BrowseError,
+    DriveAccess, DriveCatalog, SharedDrive,
 };
 
 #[derive(Default)]
@@ -37,8 +37,9 @@ impl AppBoard {
         let apps = self.store.apps().into_iter();
         AppReport {
             address: self.address.clone(),
-            guarded: catalog.people().has_admin(),
+            guarded: !catalog.may_change_settings(IpAddr::V4(Ipv4Addr::LOCALHOST)),
             apps: apps.map(|app| Self::view_of(app, &drives)).collect(),
+            drives: Self::offered(catalog, &drives),
         }
     }
 
@@ -66,6 +67,22 @@ impl AppBoard {
         Ok(self.store.set_limits(name, file_bytes, space_bytes)?)
     }
 
+    fn offered(catalog: &DriveCatalog, drives: &[SharedDrive]) -> Vec<AppDrive> {
+        let open = catalog.people_drives();
+        let mut writable: Vec<&SharedDrive> = drives
+            .iter()
+            .filter(|drive| Self::is_writable(drive))
+            .collect();
+        writable.sort_by_key(|drive| open.iter().any(|known| known.path == drive.path));
+        writable
+            .into_iter()
+            .map(|drive| AppDrive {
+                id: catalog.id_of(&drive.path),
+                name: Self::name_of(&drive.path),
+            })
+            .collect()
+    }
+
     fn key_of(app: App) -> AppKeyView {
         AppKeyView {
             name: app.name,
@@ -79,12 +96,16 @@ impl AppBoard {
         AppView {
             drive_name: Self::name_of(&app.drive),
             connected: drive.is_some(),
-            writable: drive.is_some_and(|drive| drive.access == DriveAccess::ReadWrite),
+            writable: drive.is_some_and(Self::is_writable),
             name: app.name,
             access_key: app.access_key,
             file_bytes: app.file_bytes,
             space_bytes: app.space_bytes,
         }
+    }
+
+    fn is_writable(drive: &SharedDrive) -> bool {
+        drive.access == DriveAccess::ReadWrite
     }
 
     fn name_of(drive: &Path) -> String {

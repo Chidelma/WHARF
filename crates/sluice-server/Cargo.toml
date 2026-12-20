@@ -41,6 +41,7 @@ zip.workspace = true
 libc.workspace = true
 
 [dev-dependencies]
+aws-sdk-s3.workspace = true
 aws-credential-types = { version = "1.4", features = ["hardcoded-credentials"] }
 aws-sigv4 = "1.7"
 flate2 = "1.1"

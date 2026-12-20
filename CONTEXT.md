@@ -26,9 +26,9 @@
   is mounted on the server. Disks inside the server or plugged into it are not
   drives in Sluice.
 - **Shared drive**: a drive listed in the server's `server.json`, by hand or
-  with the **Share this drive** button. The web page opens it, and S3 apps reach it as one bucket.
-- **Admin**: a browser on the server itself, at an address in `admin_from`, or
-  signed in with an admin account. Admins see every place and change settings.
+  with the **Share this drive** button. The web page opens it.
+- **Admin**: a browser at an address in `admin_from`, or signed in with an admin
+  account, or on the server itself while there is no admin account. Admins see every place and change settings.
   An admin by address has no name until they sign in; signing in adds their
   vault and changes nobody's rights.
 - **Person**: someone with an account who is not an admin.
@@ -46,6 +46,9 @@
   The Trash of a vault counts.
 - **Person from the network**: a person whose name a trusted proxy sends in a
   header (`people_from`). They have an account and a vault, but no password.
+- **App**: a program that keeps its files on a shared drive through the S3 API.
+  It has one access key, one secret key and one folder, `Apps/<name>`, which it
+  sees as one bucket. An app is not a person: it has no account and no vault.
 - **Connected bucket**: a bucket on another S3 service that the server can
   open, copy to and from, and mirror to.
 - **Mirror**: what the web page calls a sync pair: one shared drive copied in
@@ -63,9 +66,13 @@
 - A lost or missing sync record never causes a delete.
 - Every path is a valid relative path before it touches the disk or the
   bucket.
-- Credentials live only in the server's AWS credentials file
+- AWS credentials live only in the server's AWS credentials file
   (`~/.aws/credentials` or `AWS_SHARED_CREDENTIALS_FILE`); Sluice stores
-  only profile names and never shows or logs a key.
+  only profile names and never shows or logs a key. The keys that Sluice makes
+  for apps are in `apps.json`, for the user of Sluice only; a secret is shown
+  once and never logged.
+- An app never reads, changes or learns the name of anything outside its own
+  folder. A request without a right signature gets nothing.
 - Sluice opens nothing, and writes no person's file, on a disk of the server.
   The check runs each time a drive is opened, because a network drive can drop
   out and leave an empty local folder behind.

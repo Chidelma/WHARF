@@ -212,12 +212,12 @@ impl S3Routes {
     }
 
     fn write_bucket(xml: &mut S3Xml, place: &AppPlace) {
-        let created = fs::metadata(&place.folder)
-            .and_then(|metadata| metadata.created().or_else(|_| metadata.modified()))
+        let changed = fs::metadata(&place.folder)
+            .and_then(|metadata| metadata.modified())
             .unwrap_or(SystemTime::UNIX_EPOCH);
         xml.open("Bucket");
         xml.text("Name", &place.bucket);
-        xml.text("CreationDate", &CivilTime::of(created).iso());
+        xml.text("CreationDate", &CivilTime::of(changed).iso());
         xml.close("Bucket");
     }
 

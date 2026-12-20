@@ -3,7 +3,7 @@
 ## What Sluice does
 
 Sluice is a web server, `sluice-server`. It shows the drives of its computer
-in the browser, serves each shared drive to S3 apps as one bucket, opens
+in the browser, gives each app its own folder through the S3 API, opens
 connected buckets on other S3 services, and mirrors a shared drive to a
 connected bucket in one direction only: the drive is the truth, and the
 bucket is its mirror. You choose both ends:
@@ -181,13 +181,13 @@ Each layer depends only on the layers below it.
 | Archives | `crates/sluice-archives` | Rust | Reads a compressed file as a tree of folders and files (`ReadTree`: list, find, copy a part), without unpacking it to disk. The file list of the last 8 archives stays in memory, until the file's size or date changes; an archive may hold at most 500,000 items. Links, and paths that lead out of the archive, are left out. |
 | Disks | `crates/sluice-disks` | Rust | Reads a virtual disk as the same `ReadTree`. Three layers: the image format gives the bytes of the disk (`DiskImage`, `BlockMap`), the partition table gives the parts (GPT, MBR, Apple), and the file system gives the files. Nothing is written, no other file is followed (a disk that needs a parent disk is refused), and a packed block may be at most 64 MB. Links, and volumes that only start or repair a computer, are left out. A volume that cannot be opened shows as a folder that says why. |
 | Files | `crates/sluice-files` | Rust | File actions on a shared drive: names, the drive's Trash, safe writes. |
-| Accounts | `crates/sluice-accounts` | Rust | Names, password hashes (Argon2id) and sessions in one JSON file, with a wait after wrong passwords. |
+| Accounts | `crates/sluice-accounts` | Rust | Names, password hashes (Argon2id) and sessions in one JSON file, with a wait after wrong passwords; the shares; the apps and their keys. |
 | Volumes | `crates/sluice-volumes` | Rust | Lists the network drives that are mounted on the computer, with their free space. |
-| Server | `crates/sluice-server` | Rust (axum) | The web API, the S3 API for shared drives, connected buckets, copies between drives and buckets, and mirrors (it runs the service in `server-mirrors/`). |
+| Server | `crates/sluice-server` | Rust (axum) | The web API, the S3 API for apps, connected buckets, copies between drives and buckets, and mirrors (it runs the service in `server-mirrors/`). |
 | Web page | `web/` | KWYCKR, DuVay web components | The Finder-style page in the browser. |
 | Container | `Dockerfile`, `deploy/k3s/` | Docker, K3s | The image runs `sluice-server` as the user `sluice` (10001) with `SLUICE_IN_CONTAINER=1`, which lets it listen on `0.0.0.0`; the build argument `SLUICE_VERSION` is the version that the page shows; `deploy/k3s/sluice.yaml` is an example for one node. The build has four stages: KWYCKR at a pinned commit from GitHub, the web page, the server, and a slim runtime. `release.yml` builds amd64 and arm64 on native runners, pushes each by digest, joins them as `ghcr.io/chidelma/sluice:<version>` and `:latest`, and only then makes the GitHub release; `ci.yml` builds and starts both on release pull requests. SIGTERM or Ctrl-C trips a `StopSignal` that stops both listeners. |
 
-Credentials are never stored by Sluice. Each connected bucket and each mirror
+AWS credentials are never stored by Sluice. Each connected bucket and each mirror
 names an AWS profile, and `AwsFiles` (in `sluice-s3`) reads the server's AWS
 credentials and config files (`~/.aws/credentials`, `~/.aws/config`, or
 `AWS_SHARED_CREDENTIALS_FILE` and `AWS_CONFIG_FILE`) each time it connects,
@@ -206,9 +206,10 @@ stays the same across refreshes and mirrors can use it. W14 replaced the
 `secrets.json` of W13 (owner's request, 2026-12-19): apps that use the S3 SDK
 already keep their keys there.
 
-Who may change settings: a browser on the server itself (a loopback
-address), or one whose address is in `admin_from` in `server.json`
-(addresses or networks, `AdminNetwork`). In a container no browser is on the
+Who may change settings: a browser whose address is in `admin_from` in
+`server.json` (addresses or networks, `AdminNetwork`), and, only while there
+is no admin account, the server itself (a loopback address). After that a
+program on the server is nobody special (W28). In a container no browser is on the
 server, so `admin_from` is how the owner keeps settings to their own
 computers (owner's choice, 2026-12-19). An admin account may do the same from
 any address. Everyone else is a person with a vault, or sees only the sign-in
@@ -231,7 +232,7 @@ room it counts for. Every file route starts there, so no route has a check of
 its own. Shares are in `shares.json`, per drive and owner. `ShareKeeper` ends
 the share of a path before a job puts another item there, and moves it along
 with a rename or a move. It works on every drive that Sluice knows, also while
-the drive is closed for people, and S3 apps use it too. When two names may be
+the drive is closed for people. When two names may be
 one name on some drives (capital letters, accents), it ends the share: a share
 that ends too early is better than a private file that is shared by accident.
 
@@ -248,6 +249,19 @@ memory. It holds the room of each running upload, so two uploads at the same
 time cannot pass the limit together. After an upload that failed, it counts
 again. An upload goes on as its own task, so it is also counted when the
 browser goes away.
+
+Apps (W28) reach only the S3 port. `AppGuard` runs before every S3 route: it
+reads the signature (`SignatureClaim`, from the header or from a signed link),
+rebuilds the request text (`CanonicalRequest`), finds the app by its access key
+(`AppStore`) and checks the HMAC (`SigningKey`) and the time. The `host` header
+and every `x-amz-*` header must be signed, so nobody can add a copy source to a
+signed link. `CheckedBody` compares the body with its signed hash and
+`ChunkCheck` checks each signed chunk before the file takes its name. The
+result is an `AppPlace`: the bucket name, the folder `Apps/<name>`, and the
+room of the app (`AppRoom`, the same `SpaceRule` as for people). The S3 routes
+know nothing else, so no route can reach the rest of the drive. The secret keys
+must be readable to check a signature, so `apps.json` holds them as text, in a
+file for the user of Sluice only (owner's choice, 2026-12-20).
 
 A sparse bundle per person was looked at and not used:
 only macOS can write one, one damaged part can lose every file of a person,

@@ -3347,6 +3347,7 @@ name = "sluice-server"
 version = "0.1.0"
 dependencies = [
  "aws-credential-types",
+ "aws-sdk-s3",
  "aws-sigv4",
  "axum",
  "base64 0.22.1",

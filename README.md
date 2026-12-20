@@ -4,9 +4,12 @@ Sluice is cloud storage for your own network. People open its address in the
 web browser, sign in, and store their files. They do not connect to a network
 drive and have nothing to set up. Behind the page, the files are on your own
 network drives (NFS or SMB shares, such as a NAS) and in S3 buckets. Sluice
-also serves each shared drive to S3 apps as one bucket, and can keep a copy
-of a drive in a bucket on any S3-compatible storage service that you choose
-and pay for yourself.
+finds the network drives of its server, gives your apps their own folders
+with any S3 SDK, and can keep a copy of a drive in a bucket on any
+S3-compatible storage service that you choose and pay for yourself.
+
+So people and apps use one place for their files. For example, one drive can
+be for people and another one for apps.
 
 People choose a network drive from a list. On each drive they see two places:
 **My files**, a folder that is only theirs, and **Shared**, the files and
@@ -41,7 +44,7 @@ described in [docs/architecture.md](docs/architecture.md).
    list, with **All files** for the whole drive, and the buckets under
    **Buckets**. The disks inside the server and the disks plugged into it
    never show. A drive that is not shared has **Share this drive…**, which
-   opens it to the admins and to S3 apps (see **Building** below). Shared drives open like folders in
+   opens it to the admins (see **Building** below). Shared drives open like folders in
    Finder or File Explorer. Drag files in to upload them, and use the menus to copy, move,
    rename, preview, search and download. Right-click an item, or the empty
    area, for the menu: Open, Open in new tab, Download, New folder, Cut,
@@ -65,8 +68,8 @@ described in [docs/architecture.md](docs/architecture.md).
    is locked with a password (an encrypted image, BitLocker, FileVault, LUKS)
    says so and does not open. Do not open a disk that a running virtual
    machine is using: its files may look wrong until the machine stops.
-5. S3 apps and tools reach each shared drive as a bucket at the S3 address
-   the server prints (see **Using the web server with S3 apps**).
+5. Apps keep their files on a drive with any S3 SDK. An admin adds each app in
+   **Settings**, and the app gets its own key and its own folder (see **Apps**).
 
 ## Running in a container
 
@@ -85,7 +88,7 @@ Docker and the network: it builds the pinned KWYCKR version from GitHub,
 then the web page, then the server.
 
 The image runs `sluice-server` as the user `sluice` (id 10001), never as
-root. It listens on port 8080 for the web page and port 9000 for S3 apps. It
+root. It listens on port 8080 for the web page and port 9000 for apps (S3). It
 reads its settings from `/config/server.json` and writes them there.
 
 ```sh
@@ -106,7 +109,7 @@ the container:
 ```json
 {
   "shared_drives": [
-    { "path": "/drives/photos", "bucket": "photos", "access": "read-write" }
+    { "path": "/drives/photos", "access": "read-write" }
   ],
   "hosts": ["sluice.home.example", "192.168.1.10"],
   "admin_from": ["192.168.1.20"],
@@ -130,9 +133,11 @@ the container:
 - `admin_from` lists the addresses or networks (such as `192.168.1.0/24`)
   whose browsers may change settings: share drives, connect and disconnect
   buckets, and start, pause, stop or restore mirrors. They see every shared
-  drive without signing in, and only they may use the S3 port. Everyone else
-  signs in and sees only My files and Shared. A browser on the server itself is
-  always an admin. Sluice does not start when
+  drive without signing in. Everyone else
+  signs in and sees only My files and Shared. The server itself is an admin
+  too, but only until there is an admin account: after that it must sign in, so
+  that an app on the server is not an admin. If every admin password is lost,
+  list `127.0.0.1` here and restart Sluice. Sluice does not start when
   an entry is not an address or a network.
 - `people` lists the drives that are open for people, and the limits. Both can
   be set in **Settings** too. See **People and their files**.
@@ -236,15 +241,16 @@ on each drive**. An empty field means no limit.
   than a day old.
 - A new limit stops new files only. Files that are there already stay, also
   when they are over the limit.
-- The limits do not count for admins in **All files**, for S3 apps and for
-  files that are put on the drive in another way.
+- The limits do not count for admins in **All files** and for files that are
+  put on the drive in another way. Each app has its own limits (see **Apps**).
 
 **Behind a proxy.** A request that comes through a proxy on the server, such
 as `tailscale serve`, nginx or a K3s ingress, is never taken for the server
 itself, because it can come from anyone. It gets the sign-in page. To manage
 Sluice through the proxy, sign in with an admin account. To make the first
 one, open Sluice directly on the server, at an address in `admin_from`, or
-through `kubectl port-forward`, and use **Settings**.
+through `kubectl port-forward`, and use **Settings**. From then on the server
+itself must sign in as well.
 
 ## People from your network
 
@@ -279,7 +285,8 @@ Add it to `server.json` and start Sluice again:
   header only from there. A request from any other address that carries the
   header gets no name and is never an admin.
 - Every program that can send requests from an address in `proxies` can name
-  any person. On Docker or K3s, list the one address of the proxy if you can:
+  any person, also an admin. So with a proxy at `127.0.0.1`, run your apps in
+  containers and not directly on the server. On Docker or K3s, list the one address of the proxy if you can:
   a pod network such as `10.42.0.0/16` trusts every pod in it.
 - The proxy must remove this header from what the visitor sends and write its
   own. Tailscale Serve does this by itself. With nginx, Caddy or Traefik it
@@ -431,53 +438,91 @@ Notes:
 - The mirror uses the bucket's AWS profile. Mirror state lives in
   `server-mirrors/` next to `server.json`.
 
-## Using the web server with S3 apps
+## Apps
 
-`sluice-server` also answers the S3 API, by default at `127.0.0.1:9000`
-(`--s3-listen` chooses another address). Each drive in `server.json` is one
-bucket, named by its `bucket` field; an object key is the file's path on the
-drive. People use the web page and never see the word bucket; apps use any
-S3 SDK or tool. Requests need no keys yet:
+An app keeps its files on one of your network drives with any S3 SDK, as it
+would in a cloud bucket. Each app has its own key and its own folder. It never
+sees the files of people, of other apps or the rest of the drive. Without a
+key, the S3 port (9000) answers nothing.
 
-```sh
-aws s3 ls s3://<bucket>/ --endpoint-url http://127.0.0.1:9000 --no-sign-request
-rclone lsf ":s3,provider=Other,endpoint='http://127.0.0.1:9000',env_auth=false:<bucket>"
+To add an app:
+
+1. Open **Settings** as an admin and press **Add an app…** under **Apps**.
+2. Give it a name (3 to 32 small letters, numbers or dashes) and choose a
+   drive that Sluice can change. The drive does not have to be open for people.
+   Drives that are closed for people come first in the list.
+3. Copy the endpoint, the bucket, the access key and the secret key into the
+   app. The secret key is shown only once.
+
+The files are in the folder `Apps/<name>` on that drive. The app sees the
+folder as one bucket with its own name. Admins see it under **Apps** in
+**All files**. In **Settings** an admin can also set the largest file and the
+space of an app, give it a new key (the old one stops at once), or remove it.
+Removing an app keeps its files.
+
+In the SDK, set the endpoint, any region, and **path-style** addresses:
+
+```js
+const s3 = new S3Client({
+  endpoint: 'http://sluice:9000',
+  region: 'us-east-1',
+  forcePathStyle: true,
+  credentials: { accessKeyId: process.env.SLUICE_KEY, secretAccessKey: process.env.SLUICE_SECRET },
+})
+await s3.send(new PutObjectCommand({ Bucket: 'photo-app', Key: 'a/b.txt', Body: 'hello' }))
 ```
 
-The S3 port answers only the server itself and the addresses in `admin_from`,
-so list the computers that run your apps there (they are then admins in the
-web page too). Apps may send requests without keys, or signed with any keys:
-Sluice does not check signatures. Shared read-only drives refuse
-writes.
+```python
+s3 = boto3.client("s3", endpoint_url="http://sluice:9000", region_name="us-east-1",
+                  config=Config(s3={"addressing_style": "path"}))
+```
 
-What works: list buckets, list objects (versions 1 and 2, with `/` as the
-only delimiter), head, get (with byte ranges), put (also `aws-chunked`
-bodies and `Content-MD5`), copy (also between drives), delete, delete many,
-and multipart uploads (also part copies). It was checked with the AWS CLI
-(with and without keys) and rclone (`sync` and `check`).
+```sh
+aws s3 ls s3://photo-app/ --endpoint-url http://sluice:9000
+```
 
-How a drive differs from a cloud bucket:
+Sluice checks every request with AWS Signature Version 4, also signed links
+(up to 7 days) and signed uploads in chunks. The clock of the app and of the
+server may differ by at most 15 minutes. It was checked with the AWS CLI, the
+AWS SDK for Rust and rclone.
 
-- A deleted or replaced file goes to the drive's Trash, as it does from the
-  web page, and stays there for 30 days. So deletes and overwrites through
-  S3 still use space on the drive for 30 days.
-- A key is a path on the drive, so `a/b.txt` and a file `a` cannot both
-  exist; Sluice answers `409 XSluiceNameInUse`. A key ending in `/` makes a
-  folder. Folders stay after their last file is deleted, because people use
-  them on the web page too.
-- Sluice keeps each file's S3 ETag and `x-amz-meta-*` metadata in an
-  extended attribute of the file. On a Mac that works on APFS and Mac OS
-  Extended drives only; on exFAT, FAT and network drives the metadata is not
-  kept and the ETag is a stand-in (it ends in `-1`). Linux needs a file
-  system with user extended attributes; Windows keeps them on NTFS.
-- A full drive answers `507 XSluiceDriveFull`.
-- Unfinished multipart uploads wait in `.sluice/multipart` on the drive
-  until the app completes or aborts them.
-- Sluice keeps no tags: a tag request gets an empty list. ACLs, versions,
-  object lock and bucket settings answer `NotImplemented`.
-- S3 apps never see Sluice's own files (the Trash, unfinished uploads, the
-  drive id) or the drive's system folders such as `.fseventsd` or
-  `System Volume Information`.
+**Keep apps apart from the drive.** Sluice can protect only what goes through
+Sluice. An app that can open the network drive itself, because it runs directly
+on the server, can read everything on it. Run apps in containers that do not
+have the drive. The keys are in `apps.json` next to `server.json`, which only
+the user of Sluice can read. Traffic on port 9000 is not encrypted: keep it on
+your own network or VPN.
+
+What works: list buckets, list objects (versions 1 and 2, with `/` as the only
+delimiter), head, get (with byte ranges), put, copy, delete, delete many,
+multipart uploads (also part copies), signed links, `x-amz-meta-*` metadata,
+and `Content-Type`, `Cache-Control`, `Content-Disposition`, `Content-Encoding`,
+`Content-Language` and `Expires`.
+
+How a folder differs from a cloud bucket:
+
+- A delete or an overwrite through S3 is final, as in a cloud bucket. It does
+  not go to the Trash.
+- A key is a path, so `a/b.txt` and a file `a` cannot both exist; Sluice
+  answers `409 XSluiceNameInUse`. A key ending in `/` makes a folder. A folder
+  goes away with its last object.
+- The limits answer `400 EntityTooLarge` and `403 QuotaExceeded`. An app with a
+  limit must send `Content-Length`, which SDKs do. A full drive answers
+  `507 XSluiceDriveFull`.
+- While the drive is not connected, Sluice answers `503 ServiceUnavailable`,
+  and SDKs try again.
+- Unfinished multipart uploads count for the space. They are removed after 7
+  days, when the app starts a new one.
+- Sluice keeps the metadata and the ETag of an object in an extended attribute
+  of the file, or in `.sluice/notes` in the folder of the app when the drive
+  has no attributes, such as NFS. A file that is put there in another way has a
+  stand-in ETag that ends in `-1`. A mirror does not copy this metadata.
+- A mirror of the drive copies the files of apps too, but leaves out names that
+  look like temporary or system files, such as `.git`, `node_modules`, names
+  that end in `.tmp` or `.part`, and names of exactly 8 hexadecimal letters.
+- Writes with a condition (`If-Match`, `If-None-Match`) answer
+  `NotImplemented`, and so do ACLs, versions, object lock, bucket settings and
+  keys for encryption. Sluice keeps no tags: a tag request gets an empty list.
 
 ## Principles
 
@@ -515,11 +560,9 @@ cargo run -p sluice-server -- --web web/dist/web --listen 127.0.0.1:8080
 The server lists every drive of its machine. To share one, open the page on
 the server itself (or from an address in `admin_from`), click the drive,
 choose **Read only** or **Read and write**, and press **Share this drive**.
-It opens at once, and S3 tools see it as a bucket named after the drive.
+It opens at once for the admins.
 The **Sharing** button on a shared drive changes the access or stops
-sharing; a mirrored drive must have its mirror stopped first. Every
-admin, and every S3 tool on an admin computer, can use a shared drive, so
-think twice before you share the system disk.
+sharing; a mirrored drive must have its mirror stopped first.
 
 The shared drives are saved in `server.json` in the Sluice settings folder
 (`--config` names another file). You can also edit the file by hand and
@@ -528,13 +571,13 @@ restart the server:
 ```json
 {
   "shared_drives": [
-    { "path": "/Volumes/Photos", "bucket": "photos", "access": "read-write" }
+    { "path": "/Volumes/Photos", "access": "read-write" }
   ]
 }
 ```
 
 `access` is `read-only` or `read-write`. The server refuses to start when
-the file is not valid or a bucket name breaks the S3 naming rules.
+the file is not valid.
 
 Three more settings choose where the server listens, so it needs no
 command-line options:
