@@ -21,7 +21,8 @@ impl TransferStart {
         request: &TransferRequest,
     ) -> Result<TransferWork, BrowseError> {
         let transfer = Transfer::plan(&self.origins, &self.target, library, request)?;
-        let bytes = self.new_bytes(&transfer);
+        let (largest, bytes) = self.new_bytes(&transfer);
+        self.rule.check_file(&self.target, largest)?;
         Ok(TransferWork {
             held: self.rule.hold(&self.target, bytes)?,
             origins: self.origins,
@@ -32,10 +33,10 @@ impl TransferStart {
         })
     }
 
-    fn new_bytes(&self, transfer: &Transfer) -> u64 {
+    fn new_bytes(&self, transfer: &Transfer) -> (u64, u64) {
         match self.stays_in_vault(transfer.action) {
-            true => 0,
-            false => transfer.size(),
+            true => (0, 0),
+            false => (transfer.largest(), transfer.size()),
         }
     }
 

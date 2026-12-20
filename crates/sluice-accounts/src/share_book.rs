@@ -60,7 +60,16 @@ impl ShareBook {
             .collect()
     }
 
+    pub fn make_way(&mut self, from: Option<&SharePlace>, to: &SharePlace) {
+        self.shares.retain(|share| {
+            let comes_along = from.is_some_and(|from| from.holds(&share.place));
+            comes_along || !to.may_hold(&share.place)
+        });
+    }
+
     pub fn moved(&mut self, from: &SharePlace, to: &SharePlace) {
+        self.make_way(Some(from), to);
+        self.make_way(Some(from), from);
         let label = self.free_label(to);
         self.shares.iter_mut().for_each(|share| {
             let label = (share.place == *from).then(|| label.clone());
@@ -73,7 +82,11 @@ impl ShareBook {
     }
 
     pub fn gone(&mut self, place: &SharePlace) {
-        self.shares.retain(|share| !place.holds(&share.place));
+        self.shares.retain(|share| !place.may_hold(&share.place));
+    }
+
+    pub fn close_drive(&mut self, drive: &str) {
+        self.shares.retain(|share| share.place.drive != drive);
     }
 
     pub fn forget(&mut self, name: &str) {

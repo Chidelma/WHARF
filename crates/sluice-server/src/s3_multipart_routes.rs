@@ -93,6 +93,7 @@ impl S3MultipartRoutes {
 
     async fn complete(call: ObjectCall) -> Answer {
         let root = call.writable_root()?;
+        call.end_lost_shares().await?;
         let upload = call.text(Self::UPLOAD_ID);
         Self::check_upload(&root, &upload, &call.key)?;
         let (bucket, key) = (call.bucket.clone(), call.key.clone());

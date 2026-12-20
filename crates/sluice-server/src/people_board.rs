@@ -27,9 +27,13 @@ impl PeopleBoard {
         name: &str,
         password: &str,
         drives: &[PathBuf],
+        known: &[PathBuf],
     ) -> Result<String, BrowseError> {
         self.accounts
-            .create(name, password, &|name| VaultFolder::make_new(drives, name))
+            .create(name, password, &|name| {
+                VaultFolder::check_unused(known, name)?;
+                VaultFolder::make_new(drives, name)
+            })
             .inspect_err(|error| Self::undo(error, drives, name))
             .map_err(BrowseError::from)
     }

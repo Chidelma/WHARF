@@ -18,7 +18,6 @@ impl VaultFolder {
     }
 
     pub fn make_new(drives: &[PathBuf], person: &str) -> Result<(), AccountError> {
-        Self::check_unused(drives, person)?;
         drives
             .iter()
             .try_for_each(|drive| Self::open(drive, person))
@@ -40,7 +39,7 @@ impl VaultFolder {
             .for_each(|drive| drop(fs::remove_dir(Self::of(drive, person))));
     }
 
-    fn check_unused(drives: &[PathBuf], person: &str) -> Result<(), AccountError> {
+    pub fn check_unused(drives: &[PathBuf], person: &str) -> Result<(), AccountError> {
         let used = drives
             .iter()
             .any(|drive| Self::of(drive, person).symlink_metadata().is_ok());

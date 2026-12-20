@@ -73,7 +73,8 @@ impl DriveCatalog {
         self.check_joining()?;
         let drives = self.setup().drives;
         self.check_all_connected(&drives)?;
-        self.people.join(name, password, &drives)
+        self.people
+            .join(name, password, &drives, &self.known_drives())
     }
 
     pub fn network_visitor(&self, name: &str) -> Result<Visitor, BrowseError> {
@@ -164,9 +165,16 @@ impl DriveCatalog {
     }
 
     pub fn share_keeper(&self) -> ShareKeeper {
-        let drives = self.setup().drives.into_iter();
+        let drives = self.known_drives().into_iter();
         let drives = drives.map(|drive| (DriveKey::of(&drive), drive)).collect();
         ShareKeeper::new(self.people(), drives)
+    }
+
+    fn known_drives(&self) -> Vec<PathBuf> {
+        let shared = self.buckets().into_iter().map(|drive| drive.path);
+        let mut drives = self.setup().drives;
+        drives.extend(shared);
+        drives
     }
 
     pub fn share(&self, volume: &Volume, access: DriveAccess) -> Result<(), BrowseError> {

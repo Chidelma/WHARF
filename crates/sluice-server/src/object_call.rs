@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::body::{Body, to_bytes};
@@ -6,7 +7,7 @@ use axum::extract::Request;
 use axum::http::HeaderMap;
 use sluice_files::DriveRoot;
 
-use crate::{S3Error, ServerState, SharedDrive};
+use crate::{S3Blocking, S3Error, ServerState, ShareKeeper, SharedDrive};
 
 pub struct ObjectCall {
     pub state: Arc<ServerState>,
@@ -38,6 +39,21 @@ impl ObjectCall {
     pub fn writable_root(&self) -> Result<DriveRoot, S3Error> {
         let drive = self.state.catalog().writable_bucket(&self.bucket)?;
         Ok(DriveRoot::open(&drive.path)?)
+    }
+
+    pub fn end_lost_shares(&self) -> impl Future<Output = Result<(), S3Error>> + use<> {
+        let found = self.share_target();
+        async move {
+            let (keeper, path) = found?;
+            S3Blocking::run(move || Ok(keeper.new_at(&path)?)).await
+        }
+    }
+
+    fn share_target(&self) -> Result<(ShareKeeper, PathBuf), S3Error> {
+        let catalog = self.state.catalog();
+        let drive = catalog.writable_bucket(&self.bucket)?;
+        let path = drive.path.join(self.key.trim_matches('/'));
+        Ok((catalog.share_keeper(), path))
     }
 
     pub fn into_body(self) -> Body {

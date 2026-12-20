@@ -35,13 +35,13 @@ impl DriveRoot {
         let (parent, name) = Self::split(path)?;
         let folder = self.folder(parent)?;
         fs::symlink_metadata(folder.join(name))?;
-        Ok(Self::item_path(folder, parent, name))
+        Ok(self.item_path(folder, parent, name))
     }
 
     pub fn new_item(&self, folder: &str, name: &str) -> Result<ItemPath, FileError> {
         let name = ItemName::check(name)?;
         let parent = self.folder(folder)?;
-        Ok(Self::item_path(parent, folder, name))
+        Ok(self.item_path(parent, folder, name))
     }
 
     pub fn path_of(&self, path: &str) -> Result<PathBuf, FileError> {
@@ -54,8 +54,9 @@ impl DriveRoot {
             .unwrap_or_default()
     }
 
-    fn item_path(parent: PathBuf, folder: &str, name: &str) -> ItemPath {
+    fn item_path(&self, parent: PathBuf, folder: &str, name: &str) -> ItemPath {
         ItemPath {
+            root: self.real.clone(),
             parent,
             name: name.to_string(),
             relative: Self::relative_join(folder, name),

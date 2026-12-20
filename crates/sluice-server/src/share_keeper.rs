@@ -1,3 +1,4 @@
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -16,34 +17,68 @@ impl ShareKeeper {
         Self { people, drives }
     }
 
+    pub fn make_way(&self, from: Option<&Path>, to: &Path) -> Result<(), BrowseError> {
+        let from = from.and_then(|from| self.place_of(from));
+        let to = self.place_of(to);
+        self.change(|book| {
+            to.iter()
+                .for_each(|place| book.make_way(from.as_ref(), place));
+        })
+    }
+
+    pub fn make_way_when_free(&self, from: &Path, to: &Path) -> Result<(), BrowseError> {
+        match Self::is_missing(to) {
+            true => self.make_way(Some(from), to),
+            false => Ok(()),
+        }
+    }
+
     pub fn moved(&self, from: &Path, to: &Path) -> Result<(), BrowseError> {
-        let (from, to) = (self.place_of(from), self.place_of(to));
-        self.change(|book| Self::move_shares(book, from, to))
+        match (self.place_of(from), self.place_of(to)) {
+            (Some(from), Some(to)) if from.owner == to.owner => {
+                self.change(|book| book.moved(&from, &to))
+            }
+            _ => self.gone(from),
+        }
     }
 
     pub fn new_at(&self, path: &Path) -> Result<(), BrowseError> {
-        match path.exists() {
-            true => Ok(()),
-            false => self.gone(path),
-        }
+        let missing = path.ancestors().take_while(|path| Self::is_missing(path));
+        missing
+            .last()
+            .filter(|top| self.is_in_vault(top))
+            .map_or(Ok(()), |top| self.gone(top))
     }
 
     pub fn gone(&self, path: &Path) -> Result<(), BrowseError> {
         let place = self.place_of(path);
-        self.change(|book| place.iter().for_each(|place| book.gone(place)))
+        let drives = self.drives_under(path);
+        self.change(|book| {
+            place.iter().for_each(|place| book.gone(place));
+            drives.iter().for_each(|drive| book.close_drive(drive));
+        })
+    }
+
+    fn is_missing(path: &Path) -> bool {
+        path.symlink_metadata()
+            .is_err_and(|error| error.kind() == ErrorKind::NotFound)
+    }
+
+    fn is_in_vault(&self, path: &Path) -> bool {
+        self.place_of(path)
+            .is_some_and(|place| !place.path.is_empty())
+    }
+
+    fn drives_under(&self, path: &Path) -> Vec<String> {
+        self.drives
+            .iter()
+            .filter(|(_, root)| VaultFolder::on_drive(root).starts_with(path))
+            .map(|(drive, _)| drive.clone())
+            .collect()
     }
 
     fn change(&self, change: impl FnOnce(&mut ShareBook)) -> Result<(), BrowseError> {
         Ok(self.people.shares().change(change)?)
-    }
-
-    fn move_shares(book: &mut ShareBook, from: Option<SharePlace>, to: Option<SharePlace>) {
-        let same_owner = from.as_ref().map(|place| &place.owner) == to.as_ref().map(|to| &to.owner);
-        match (from, to.filter(|_| same_owner)) {
-            (Some(from), Some(to)) => book.moved(&from, &to),
-            (Some(from), None) => book.gone(&from),
-            (None, _) => {}
-        }
     }
 
     fn place_of(&self, path: &Path) -> Option<SharePlace> {

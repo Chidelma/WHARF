@@ -9,9 +9,9 @@ pub struct DiskSource;
 impl DiskSource {
     const CHUNK_BYTES: usize = 1024 * 1024;
 
-    fn size_with(path: &Path, metadata: &fs::Metadata) -> u64 {
+    fn size_with(path: &Path, metadata: &fs::Metadata, join: fn(u64, u64) -> u64) -> u64 {
         match metadata.is_dir() {
-            true => Self::folder_size(path),
+            true => Self::folder_size(path, join),
             false => Self::file_size(metadata),
         }
     }
@@ -23,9 +23,11 @@ impl DiskSource {
         }
     }
 
-    fn folder_size(path: &Path) -> u64 {
+    fn folder_size(path: &Path, join: fn(u64, u64) -> u64) -> u64 {
         let entries = fs::read_dir(path).into_iter().flatten().flatten();
-        entries.map(|entry| Self.size_of(&entry.path())).sum()
+        entries
+            .map(|entry| Self.measure(&entry.path(), join))
+            .fold(0, join)
     }
 
     fn copy_folder(
@@ -54,9 +56,9 @@ impl DiskSource {
 }
 
 impl CopySource for DiskSource {
-    fn size_of(&self, path: &Path) -> u64 {
+    fn measure(&self, path: &Path, join: fn(u64, u64) -> u64) -> u64 {
         fs::symlink_metadata(path)
-            .map(|metadata| Self::size_with(path, &metadata))
+            .map(|metadata| Self::size_with(path, &metadata, join))
             .unwrap_or(0)
     }
 

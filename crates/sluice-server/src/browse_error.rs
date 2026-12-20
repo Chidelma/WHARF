@@ -32,6 +32,8 @@ pub enum BrowseError {
     Clash(Vec<String>),
     #[error("a folder cannot go inside itself")]
     IntoItself,
+    #[error("this would replace the folder that the item is in")]
+    HoldsItem,
     #[error("the action was cancelled")]
     Cancelled,
     #[error("this job does not exist")]
@@ -106,6 +108,7 @@ impl BrowseError {
             | Self::WrongHash
             | Self::BadName
             | Self::IntoItself
+            | Self::HoldsItem
             | Self::BadSetting(_) => StatusCode::BAD_REQUEST,
             Self::Unopened(_) => StatusCode::UNPROCESSABLE_ENTITY,
             Self::NotLocal | Self::JoinThroughNetwork | Self::NotYours(_) | Self::ViewOnly => {
@@ -172,6 +175,7 @@ impl From<FileError> for BrowseError {
             FileError::NotAFolder => Self::NotAFolder,
             FileError::Clash { names } => Self::Clash(names),
             FileError::IntoItself => Self::IntoItself,
+            FileError::HoldsItem => Self::HoldsItem,
             FileError::Cancelled => Self::Cancelled,
             FileError::WrongOffset { offset } => Self::WrongOffset(offset),
             FileError::TooLong => Self::TooLong,

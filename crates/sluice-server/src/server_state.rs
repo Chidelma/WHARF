@@ -272,25 +272,34 @@ impl ServerState {
         ];
         match quiet.contains(&true) {
             true => Ok(BucketRoutes::quiet_watch()),
-            false => Self::drive_watch(&state, &visitor, &id, &query.path),
+            false => Self::drive_watch(&state, visitor, id, query.path),
         }
     }
 
     fn drive_watch(
-        state: &ServerState,
-        visitor: &Visitor,
-        id: &str,
-        path: &str,
+        state: &Arc<Self>,
+        visitor: Visitor,
+        id: String,
+        path: String,
     ) -> Result<Response, BrowseError> {
-        let spot = Places::new(&state.catalog, visitor).read(id, path)?;
+        let spot = Places::new(&state.catalog, &visitor).read(&id, &path)?;
+        let (state, shown) = (Arc::clone(state), path.clone());
+        let allowed = move || {
+            let places = Places::new(&state.catalog, &visitor);
+            places.read(&id, &path).is_ok()
+        };
         match ArchivePlace::find(&spot.root, &spot.path)? {
             Some(_) => Ok(BucketRoutes::quiet_watch()),
-            None => Self::folder_watch(&spot, path),
+            None => Self::folder_watch(&spot, &shown, Box::new(allowed)),
         }
     }
 
-    fn folder_watch(spot: &Spot, path: &str) -> Result<Response, BrowseError> {
+    fn folder_watch(
+        spot: &Spot,
+        path: &str,
+        allowed: Box<dyn Fn() -> bool + Send>,
+    ) -> Result<Response, BrowseError> {
         let folder = DriveFolder::resolve(&spot.root, &spot.path)?;
-        Ok(FolderEvents::stream(&folder, path)?.into_response())
+        Ok(FolderEvents::stream(&folder, path, allowed)?.into_response())
     }
 }

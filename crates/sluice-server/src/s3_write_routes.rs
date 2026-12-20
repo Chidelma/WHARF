@@ -34,6 +34,7 @@ impl S3WriteRoutes {
 
     pub async fn put(call: ObjectCall) -> Answer {
         Self::supported(&call)?;
+        call.end_lost_shares().await?;
         let part = call.has(Self::PART_NUMBER) && call.has(Self::UPLOAD_ID);
         let copy = call.headers().contains_key(CopySource::HEADER);
         let folder = S3Key::is_folder(&call.key);
@@ -58,7 +59,15 @@ impl S3WriteRoutes {
         let root = DriveRoot::open(&drive.path)?;
         let request = DeleteRequest::parse(&ObjectCall::xml_text(body).await?)?;
         let now = Clock::now_seconds();
-        let xml = S3Blocking::run(move || Ok(Self::deleted_xml(&root, &request, now))).await?;
+        let keeper = state.catalog().share_keeper();
+        let xml = S3Blocking::run(move || {
+            let xml = Self::deleted_xml(&root, &request, now);
+            request.objects.iter().try_for_each(|target| {
+                keeper.new_at(&drive.path.join(target.key.trim_matches('/')))
+            })?;
+            Ok(xml)
+        })
+        .await?;
         Ok(S3Answers::xml(xml))
     }
 
@@ -171,6 +180,7 @@ impl S3WriteRoutes {
         let key = call.key.clone();
         let now = Clock::now_seconds();
         S3Blocking::run(move || S3Deleter::delete(&root, &key, now)).await?;
+        call.end_lost_shares().await?;
         Ok(S3Answers::no_content())
     }
 

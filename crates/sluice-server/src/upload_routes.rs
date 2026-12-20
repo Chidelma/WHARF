@@ -4,7 +4,7 @@ use axum::body::{Body, BodyDataStream, Bytes};
 use axum::extract::{Path, Query, State};
 use axum::{Extension, Json};
 use futures_util::StreamExt;
-use sluice_files::{ClashRule, DriveRoot, FileError, UploadFile, UploadStart};
+use sluice_files::{ClashRule, DriveRoot, FileError, ItemName, UploadFile, UploadStart};
 
 use crate::{
     BlockingWork, BrowseError, Clock, Job, PathsAnswer, Places, ServerState, SpaceHold, SpaceRule,
@@ -47,7 +47,7 @@ impl UploadRoutes {
         let title = format!("Uploading {}", query.name);
         Self::check_version(&id, &query.path, clash)?;
         let (spot, start) = Self::place(&state, &visitor, &id, query.start())?;
-        let rule = state.space_rule();
+        let (rule, counted) = (state.space_rule(), spot.clone());
         let keeper = state.catalog().share_keeper();
         let (upload, held) = BlockingWork::run(move || {
             keeper.new_at(&spot.full().join(&start.name))?;
@@ -60,7 +60,13 @@ impl UploadRoutes {
         job.progress.add_done(upload.offset());
         let received = Self::receive(&upload, &job, offset, body.into_data_stream()).await;
         let placed = Self::placed(upload, received, clash).await;
-        Self::settle(held, placed.is_ok());
+        let done = placed.is_ok();
+        let rule = state.space_rule();
+        BlockingWork::run(move || {
+            Self::settle(held, done, &rule, &counted);
+            Ok(())
+        })
+        .await?;
         job.finish(placed.as_ref().map(|_| 1).map_err(Self::file_error));
         Ok(Json(PathsAnswer {
             paths: placed?.into_iter().collect(),
@@ -150,6 +156,7 @@ impl UploadRoutes {
         id: &str,
         start: UploadStart,
     ) -> Result<(Spot, UploadStart), BrowseError> {
+        ItemName::check(&start.name)?;
         let places = Places::new(state.catalog(), visitor);
         let (spot, name) = places.upload(id, &start.path, &start.name)?;
         let path = spot.path.clone();
@@ -181,9 +188,13 @@ impl UploadRoutes {
         Ok((upload, held))
     }
 
-    fn settle(held: Option<SpaceHold>, placed: bool) {
-        held.filter(|_| placed)
-            .into_iter()
-            .for_each(SpaceHold::keep);
+    fn settle(held: Option<SpaceHold>, placed: bool, rule: &SpaceRule, spot: &Spot) {
+        match placed {
+            true => held.into_iter().for_each(SpaceHold::keep),
+            false => {
+                drop(held);
+                rule.count_again(spot);
+            }
+        }
     }
 }

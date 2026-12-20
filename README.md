@@ -202,12 +202,15 @@ with your name and what they may do.
 - **Can edit** on a folder: also add, change, rename and delete what is inside.
   On a single file: upload a new version of it. The shared item itself can only
   be renamed, moved or deleted by its owner.
-- What others delete or replace goes to the Trash of the owner.
+- What others delete, replace or move out of a shared folder goes to the Trash
+  of the owner.
 - When two people share items with the same name, the second one shows a
   number, such as `plan 2.txt`.
 - Sharing ends when you choose **No access**, when the item is deleted or
   replaced by another item, or when your account is removed. It goes along when
-  you rename or move the item.
+  you rename or move the item. Names that differ only in capital letters or in
+  the way accents are written count as one name here, because many network
+  drives treat them so.
 - The server checks the right at every action. Who shares what is in
   `shares.json` next to `server.json`; back it up too.
 
@@ -217,7 +220,9 @@ In **Settings** an admin sets the **largest file** and the **space per person
 on each drive**. An empty field means no limit.
 
 - Everything in a person's folder counts, also the files that others add to a
-  folder they share, and the Trash. **Empty the Trash…** makes room at once.
+  folder they share, uploads that were not finished, and the Trash. **Empty the
+  Trash…** makes room at once. It also removes unfinished uploads that are more
+  than a day old.
 - A new limit stops new files only. Files that are there already stay, also
   when they are over the limit.
 - The limits do not count for admins in **All files**, for S3 apps and for

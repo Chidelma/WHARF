@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use sluice_accounts::ShareLevel;
+use sluice_files::{DriveRoot, ItemPath};
 
 use crate::{BrowseError, CrossNames, DriveFolder};
 
@@ -54,8 +55,17 @@ impl Spot {
         CrossNames::join(&self.label, rest.trim_start_matches('/'))
     }
 
+    pub fn is_shared(&self) -> bool {
+        !self.base.is_empty()
+    }
+
+    pub fn is_item(&self, item: &ItemPath) -> bool {
+        let root = DriveRoot::open(&self.root);
+        self.path == item.relative && root.is_ok_and(|root| root.real() == item.root)
+    }
+
     pub fn is_top(&self) -> bool {
-        !self.base.is_empty() && self.path == self.base
+        self.is_shared() && self.path == self.base
     }
 
     pub fn folder_of(&self) -> (Self, String) {

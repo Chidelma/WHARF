@@ -230,7 +230,15 @@ admins) and gives a `Spot`: the real path, the right (view or edit) and whose
 room it counts for. Every file route starts there, so no route has a check of
 its own. Shares are in `shares.json`, per drive and owner. `ShareKeeper` ends
 the share of a path before a job puts another item there, and moves it along
-with a rename or a move.
+with a rename or a move. It works on every drive that Sluice knows, also while
+the drive is closed for people, and S3 apps use it too. When two names may be
+one name on some drives (capital letters, accents), it ends the share: a share
+that ends too early is better than a private file that is shared by accident.
+
+`TransferRunner` never writes over an item without a copy in the Trash. It
+looks at the target again right before it places the item, and stops with a
+clash when something new is there. An item that leaves a shared folder is
+copied, and the original goes to the Trash of its owner.
 
 `SpaceRule` checks the limits before an upload or a copy starts, and refuses
 with `413` (file too large) or `507` (no room). `SpaceBook` counts the owner's

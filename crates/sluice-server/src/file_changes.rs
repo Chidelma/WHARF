@@ -1,8 +1,11 @@
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
+use std::time::SystemTime;
 
-use sluice_files::{DriveRoot, FileError, ItemName, ItemPath, TrashBin, TrashRecord};
+use sluice_files::{
+    DriveRoot, FileError, ItemName, ItemPath, TrashBin, TrashRecord, UnfinishedWork,
+};
 
 use crate::{BrowseError, Clock};
 
@@ -25,7 +28,11 @@ impl FileChanges {
         Ok(drive.relative_of(&target))
     }
 
-    pub fn trash(root: &Path, paths: &[String]) -> Result<Vec<String>, BrowseError> {
+    pub fn trash(
+        root: &Path,
+        paths: &[String],
+        leave: &dyn Fn(&Path) -> Result<(), BrowseError>,
+    ) -> Result<Vec<String>, BrowseError> {
         let drive = DriveRoot::open(root)?;
         let bin = TrashBin::open(&drive);
         let now = Clock::now_seconds();
@@ -36,8 +43,11 @@ impl FileChanges {
             .collect::<Result<Vec<_>, _>>()?;
         let records = items
             .iter()
-            .map(|item| bin.put(item, now))
-            .collect::<Result<Vec<_>, _>>()?;
+            .map(|item| {
+                leave(&root.join(&item.relative))?;
+                Ok(bin.put(item, now)?)
+            })
+            .collect::<Result<Vec<_>, BrowseError>>()?;
         Ok(records.into_iter().map(|record| record.path).collect())
     }
 
@@ -53,7 +63,9 @@ impl FileChanges {
 
     pub fn empty_trash(root: &Path) -> Result<usize, BrowseError> {
         let drive = DriveRoot::open(root)?;
-        Ok(TrashBin::open(&drive).clear()?)
+        let count = TrashBin::open(&drive).clear()?;
+        UnfinishedWork::remove_old(drive.real(), SystemTime::now())?;
+        Ok(count)
     }
 
     fn clash_when_exists(made: std::io::Result<()>, item: &ItemPath) -> Result<(), BrowseError> {

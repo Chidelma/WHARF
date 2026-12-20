@@ -13,7 +13,8 @@ use sha2::{Digest, Sha256};
 use sluice_accounts::{AccountStore, ShareStore};
 use sluice_server::{
     DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeopleLimits, PeopleSetup,
-    ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
+    S3App, ServerConfig, ServerOptions, ServerState, ShareKeeper, SharedDrive, VaultKey,
+    VolumeSource, WebApp,
 };
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -190,6 +191,20 @@ impl Fixture {
             self.key()
         );
         self.ask(cookie, "PUT", &path, text.to_string()).await
+    }
+
+    async fn ask_as_app(&self, method: &str, key: &str, text: &str) -> StatusCode {
+        let address = "127.0.0.1:9000".parse().unwrap();
+        let app = S3App::router(address, &[], Arc::clone(&self.state));
+        let mut request = Request::builder()
+            .method(method)
+            .uri(format!("/photos/Vaults/{key}"))
+            .header("host", "localhost:9000")
+            .body(Body::from(text.to_string()))
+            .unwrap();
+        let peer: SocketAddr = "127.0.0.1:50000".parse().unwrap();
+        request.extensions_mut().insert(ConnectInfo(peer));
+        app.oneshot(request).await.unwrap().status()
     }
 
     async fn settled(&self, name: &str) {
@@ -754,4 +769,146 @@ async fn a_drive_that_is_closed_for_people_disappears() {
     let path = format!("/api/drives/mine-{}/items?path=", DriveKey::of(other));
     let (status, _) = fixture.get(&bea, &path).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+async fn moved_out_by_the_editor() -> (Fixture, String, String) {
+    let (fixture, ada, bea) = Fixture::two_people("edit").await;
+    let body = json!({
+        "action": "move",
+        "from": format!("shared-{}", fixture.key()),
+        "paths": ["Trip/plan.txt"],
+        "to": ""
+    });
+    let (status, _) = fixture.post(&bea, &fixture.mine("transfer"), body).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    fixture.settled("Bea").await;
+    (fixture, ada, bea)
+}
+
+#[tokio::test]
+async fn what_an_editor_moves_out_stays_in_the_trash_of_the_owner() {
+    let (fixture, ada, _) = moved_out_by_the_editor().await;
+    let (_, trash) = fixture.get(&ada, &fixture.mine("trash")).await;
+    assert_eq!(trash[0]["path"], "Docs/Trip/plan.txt");
+}
+
+#[tokio::test]
+async fn what_an_editor_moves_out_arrives_in_my_files() {
+    let (fixture, _, _) = moved_out_by_the_editor().await;
+    let text = fs::read_to_string(fixture.file("Bea/plan.txt")).unwrap();
+    assert_eq!(text, "the plan");
+}
+
+#[tokio::test]
+async fn two_items_with_one_name_never_write_over_each_other() {
+    let (fixture, _, bea) = Fixture::two_people("edit").await;
+    fixture.write("Ada/Docs/Trip/a/x.txt", "first");
+    fixture.write("Ada/Docs/Trip/b/x.txt", "second");
+    fixture.write("Ada/Docs/Trip/c/other.txt", "other");
+    let body =
+        json!({ "action": "move", "paths": ["Trip/a/x.txt", "Trip/b/x.txt"], "to": "Trip/c" });
+    let (status, _) = fixture.post(&bea, &fixture.shared("transfer"), body).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+}
+
+async fn asked_for(name: &str) -> (StatusCode, Value) {
+    let (fixture, _, bea) = Fixture::two_people("edit").await;
+    let body = json!({ "path": "", "name": name, "size": 1, "sha256": "0".repeat(64) });
+    let path = fixture.shared("uploads/check");
+    fixture.post(&bea, &path, body).await
+}
+
+#[tokio::test]
+async fn an_editor_cannot_find_out_which_private_files_exist() {
+    let there = asked_for("Trip/../private.txt").await;
+    let missing = asked_for("Trip/../nothing.txt").await;
+    assert_eq!(there, missing);
+}
+
+#[tokio::test]
+async fn a_folder_deleted_with_an_item_inside_it_is_not_shared_any_more() {
+    let (fixture, ada, bea) = Fixture::two_people("view").await;
+    let body = json!({ "paths": ["Docs/Trip", "Docs/Trip/plan.txt"] });
+    fixture.post(&ada, &fixture.mine("trash"), body).await;
+    fixture.write("Ada/Docs/Trip/secret.txt", "only for Ada");
+    let (status, _) = fixture.get(&bea, &fixture.shared("items?path=Trip")).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn an_item_that_comes_back_does_not_take_over_an_old_share() {
+    let (fixture, ada, bea) = Fixture::two_people("view").await;
+    let trash = fixture.mine("trash");
+    let private = json!({ "paths": ["Docs/private.txt"] });
+    fixture.post(&ada, &trash, private).await;
+    fixture.write("Ada/Docs/private.txt", "for Bea");
+    let chosen = json!({ "Bea": "view" });
+    fixture.share(&ada, "Docs/private.txt", chosen).await;
+    fs::remove_file(fixture.file("Ada/Docs/private.txt")).unwrap();
+    let (_, records) = fixture.get(&ada, &trash).await;
+    let body = json!({ "ids": [records[0]["id"]] });
+    let (status, _) = fixture.post(&ada, &fixture.mine("restore"), body).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, shared) = fixture.get(&bea, &fixture.shared("items")).await;
+    assert_eq!(names(&shared), ["Trip"]);
+}
+
+#[tokio::test]
+async fn a_broken_upload_counts_as_used_room() {
+    let fixture = Fixture::with_limits(None, Some(1000));
+    let ada = fixture.join("Ada").await;
+    let hash = "0".repeat(64);
+    let path = fixture.mine(&format!(
+        "uploads?path=&name=big.bin&size=900&sha256={hash}&offset=0&clash=ask"
+    ));
+    fixture.ask(&ada, "PUT", &path, "x".repeat(899)).await;
+    let (_, space) = fixture.get(&ada, &fixture.mine("space")).await;
+    assert_eq!(space["used_bytes"], 899);
+}
+
+#[tokio::test]
+async fn a_copy_of_a_file_over_the_limit_is_refused() {
+    let fixture = Fixture::with_limits(Some(10), None);
+    let ada = fixture.join("Ada").await;
+    fixture.write("Ada/big.txt", "more than ten bytes");
+    fs::create_dir(fixture.file("Ada/Docs")).unwrap();
+    let body = json!({ "action": "copy", "paths": ["big.txt"], "to": "Docs" });
+    let (status, _) = fixture.post(&ada, &fixture.mine("transfer"), body).await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+}
+
+#[tokio::test]
+async fn a_new_account_cannot_take_the_files_on_a_closed_drive() {
+    let (fixture, _, _) = Fixture::two_people("view").await;
+    let catalog = fixture.state.catalog();
+    catalog.people().remove(&VaultKey::of("Ada")).unwrap();
+    fs::remove_dir_all(fixture.second.path().join("Vaults/Ada")).unwrap();
+    let open_again = [fixture.second.path().to_path_buf()];
+    let known = [fixture.drive.path().to_path_buf()];
+    let answer = catalog.people().join("Ada", PASSWORD, &open_again, &known);
+    assert!(answer.is_err());
+}
+
+#[tokio::test]
+async fn a_file_that_an_app_deletes_and_sends_again_is_not_shared() {
+    let (fixture, ada, bea) = Fixture::two_people("view").await;
+    let chosen = json!({ "Bea": "view" });
+    fixture.share(&ada, "Docs/private.txt", chosen).await;
+    let key = "Ada/Docs/private.txt";
+    assert!(fixture.ask_as_app("DELETE", key, "").await.is_success());
+    assert!(fixture.ask_as_app("PUT", key, "new").await.is_success());
+    let (_, shared) = fixture.get(&bea, &fixture.shared("items")).await;
+    assert_eq!(names(&shared), ["Trip"]);
+}
+
+#[tokio::test]
+async fn a_vaults_folder_that_is_gone_ends_all_shares_on_its_drive() {
+    let (fixture, _, _) = Fixture::two_people("view").await;
+    let catalog = fixture.state.catalog();
+    let keeper = ShareKeeper::new(
+        catalog.people(),
+        vec![(fixture.key(), fixture.drive.path().to_path_buf())],
+    );
+    keeper.gone(&fixture.file("")).unwrap();
+    assert!(catalog.people().shares().book().shares.is_empty());
 }

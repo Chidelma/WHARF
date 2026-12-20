@@ -1,8 +1,8 @@
 use std::fs;
 
 use sluice_files::{
-    ClashRule, DiskSource, DriveRoot, FileError, TransferAction, TransferPlan, TransferProgress,
-    TransferRunner, TrashBin,
+    ClashRule, CopySource, DiskSource, DriveRoot, FileError, TransferAction, TransferPlan,
+    TransferProgress, TransferRunner, TrashBin,
 };
 use tempfile::TempDir;
 
@@ -40,6 +40,7 @@ fn run(root: &DriveRoot, action: TransferAction, plan: &TransferPlan) -> Transfe
         source: &DiskSource,
         progress: &progress,
         now: NOW,
+        from_share: false,
     };
     runner.run(action, plan).unwrap();
     progress
@@ -162,6 +163,7 @@ fn cancelled_copy_stops() {
         source: &DiskSource,
         progress: &progress,
         now: NOW,
+        from_share: false,
     };
     assert!(matches!(
         runner.run(TransferAction::Copy, &plan),
@@ -180,10 +182,100 @@ fn cancelled_copy_leaves_nothing_behind() {
         source: &DiskSource,
         progress: &progress,
         now: NOW,
+        from_share: false,
     };
     runner.run(TransferAction::Copy, &plan).ok();
     assert_eq!(
         fs::read_dir(folder.path().join("Backup")).unwrap().count(),
         1
     );
+}
+
+fn two_with_one_name() -> (TempDir, DriveRoot) {
+    let (folder, root) = drive();
+    for side in ["left", "right"] {
+        fs::create_dir(folder.path().join(side)).unwrap();
+        fs::write(folder.path().join(side).join("note.txt"), side).unwrap();
+    }
+    (folder, root)
+}
+
+const NOTES: [&str; 2] = ["left/note.txt", "right/note.txt"];
+
+#[test]
+fn two_sources_with_one_name_clash() {
+    let (_folder, root) = two_with_one_name();
+    let result = plan(&root, &NOTES, "Backup", ClashRule::Ask);
+    assert!(matches!(result, Err(FileError::Clash { names }) if names == ["note.txt"]));
+}
+
+#[test]
+fn two_sources_with_one_name_can_both_stay() {
+    let (folder, root) = two_with_one_name();
+    let plan = plan(&root, &NOTES, "Backup", ClashRule::KeepBoth).unwrap();
+    run(&root, TransferAction::Move, &plan);
+    let second = folder.path().join("Backup/note 2.txt");
+    assert_eq!(fs::read_to_string(second).unwrap(), "right");
+}
+
+#[test]
+fn the_first_of_two_sources_with_one_name_goes_to_trash_on_replace() {
+    let (_folder, root) = two_with_one_name();
+    let plan = plan(&root, &NOTES, "Backup", ClashRule::Replace).unwrap();
+    run(&root, TransferAction::Move, &plan);
+    assert_eq!(TrashBin::open(&root).list()[0].path, "Backup/note.txt");
+}
+
+#[test]
+fn skip_leaves_the_second_source_with_the_same_name() {
+    let (folder, root) = two_with_one_name();
+    let plan = plan(&root, &NOTES, "Backup", ClashRule::Skip).unwrap();
+    run(&root, TransferAction::Move, &plan);
+    assert!(folder.path().join("right/note.txt").exists());
+}
+
+fn run_after_a_new_file_came(action: TransferAction) -> (TempDir, Result<usize, FileError>) {
+    let (folder, root) = two_with_one_name();
+    let plan = plan(&root, &NOTES[..1], "Backup", ClashRule::Ask).unwrap();
+    fs::write(folder.path().join("Backup/note.txt"), "new").unwrap();
+    let runner = TransferRunner {
+        root: &root,
+        source: &DiskSource,
+        progress: &TransferProgress::default(),
+        now: NOW,
+        from_share: false,
+    };
+    let result = runner.run(action, &plan);
+    (folder, result)
+}
+
+#[test]
+fn a_copy_does_not_write_over_a_file_that_came_later() {
+    let (folder, result) = run_after_a_new_file_came(TransferAction::Copy);
+    assert!(matches!(result, Err(FileError::Clash { .. })));
+    let kept = folder.path().join("Backup/note.txt");
+    assert_eq!(fs::read_to_string(kept).unwrap(), "new");
+}
+
+#[test]
+fn a_move_does_not_write_over_a_file_that_came_later() {
+    let (folder, result) = run_after_a_new_file_came(TransferAction::Move);
+    assert!(matches!(result, Err(FileError::Clash { .. })));
+    let kept = folder.path().join("Backup/note.txt");
+    assert_eq!(fs::read_to_string(kept).unwrap(), "new");
+}
+
+#[test]
+fn an_item_cannot_replace_the_folder_it_is_in() {
+    let (folder, root) = drive();
+    fs::create_dir(folder.path().join("Photos/Photos")).unwrap();
+    let result = plan(&root, &["Photos/Photos"], "", ClashRule::Replace);
+    assert!(matches!(result, Err(FileError::HoldsItem)));
+}
+
+#[test]
+fn the_largest_file_in_a_folder_is_found() {
+    let (folder, _root) = drive();
+    let photos = folder.path().join("Photos");
+    assert_eq!(DiskSource.largest_of(&photos), 4);
 }

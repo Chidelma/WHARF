@@ -136,7 +136,7 @@ impl Fixture {
     fn add_with_password(&self, name: &str) {
         let drives = [self.drive.path().to_path_buf()];
         let people = self.state.catalog().people();
-        people.join(name, PASSWORD, &drives).unwrap();
+        people.join(name, PASSWORD, &drives, &drives).unwrap();
     }
 }
 

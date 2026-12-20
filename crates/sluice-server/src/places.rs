@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use sluice_accounts::{AccountName, Share, ShareLevel, SharePlace};
+use sluice_core::RelativePath;
 
 use crate::{
     BrowseError, DriveAccess, DriveCatalog, HomePlace, PlaceId, SharedItem, Spot, VaultFolder,
@@ -113,10 +114,18 @@ impl<'a> Places<'a> {
     }
 
     fn spot(&self, id: &str, path: &str, need: ShareLevel) -> Result<Spot, BrowseError> {
+        Self::check_path(path)?;
         match PlaceId::parse(id) {
             PlaceId::Drive(drive) => self.on_drive(&drive, path, need),
             PlaceId::Mine(drive) => self.mine(&drive, path, need),
             PlaceId::Shared(drive) => self.shared(&drive, path, need),
+        }
+    }
+
+    fn check_path(path: &str) -> Result<(), BrowseError> {
+        match path.is_empty() || RelativePath::parse(path).is_ok() {
+            true => Ok(()),
+            false => Err(BrowseError::BadPath),
         }
     }
 

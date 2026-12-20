@@ -18,6 +18,8 @@ pub enum FileError {
     Clash { names: Vec<String> },
     #[error("a folder cannot go inside itself")]
     IntoItself,
+    #[error("this would replace the folder that the item is in")]
+    HoldsItem,
     #[error("the action was cancelled")]
     Cancelled,
     #[error("the upload is at byte {offset}")]

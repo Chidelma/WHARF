@@ -11,7 +11,8 @@ use crate::{BrowseError, FolderChange};
 
 pub struct FolderEvents;
 
-type EventState = (UnboundedReceiver<()>, RecommendedWatcher, String);
+type Allowed = Box<dyn Fn() -> bool + Send>;
+type EventState = (UnboundedReceiver<()>, RecommendedWatcher, String, Allowed);
 
 impl FolderEvents {
     const CHANGED: &'static str = "changed";
@@ -21,10 +22,11 @@ impl FolderEvents {
     pub fn stream(
         folder: &Path,
         path: &str,
+        allowed: Allowed,
     ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>> + use<>>, BrowseError> {
         let (sender, receiver) = mpsc::unbounded_channel();
         let watcher = Self::watcher(folder, sender)?;
-        let state = (receiver, watcher, path.to_string());
+        let state = (receiver, watcher, path.to_string(), allowed);
         let events = futures_util::stream::unfold(state, Self::next);
         let heartbeat = Event::default().event(Self::HEARTBEAT).data("");
         let keep_alive = KeepAlive::new()
@@ -34,9 +36,14 @@ impl FolderEvents {
     }
 
     async fn next(state: EventState) -> Option<(Result<Event, Infallible>, EventState)> {
-        let (mut receiver, watcher, path) = state;
-        let change = receiver.recv().await;
-        change.map(|()| (Ok(Self::event_for(&path)), (receiver, watcher, path)))
+        let (mut receiver, watcher, path, allowed) = state;
+        let change = receiver.recv().await.filter(|()| allowed());
+        change.map(|()| {
+            (
+                Ok(Self::event_for(&path)),
+                (receiver, watcher, path, allowed),
+            )
+        })
     }
 
     fn event_for(path: &str) -> Event {

@@ -33,19 +33,27 @@ impl ArchiveSource {
         }
     }
 
-    fn size(tree: &mut dyn ReadTree, path: &str) -> Result<u64, ArchiveError> {
+    fn size(
+        tree: &mut dyn ReadTree,
+        path: &str,
+        join: fn(u64, u64) -> u64,
+    ) -> Result<u64, ArchiveError> {
         let entry = tree.find(path)?;
         match entry.folder {
-            true => Self::folder_size(tree, path),
+            true => Self::folder_size(tree, path, join),
             false => Ok(entry.size_bytes),
         }
     }
 
-    fn folder_size(tree: &mut dyn ReadTree, path: &str) -> Result<u64, ArchiveError> {
-        tree.list(path)?
-            .iter()
-            .map(|entry| Self::size(tree, &format!("{path}/{}", entry.name)))
-            .sum()
+    fn folder_size(
+        tree: &mut dyn ReadTree,
+        path: &str,
+        join: fn(u64, u64) -> u64,
+    ) -> Result<u64, ArchiveError> {
+        tree.list(path)?.iter().try_fold(0, |total, entry| {
+            let size = Self::size(tree, &format!("{path}/{}", entry.name), join)?;
+            Ok(join(total, size))
+        })
     }
 
     fn copy_item(
@@ -97,10 +105,10 @@ impl ArchiveSource {
 }
 
 impl CopySource for ArchiveSource {
-    fn size_of(&self, path: &Path) -> u64 {
+    fn measure(&self, path: &Path, join: fn(u64, u64) -> u64) -> u64 {
         self.library
             .open(&self.file)
-            .and_then(|mut tree| Self::size(tree.as_mut(), &self.inner(path)))
+            .and_then(|mut tree| Self::size(tree.as_mut(), &self.inner(path), join))
             .unwrap_or_default()
     }
 

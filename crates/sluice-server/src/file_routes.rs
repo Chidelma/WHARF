@@ -8,7 +8,7 @@ use axum::http::StatusCode;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::{Extension, Json};
 use futures_util::Stream;
-use sluice_files::{TransferAction, TrashRecord};
+use sluice_files::{ItemName, TransferAction, TrashRecord};
 
 use crate::{
     BlockingWork, BrowseError, FileChanges, JobList, JobView, NameRequest, PathsAnswer,
@@ -36,6 +36,7 @@ impl FileRoutes {
         let spot = Places::new(state.catalog(), &visitor).write(&id, &request.path)?;
         let keeper = state.catalog().share_keeper();
         let path = BlockingWork::run(move || {
+            ItemName::check(&request.name)?;
             keeper.new_at(&spot.full().join(&request.name))?;
             let made = FileChanges::new_folder(&spot.root, &spot.path, &request.name)?;
             Ok(spot.shown(&made))
@@ -53,8 +54,9 @@ impl FileRoutes {
         let spot = Places::new(state.catalog(), &visitor).change(&id, &request.path)?;
         let keeper = state.catalog().share_keeper();
         let path = BlockingWork::run(move || {
+            ItemName::check(&request.name)?;
             let target = spot.full().with_file_name(&request.name);
-            keeper.new_at(&target)?;
+            keeper.make_way_when_free(&spot.full(), &target)?;
             let renamed = FileChanges::rename(&spot.root, &spot.path, &request.name)?;
             keeper.moved(&spot.full(), &target)?;
             Ok(spot.shown(&renamed))
@@ -87,10 +89,7 @@ impl FileRoutes {
         keeper: &ShareKeeper,
     ) -> Result<Vec<String>, BrowseError> {
         let paths: Vec<String> = spots.iter().map(|spot| spot.path.clone()).collect();
-        let gone = FileChanges::trash(root, &paths)?;
-        spots
-            .iter()
-            .try_for_each(|spot| keeper.gone(&spot.full()))?;
+        let gone = FileChanges::trash(root, &paths, &|path| keeper.gone(path))?;
         Ok(spots
             .iter()
             .zip(gone)
@@ -148,9 +147,27 @@ impl FileRoutes {
         Json(request): Json<RestoreRequest>,
     ) -> Result<Json<PathsAnswer>, BrowseError> {
         let spot = Places::new(state.catalog(), &visitor).own(&id)?;
+        let keeper = state.catalog().share_keeper();
         let paths =
-            BlockingWork::run(move || FileChanges::restore(&spot.root, &request.ids)).await?;
+            BlockingWork::run(move || Self::bring_back(&spot.root, &request.ids, &keeper)).await?;
         Ok(Json(PathsAnswer { paths }))
+    }
+
+    fn bring_back(
+        root: &FilePath,
+        ids: &[String],
+        keeper: &ShareKeeper,
+    ) -> Result<Vec<String>, BrowseError> {
+        let records = FileChanges::trash_list(root)?;
+        records
+            .iter()
+            .filter(|record| ids.contains(&record.id))
+            .try_for_each(|record| keeper.new_at(&root.join(&record.path)))?;
+        let paths = FileChanges::restore(root, ids)?;
+        paths
+            .iter()
+            .try_for_each(|path| keeper.gone(&root.join(path)))?;
+        Ok(paths)
     }
 
     pub async fn transfer(

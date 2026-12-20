@@ -190,3 +190,45 @@ fn only_the_items_right_in_a_folder_are_marked_there() {
         .collect();
     assert_eq!(names, ["Plans"]);
 }
+
+#[test]
+fn a_name_in_other_letters_ends_the_share_too() {
+    let mut book = shared("Docs/Plan.txt");
+    book.gone(&place("docs/plan.txt"));
+    assert!(book.shares.is_empty());
+}
+
+#[test]
+fn a_name_written_with_other_accents_ends_the_share_too() {
+    let mut book = shared("Caf\u{e9}");
+    book.gone(&place("Cafe\u{301}"));
+    assert!(book.shares.is_empty());
+}
+
+#[test]
+fn a_new_item_with_the_name_in_other_letters_ends_the_old_share() {
+    let mut book = shared("Plan.txt");
+    book.make_way(Some(&place("Drafts/plan.txt")), &place("plan.txt"));
+    assert!(book.shares.is_empty());
+}
+
+#[test]
+fn a_share_stays_when_only_the_letters_of_its_name_change() {
+    let mut book = shared("Plan.txt");
+    book.moved(&place("Plan.txt"), &place("plan.txt"));
+    assert_eq!(book.shares[0].place.path, "plan.txt");
+}
+
+#[test]
+fn a_moved_item_never_takes_the_share_of_a_name_in_other_letters() {
+    let mut book = shared("Plan.txt");
+    book.moved(&place("plan.txt"), &place("Docs/plan.txt"));
+    assert!(book.shares.is_empty());
+}
+
+#[test]
+fn a_whole_vault_that_is_gone_ends_every_share_in_it() {
+    let mut book = shared("Docs/Trip");
+    book.gone(&place(""));
+    assert!(book.shares.is_empty());
+}

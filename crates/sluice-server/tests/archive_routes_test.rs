@@ -228,10 +228,10 @@ async fn a_missing_item_inside_is_not_found() {
 }
 
 #[tokio::test]
-async fn a_path_that_leads_out_of_a_zip_file_is_not_found() {
+async fn a_path_that_leads_out_of_a_zip_file_is_refused() {
     let drive = drive();
     let answer = get(&drive, "file", "Docs/files.zip/../../broken.zip").await;
-    assert_eq!(answer.status, StatusCode::NOT_FOUND);
+    assert_eq!(answer.status, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]

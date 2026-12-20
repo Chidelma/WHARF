@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
 
 use crate::AccountName;
 
@@ -26,6 +27,11 @@ impl SharePlace {
         self.same_vault(other) && Self::rest(&self.path, &other.path).is_some()
     }
 
+    pub fn may_hold(&self, other: &Self) -> bool {
+        let (folder, path) = (Self::plain(&self.path), Self::plain(&other.path));
+        self.same_vault(other) && Self::rest(&folder, &path).is_some()
+    }
+
     pub fn holds_directly(&self, other: &Self) -> bool {
         let folder = other.path.rsplit_once('/').map_or("", |(folder, _)| folder);
         self.same_vault(other) && folder == self.path
@@ -43,8 +49,12 @@ impl SharePlace {
         self.owner == other.owner && self.drive == other.drive
     }
 
+    fn plain(path: &str) -> String {
+        path.nfd().flat_map(char::to_lowercase).nfd().collect()
+    }
+
     fn rest<'a>(folder: &str, path: &'a str) -> Option<&'a str> {
         path.strip_prefix(folder)
-            .filter(|rest| rest.is_empty() || rest.starts_with('/'))
+            .filter(|rest| [folder, rest].contains(&"") || rest.starts_with('/'))
     }
 }

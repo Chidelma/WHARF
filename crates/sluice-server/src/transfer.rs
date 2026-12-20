@@ -26,6 +26,12 @@ impl Transfer {
         })
     }
 
+    pub fn largest(&self) -> u64 {
+        let sources = self.plan.steps.iter().map(|step| step.source.full());
+        let sizes = sources.map(|source| self.source.largest_of(&source));
+        sizes.max().unwrap_or_default()
+    }
+
     pub fn size(&self) -> u64 {
         let sources = self.plan.steps.iter().map(|step| step.source.full());
         sources.map(|source| self.source.size_of(&source)).sum()

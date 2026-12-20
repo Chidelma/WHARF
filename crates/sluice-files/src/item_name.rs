@@ -5,6 +5,7 @@ pub struct ItemName;
 impl ItemName {
     const MOST_BYTES: usize = 255;
     const FORBIDDEN: [char; 3] = ['/', '\\', '\0'];
+    const DRIVE_LETTER_MARK: char = ':';
     const RESERVED: [&'static str; 5] = ["", ".", "..", ".sluice-trash", ".sluice"];
     const DRIVE_ID: &'static str = ".sluice-drive";
     const WORK_ENDINGS: [&'static str; 2] = [".sluice-part", ".sluice-upload"];
@@ -42,7 +43,15 @@ impl ItemName {
     }
 
     fn fits(name: &str) -> bool {
-        name.len() <= Self::MOST_BYTES && !name.contains(Self::FORBIDDEN) && !Self::taken(name)
+        name.len() <= Self::MOST_BYTES && Self::is_plain(name) && !Self::taken(name)
+    }
+
+    fn is_plain(name: &str) -> bool {
+        !name.contains(Self::FORBIDDEN) && !Self::leads_away(name)
+    }
+
+    fn leads_away(name: &str) -> bool {
+        cfg!(windows) && name.contains(Self::DRIVE_LETTER_MARK)
     }
 
     fn taken(name: &str) -> bool {

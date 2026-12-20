@@ -50,7 +50,7 @@ impl TransferSources {
         let items = places
             .iter()
             .zip(origins)
-            .map(|(place, spot)| Self::item_of(place, &spot.path))
+            .map(|(place, spot)| Self::item_of(place, spot))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             items,
@@ -84,7 +84,7 @@ impl TransferSources {
         Ok(())
     }
 
-    fn item_of(place: &ArchivePlace, path: &str) -> Result<ItemPath, BrowseError> {
+    fn item_of(place: &ArchivePlace, spot: &Spot) -> Result<ItemPath, BrowseError> {
         let (folder, name) = place
             .inner
             .rsplit_once(Self::SEPARATOR)
@@ -95,9 +95,10 @@ impl TransferSources {
             .filter(|part| !part.is_empty())
             .fold(place.file.clone(), |parent, part| parent.join(part));
         Ok(ItemPath {
+            root: DriveRoot::open(&spot.root)?.real().to_path_buf(),
             parent,
             name: name.to_string(),
-            relative: path.to_string(),
+            relative: spot.path.clone(),
         })
     }
 }

@@ -22,28 +22,34 @@ impl TransferWork {
     }
 
     fn transfer_all(&self, job: &Job) -> Result<usize, FileError> {
-        self.for_each_step(|step| self.end_old_share(step))?;
-        let count = TransferRunner {
-            root: &DriveRoot::open(&self.target.root)?,
+        let plan = &self.transfer.plan;
+        let root = DriveRoot::open(&self.target.root)?;
+        let runner = TransferRunner {
+            root: &root,
             source: self.transfer.source.as_ref(),
             progress: &job.progress,
             now: Clock::now_seconds(),
-        }
-        .run(self.transfer.action, &self.transfer.plan)?;
-        self.for_each_step(|step| self.keep_share(step))?;
-        Ok(count)
+            from_share: self.origins.iter().any(Spot::is_shared),
+        };
+        runner.start(plan);
+        plan.steps
+            .iter()
+            .try_for_each(|step| self.transfer_one(&runner, step))?;
+        Ok(plan.steps.len())
     }
 
-    fn for_each_step(
+    fn transfer_one(
         &self,
-        work: impl Fn(&TransferStep) -> Result<(), BrowseError>,
+        runner: &TransferRunner<'_>,
+        step: &TransferStep,
     ) -> Result<(), FileError> {
-        self.transfer
-            .plan
-            .steps
-            .iter()
-            .try_for_each(work)
-            .map_err(|error| FileError::Io(error.to_string()))
+        self.end_old_share(step).map_err(Self::not_saved)?;
+        runner.run_step(self.transfer.action, step, &self.transfer.plan.folder)?;
+        self.keep_share(step).map_err(Self::not_saved)
+    }
+
+    fn not_saved(error: BrowseError) -> FileError {
+        FileError::Io(error.to_string())
     }
 
     fn settle(&self, held: Option<SpaceHold>, done: bool) {
@@ -58,9 +64,12 @@ impl TransferWork {
 
     fn end_old_share(&self, step: &TransferStep) -> Result<(), BrowseError> {
         let target = self.target_of(step);
-        match self.origin_of(step) == Some(target.clone()) {
+        let stays = target.symlink_metadata().is_ok() && !step.replaces;
+        match stays || self.origin_of(step).as_ref() == Some(&target) {
             true => Ok(()),
-            false => self.keeper.gone(&target),
+            false => self
+                .keeper
+                .make_way(self.origin_of(step).as_deref(), &target),
         }
     }
 
@@ -79,7 +88,7 @@ impl TransferWork {
     fn origin_of(&self, step: &TransferStep) -> Option<PathBuf> {
         self.origins
             .iter()
-            .find(|origin| origin.path == step.source.relative)
+            .find(|origin| origin.is_item(&step.source))
             .map(Spot::full)
     }
 }

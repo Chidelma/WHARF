@@ -5,12 +5,12 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use sluice_accounts::ShareLevel;
-use sluice_files::DriveRoot;
+use sluice_files::{DriveRoot, FileError};
 use tokio::runtime::Handle;
 
 use crate::{
     ArchivePlace, BrowseError, BucketDownload, BucketUpload, CrossDirection, CrossNames,
-    CrossRequest, JobView, Places, ServerState, Visitor,
+    CrossRequest, CrossStep, JobView, Places, ServerState, ShareKeeper, Visitor,
 };
 
 pub struct CrossRoutes;
@@ -79,7 +79,9 @@ impl CrossRoutes {
         request: CrossRequest,
     ) -> Started {
         let places = Places::new(state.catalog(), visitor);
-        let root = DriveRoot::open(&places.whole(&request.to, ShareLevel::Edit)?)?;
+        let folder = places.whole(&request.to, ShareLevel::Edit)?;
+        let root = DriveRoot::open(&folder)?;
+        let keeper = state.catalog().share_keeper();
         let store = state.buckets().store(&request.from)?;
         let title = CrossNames::title(&request.paths, &places.name_of(&request.to)?);
         let download = BucketDownload::new(root, store);
@@ -88,8 +90,22 @@ impl CrossRoutes {
         let view = job.view();
         let handle = Handle::current();
         tokio::task::spawn_blocking(move || {
-            job.finish(handle.block_on(download.run(&steps, &job.progress)))
+            let ended = Self::end_shares(&keeper, &folder, &steps);
+            let run = || handle.block_on(download.run(&steps, &job.progress));
+            job.finish(ended.and_then(|()| run()))
         });
         Ok((StatusCode::ACCEPTED, Json(view)))
+    }
+
+    fn end_shares(
+        keeper: &ShareKeeper,
+        folder: &Path,
+        steps: &[CrossStep],
+    ) -> Result<(), FileError> {
+        steps
+            .iter()
+            .map(|step| folder.join(&step.target))
+            .try_for_each(|target| keeper.gone(&target).and_then(|()| keeper.new_at(&target)))
+            .map_err(|error| FileError::Io(error.to_string()))
     }
 }
