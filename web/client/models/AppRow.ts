@@ -3,4 +3,6 @@ export interface AppRow {
   accessKey: string
   state: string
   limits: string
+  groups: string
+  refused: string
 }

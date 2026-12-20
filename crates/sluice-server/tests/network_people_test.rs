@@ -9,11 +9,11 @@ use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sluice_accounts::{AccountStore, ShareStore};
+use sluice_accounts::{AccountStore, AddressRange, ShareStore};
 use sluice_server::{
-    AdminNetwork, ConfigFile, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard,
-    PeopleSetup, PeopleSource, ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey,
-    VolumeSource, WebApp,
+    ConfigFile, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeopleSetup,
+    PeopleSource, ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource,
+    WebApp,
 };
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -54,12 +54,12 @@ impl Fixture {
                     .collect(),
                 ..PeopleSetup::default()
             },
-            admin_from: vec![AdminNetwork::parse("192.168.1.9").unwrap()],
+            admin_from: vec![AddressRange::parse("192.168.1.9").unwrap()],
             people_from: Some(PeopleSource {
                 header: String::from("Tailscale-User-Login"),
                 proxies: vec![
-                    AdminNetwork::parse("127.0.0.1").unwrap(),
-                    AdminNetwork::parse("10.0.0.2").unwrap(),
+                    AddressRange::parse("127.0.0.1").unwrap(),
+                    AddressRange::parse("10.0.0.2").unwrap(),
                 ],
             }),
             ..ServerConfig::default()

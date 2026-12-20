@@ -1,9 +1,10 @@
 use std::net::IpAddr;
 
-use sluice_server::{AdminNetwork, ServerConfig};
+use sluice_accounts::AddressRange;
+use sluice_server::ServerConfig;
 
 fn inside(network: &str, address: &str) -> bool {
-    AdminNetwork::parse(network)
+    AddressRange::parse(network)
         .unwrap()
         .contains(address.parse::<IpAddr>().unwrap())
 }
@@ -50,18 +51,18 @@ fn a_version_four_network_holds_no_version_six_address() {
 
 #[test]
 fn text_that_is_not_an_address_is_refused() {
-    let error = AdminNetwork::parse("my-laptop").unwrap_err();
+    let error = AddressRange::parse("my-laptop").unwrap_err();
     assert!(error.contains("my-laptop"));
 }
 
 #[test]
 fn a_prefix_that_is_too_long_is_refused() {
-    assert!(AdminNetwork::parse("192.168.1.0/33").is_err());
+    assert!(AddressRange::parse("192.168.1.0/33").is_err());
 }
 
 #[test]
 fn a_prefix_that_is_not_a_number_is_refused() {
-    assert!(AdminNetwork::parse("192.168.1.0/x").is_err());
+    assert!(AddressRange::parse("192.168.1.0/x").is_err());
 }
 
 #[test]

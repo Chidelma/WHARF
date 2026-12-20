@@ -3,13 +3,15 @@ use std::net::IpAddr;
 use axum::http::{HeaderMap, HeaderName};
 use serde::{Deserialize, Serialize};
 
-use crate::{AdminNetwork, ServerError};
+use sluice_accounts::AddressRange;
+
+use crate::ServerError;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PeopleSource {
     pub header: String,
-    pub proxies: Vec<AdminNetwork>,
+    pub proxies: Vec<AddressRange>,
 }
 
 impl PeopleSource {

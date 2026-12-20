@@ -8,10 +8,11 @@ use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
+use sluice_accounts::AddressRange;
 use sluice_s3::AwsFiles;
 use sluice_server::{
-    AdminNetwork, BucketBoard, ConfigFile, DriveAccess, DriveCatalog, DriveKey, NetworkFolders,
-    ServerConfig, ServerOptions, ServerState, SharedDrive, VolumeSource, WebApp,
+    BucketBoard, ConfigFile, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, ServerConfig,
+    ServerOptions, ServerState, SharedDrive, VolumeSource, WebApp,
 };
 use sluice_test_server::TestServer;
 use tempfile::TempDir;
@@ -39,7 +40,7 @@ impl Fixture {
         Self::with_admins(Vec::new()).await
     }
 
-    async fn with_admins(admin_from: Vec<AdminNetwork>) -> Self {
+    async fn with_admins(admin_from: Vec<AddressRange>) -> Self {
         Self::build(admin_from, false).await
     }
 
@@ -47,7 +48,7 @@ impl Fixture {
         Self::build(Vec::new(), true).await
     }
 
-    async fn build(admin_from: Vec<AdminNetwork>, account: bool) -> Self {
+    async fn build(admin_from: Vec<AddressRange>, account: bool) -> Self {
         let drive = TempDir::new().unwrap();
         fs::create_dir_all(drive.path().join("Photos").join("Beach")).unwrap();
         fs::write(drive.path().join("Photos").join("a.jpg"), "aaa").unwrap();
@@ -731,7 +732,7 @@ async fn a_bucket_place_watch_stays_open_quietly() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_listed_network_may_change_settings() {
-    let networks = vec![AdminNetwork::parse("192.168.1.0/24").unwrap()];
+    let networks = vec![AddressRange::parse("192.168.1.0/24").unwrap()];
     let fixture = Fixture::with_admins(networks).await;
     let answer = fixture
         .send_from(OTHER, "GET", "/api/buckets/settings", Value::Null)
@@ -741,7 +742,7 @@ async fn a_listed_network_may_change_settings() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_unlisted_address_may_not_change_settings() {
-    let networks = vec![AdminNetwork::parse("10.0.0.0/8").unwrap()];
+    let networks = vec![AddressRange::parse("10.0.0.0/8").unwrap()];
     let fixture = Fixture::with_admins(networks).await;
     let answer = fixture
         .send_from(OTHER, "GET", "/api/buckets/settings", Value::Null)
@@ -751,7 +752,7 @@ async fn an_unlisted_address_may_not_change_settings() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_listed_address_may_connect_a_bucket() {
-    let networks = vec![AdminNetwork::parse("192.168.1.5").unwrap()];
+    let networks = vec![AddressRange::parse("192.168.1.5").unwrap()];
     let fixture = Fixture::with_admins(networks).await;
     let form = fixture.bucket_form(TestServer::BUCKET);
     let answer = fixture.send_from(OTHER, "POST", "/api/buckets", form).await;

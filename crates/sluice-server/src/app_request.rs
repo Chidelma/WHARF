@@ -5,4 +5,6 @@ use serde::Deserialize;
 pub struct AppRequest {
     pub name: String,
     pub drive: String,
+    #[serde(default)]
+    pub groups: Vec<String>,
 }

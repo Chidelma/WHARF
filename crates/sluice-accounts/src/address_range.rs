@@ -5,12 +5,12 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
-pub struct AdminNetwork {
+pub struct AddressRange {
     base: IpAddr,
     prefix: u32,
 }
 
-impl AdminNetwork {
+impl AddressRange {
     const FOUR_BITS: u32 = 32;
     const SIX_BITS: u32 = 128;
     const SLASH: char = '/';
@@ -74,7 +74,7 @@ impl AdminNetwork {
     }
 }
 
-impl TryFrom<String> for AdminNetwork {
+impl TryFrom<String> for AddressRange {
     type Error = String;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
@@ -82,8 +82,8 @@ impl TryFrom<String> for AdminNetwork {
     }
 }
 
-impl From<AdminNetwork> for String {
-    fn from(network: AdminNetwork) -> Self {
+impl From<AddressRange> for String {
+    fn from(network: AddressRange) -> Self {
         format!("{}/{}", network.base, network.prefix)
     }
 }

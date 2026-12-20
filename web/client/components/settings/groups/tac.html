@@ -1,0 +1,59 @@
+<section class="settings-card" aria-labelledby="settings-groups-title">
+  <h2 id="settings-groups-title">Security groups</h2>
+  <p class="settings-note">A security group is a list of addresses. An app may use Sluice only from an address in one of its groups, and only with its key.</p>
+  <logic :if="app.ready">
+    <logic :if="app.groupSaved !== ''">
+      <p class="settings-saved" role="status">{app.groupSaved}</p>
+    </logic>
+    <logic :if="app.groupRows.length === 0">
+      <p>No security groups yet.</p>
+    </logic>
+    <ul class="settings-people">
+      <loop :for="row of app.groupRows">
+        <li class="settings-person">
+          <div class="settings-row">
+            <p class="settings-name"><strong>{row.name}</strong><span>Allows {row.addresses} to port {app.port}</span><span>Used by {row.apps}</span></p>
+            <div class="settings-buttons">
+              <button type="button" class="settings-button" :aria-label="'Change: ' + row.name" :disabled="app.busy" on:click="app.askGroup('saveGroup', row.name)">Change</button>
+              <button type="button" class="settings-button" :aria-label="'Remove: ' + row.name" :disabled="app.busy" on:click="app.askGroup('removeGroup', row.name)">Remove</button>
+            </div>
+          </div>
+          <logic :if="app.question === 'removeGroup' && app.askedGroup === row.name">
+            <form class="settings-question" on:submit.prevent="app.removeGroup()">
+              <p>An app that uses {row.name} must get another group first.</p>
+              <div class="settings-buttons">
+                <button type="submit" class="settings-button settings-danger" :disabled="app.busy">Remove {row.name}</button>
+                <button type="button" class="settings-button" on:click="app.cancel()">Cancel</button>
+              </div>
+              <logic :if="app.notice !== ''">
+                <p class="settings-error" role="alert">{app.notice}</p>
+              </logic>
+            </form>
+          </logic>
+        </li>
+      </loop>
+    </ul>
+    <logic :if="app.question !== 'saveGroup'">
+      <div class="settings-buttons"><button type="button" class="settings-button settings-main" :disabled="app.busy" on:click="app.askGroup('saveGroup', '')">Add a security group…</button></div>
+    </logic>
+    <logic :if="app.question === 'saveGroup'">
+      <form class="settings-question" on:submit.prevent="app.saveGroup()">
+        <label class="settings-field"><span>Name of the security group</span>
+          <input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required :readonly="app.askedGroup !== ''" :value="app.group.name" on:input="app.typeGroup('name')" />
+          <small>Small letters, numbers and dashes, for example photo-servers.</small>
+        </label>
+        <label class="settings-field"><span>Allowed addresses, one on each line</span>
+          <textarea rows="4" autocapitalize="none" spellcheck="false" :value="app.group.addresses" on:input="app.typeGroup('addresses')"></textarea>
+          <small>One address, such as 192.168.1.20, or a network, such as 10.42.0.0/16. They may use port {app.port} of this server.</small>
+        </label>
+        <div class="settings-buttons">
+          <button type="submit" class="settings-button settings-main" :disabled="app.busy">Save the group</button>
+          <button type="button" class="settings-button" on:click="app.cancel()">Cancel</button>
+        </div>
+        <logic :if="app.notice !== ''">
+          <p class="settings-error" role="alert">{app.notice}</p>
+        </logic>
+      </form>
+    </logic>
+  </logic>
+</section>

@@ -1,6 +1,6 @@
 <section class="settings-card" aria-labelledby="settings-apps-title">
   <h2 id="settings-apps-title">Apps</h2>
-  <p class="settings-note">An app can keep its files here with any S3 SDK. Every app has its own key and its own folder, and never sees the files of people or of other apps. Admins see the folders in All files, under Apps.</p>
+  <p class="settings-note">An app can keep its files here with any S3 SDK. Every app has its own key and its own folder, and never sees the files of people or of other apps. It must come from an address that one of its security groups allows. Admins see the folders in All files, under Apps.</p>
   <logic :if="app.ready">
     <logic :if="!app.guarded">
       <p class="settings-warning">Every program on this server can open this page as an admin now. To stop that, make an account an admin under People, and do not list 127.0.0.1 under admin_from.</p>
@@ -29,8 +29,9 @@
       <loop :for="row of app.rows">
         <li class="settings-person">
           <div class="settings-row">
-            <p class="settings-name"><strong>{row.name}</strong><span>{row.state}</span><span>{row.limits}</span><span>Access key {row.accessKey}</span></p>
+            <p class="settings-name"><strong>{row.name}</strong><span>{row.state}</span><span>{row.limits}</span><span>{row.groups}</span><logic :if="row.refused !== ''"><span class="settings-refused">{row.refused}</span></logic><span>Access key {row.accessKey}</span></p>
             <div class="settings-buttons">
+              <button type="button" class="settings-button" :aria-label="'Security groups: ' + row.name" :disabled="app.busy" on:click="app.ask('groups', row.name)">Groups</button>
               <button type="button" class="settings-button" :aria-label="'Limits: ' + row.name" :disabled="app.busy" on:click="app.ask('limits', row.name)">Limits</button>
               <button type="button" class="settings-button" :aria-label="'New key: ' + row.name" :disabled="app.busy" on:click="app.ask('key', row.name)">New key</button>
               <button type="button" class="settings-button" :aria-label="'Remove: ' + row.name" :disabled="app.busy" on:click="app.ask('remove', row.name)">Remove</button>
@@ -47,6 +48,22 @@
                 </label>
                 <div class="settings-buttons">
                   <button type="submit" class="settings-button settings-main" :disabled="app.busy">Save the limits</button>
+                  <button type="button" class="settings-button" on:click="app.cancel()">Cancel</button>
+                </div>
+              </form>
+            </logic>
+            <logic :if="app.question === 'groups'">
+              <form class="settings-question" on:submit.prevent="app.saveGroups()">
+                <fieldset class="settings-choices"><legend>Security groups</legend>
+                  <logic :if="app.choices.length === 0">
+                    <p class="settings-note">There is no security group yet. Until you make one under Security groups and choose it here, every request of the app is refused.</p>
+                  </logic>
+                  <loop :for="choice of app.choices">
+                    <label class="settings-choice"><input type="checkbox" :checked="choice.picked" on:change="app.pick(choice.name)" /> {choice.name}</label>
+                  </loop>
+                </fieldset>
+                <div class="settings-buttons">
+                  <button type="submit" class="settings-button settings-main" :disabled="app.busy">Save the groups</button>
                   <button type="button" class="settings-button" on:click="app.cancel()">Cancel</button>
                 </div>
               </form>
@@ -96,6 +113,14 @@
           </select>
           <small>Drives that are closed for people come first, so that apps and people stay apart.</small>
         </label>
+        <fieldset class="settings-choices"><legend>Security groups</legend>
+          <logic :if="app.choices.length === 0">
+            <p class="settings-note">There is no security group yet. Until you make one under Security groups and choose it here, every request of the app is refused.</p>
+          </logic>
+          <loop :for="choice of app.choices">
+            <label class="settings-choice"><input type="checkbox" :checked="choice.picked" on:change="app.pick(choice.name)" /> {choice.name}</label>
+          </loop>
+        </fieldset>
         <div class="settings-buttons">
           <button type="submit" class="settings-button settings-main" :disabled="app.busy">Add the app</button>
           <button type="button" class="settings-button" on:click="app.cancel()">Cancel</button>

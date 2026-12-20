@@ -1,6 +1,7 @@
+use std::net::IpAddr;
 use std::path::PathBuf;
 
-use crate::{AccountError, App, AppBook, AppKey, AppName, KeptBook};
+use crate::{AccountError, App, AppBook, AppKey, AppName, Group, GroupName, GroupRule, KeptBook};
 
 #[derive(Default)]
 pub struct AppStore {
@@ -14,8 +15,12 @@ impl AppStore {
         })
     }
 
-    pub fn apps(&self) -> Vec<App> {
-        self.kept.book().apps
+    pub fn book(&self) -> AppBook {
+        self.kept.book()
+    }
+
+    pub fn admits(&self, app: &App, address: IpAddr, port: u16) -> bool {
+        self.kept.book().admits(app, address, port)
     }
 
     pub fn with_key(&self, access_key: &str) -> Option<App> {
@@ -26,18 +31,21 @@ impl AppStore {
         &self,
         name: &str,
         drive: PathBuf,
+        groups: &[String],
         prepare: &dyn Fn(&str) -> Result<(), AccountError>,
     ) -> Result<App, AccountError> {
-        let app = App {
+        let mut app = App {
             name: AppName::check(name)?,
             drive,
             access_key: AppKey::access(),
             secret_key: AppKey::secret(),
             file_bytes: None,
             space_bytes: None,
+            groups: Vec::new(),
         };
         self.kept.change(|book| {
             Self::check_free(book, &app.name)?;
+            app.groups = book.known_groups(groups)?;
             prepare(&app.name)?;
             book.apps.push(app.clone());
             Ok(())
@@ -70,12 +78,48 @@ impl AppStore {
         })
     }
 
+    pub fn set_groups(&self, name: &str, groups: &[String]) -> Result<(), AccountError> {
+        self.kept.change(|book| {
+            let groups = book.known_groups(groups)?;
+            book.change(name, &|app| app.groups.clone_from(&groups))
+        })
+    }
+
+    pub fn save_group(&self, name: &str, rules: Vec<GroupRule>) -> Result<(), AccountError> {
+        let name = GroupName::check(name)?;
+        self.kept.change(|book| {
+            book.groups.retain(|group| group.name != name);
+            book.groups.push(Group { name, rules });
+            book.groups.sort_by(|one, other| one.name.cmp(&other.name));
+            Ok(())
+        })
+    }
+
+    pub fn remove_group(&self, name: &str) -> Result<(), AccountError> {
+        self.kept.change(|book| {
+            book.known_groups(&[name.to_string()])?;
+            Self::check_unused(name, &book.users_of(name))?;
+            book.groups.retain(|group| group.name != name);
+            Ok(())
+        })
+    }
+
     pub fn remove(&self, name: &str) -> Result<(), AccountError> {
         self.kept.change(|book| {
             book.change(name, &|_| ())?;
             book.apps.retain(|app| app.name != name);
             Ok(())
         })
+    }
+
+    fn check_unused(group: &str, apps: &[String]) -> Result<(), AccountError> {
+        match apps.is_empty() {
+            true => Ok(()),
+            false => Err(AccountError::GroupInUse {
+                group: group.to_string(),
+                apps: apps.join(", "),
+            }),
+        }
     }
 
     fn check_free(book: &AppBook, name: &str) -> Result<(), AccountError> {

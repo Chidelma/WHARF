@@ -45,6 +45,8 @@ pub enum S3Error {
     DriveFull,
     #[error("The drive of this app is not connected to the server now. Try again later.")]
     DriveAway,
+    #[error("{0}")]
+    AddressRefused(String),
     #[error("The access key does not exist. Ask the admin of this server for a key.")]
     InvalidAccessKeyId,
     #[error("The signature does not match. Check the secret key and the signing method.")]
@@ -93,7 +95,7 @@ impl S3Error {
             Self::InvalidAccessKeyId => "InvalidAccessKeyId",
             Self::SignatureDoesNotMatch => "SignatureDoesNotMatch",
             Self::BadAuthorization => "AuthorizationHeaderMalformed",
-            Self::UnsignedHeaders | Self::LinkEnded(_) => "AccessDenied",
+            Self::UnsignedHeaders | Self::LinkEnded(_) | Self::AddressRefused(_) => "AccessDenied",
             Self::RequestTimeTooSkewed => "RequestTimeTooSkewed",
             Self::BodyHashMismatch => "XAmzContentSHA256Mismatch",
             Self::MissingContentLength => "MissingContentLength",
@@ -117,6 +119,7 @@ impl S3Error {
             | Self::InvalidAccessKeyId
             | Self::SignatureDoesNotMatch
             | Self::UnsignedHeaders
+            | Self::AddressRefused(_)
             | Self::RequestTimeTooSkewed
             | Self::LinkEnded(_)
             | Self::NoRoom(_) => StatusCode::FORBIDDEN,

@@ -3,4 +3,5 @@ export interface AppForm {
   drive: string
   file: string
   space: string
+  groups: string[]
 }

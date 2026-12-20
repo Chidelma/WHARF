@@ -1,5 +1,6 @@
 mod app_server;
 
+use std::net::SocketAddr;
 use std::time::Duration;
 
 use app_server::AppServer;
@@ -30,6 +31,7 @@ impl Fixture {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let app = S3App::router(server.state(true));
+        let app = app.into_make_service_with_connect_info::<SocketAddr>();
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         let keys = Credentials::new(AppServer::ACCESS_KEY, secret, None, None, "tests");
         let config = aws_sdk_s3::Config::builder()

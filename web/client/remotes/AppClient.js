@@ -28,6 +28,29 @@ export default class AppClient {
 
   /**
    * @param {string} app
+   * @param {AppGroups} body
+   * @returns {Promise<AppReport | void>}
+   */
+  @PostRequest("/api/settings/apps/{app}/groups")
+  async setGroups(@PathVariable("app") app, @RequestBody body) {}
+
+  /**
+   * @param {string} group
+   * @param {GroupRequest} body
+   * @returns {Promise<AppReport | void>}
+   */
+  @PostRequest("/api/settings/groups/{group}")
+  async saveGroup(@PathVariable("group") group, @RequestBody body) {}
+
+  /**
+   * @param {string} group
+   * @returns {Promise<AppReport | void>}
+   */
+  @DeleteRequest("/api/settings/groups/{group}")
+  async removeGroup(@PathVariable("group") group) {}
+
+  /**
+   * @param {string} app
    * @returns {Promise<AppReport | void>}
    */
   @DeleteRequest("/api/settings/apps/{app}")

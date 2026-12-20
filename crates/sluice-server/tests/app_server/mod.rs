@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 use std::fs;
+use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -12,6 +13,7 @@ use aws_sigv4::http_request::{
 };
 use aws_sigv4::sign::v4::SigningParams;
 use axum::body::Body;
+use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::json;
@@ -134,6 +136,7 @@ pub struct AppServer {
 
 impl AppServer {
     pub const ACCESS_KEY: &'static str = "SLTESTKEYTESTKEYTEST";
+    pub const NEAR: &'static str = "127.0.0.1";
     pub const SECRET_KEY: &'static str = "a-secret-for-the-tests";
 
     pub fn new(name: &str, access: DriveAccess) -> Self {
@@ -152,9 +155,10 @@ impl AppServer {
         fs::create_dir_all(&folder).unwrap();
         let app = json!({
             "name": name, "drive": drive.path(), "access_key": Self::ACCESS_KEY,
-            "secret_key": Self::SECRET_KEY, "file_bytes": file_bytes, "space_bytes": space_bytes
+            "groups": ["near"], "secret_key": Self::SECRET_KEY, "file_bytes": file_bytes, "space_bytes": space_bytes
         });
-        let book = json!({ "apps": [app] });
+        let near = json!({ "name": "near", "rules": [{ "from": Self::NEAR, "port": 9000 }] });
+        let book = json!({ "apps": [app], "groups": [near] });
         fs::write(settings.path().join("apps.json"), book.to_string()).unwrap();
         Self {
             name: name.to_string(),
@@ -202,6 +206,16 @@ impl AppServer {
     }
 
     pub async fn ask(state: Arc<ServerState>, request: Request<Body>) -> Answer {
+        Self::ask_from(state, Self::NEAR.parse().unwrap(), request).await
+    }
+
+    pub async fn ask_from(
+        state: Arc<ServerState>,
+        address: IpAddr,
+        mut request: Request<Body>,
+    ) -> Answer {
+        let peer = SocketAddr::new(address, 50000);
+        request.extensions_mut().insert(ConnectInfo(peer));
         let response = S3App::router(state).oneshot(request).await.unwrap();
         let (parts, body) = response.into_parts();
         let body = body.collect().await.unwrap().to_bytes();

@@ -31,3 +31,8 @@
 .settings-key dt { color: var(--w-text-muted); font-size: 0.8125rem; }
 .settings-key dd { margin: 0; font-family: ui-monospace, monospace; font-size: 0.875rem; overflow-wrap: anywhere; user-select: all; }
 .settings-warning { padding: 0.75rem 1rem; border-left: 4px solid var(--w-error); background: var(--w-surface-container-low); }
+.settings-choices { display: grid; gap: 0.25rem; margin: 0; padding: 0; border: 0; font-size: 0.875rem; }
+.settings-choices legend { margin-bottom: 0.25rem; padding: 0; font-weight: 600; }
+.settings-choice { display: flex; gap: 0.625rem; align-items: center; min-height: 44px; font-size: 1rem; }
+.settings-choice input { width: 1.25rem; height: 1.25rem; accent-color: var(--w-primary); }
+.settings-name .settings-refused { color: var(--w-error); }

@@ -6,7 +6,7 @@ use tempfile::TempDir;
 
 fn add(store: &AppStore, name: &str) -> App {
     store
-        .add(name, PathBuf::from("/drive"), &|_| Ok(()))
+        .add(name, PathBuf::from("/drive"), &[], &|_| Ok(()))
         .ok()
         .unwrap()
 }
@@ -72,18 +72,18 @@ fn two_apps_get_different_keys() {
 fn a_used_name_is_refused() {
     let store = AppStore::default();
     add(&store, "photos");
-    let again = store.add("photos", PathBuf::from("/other"), &|_| Ok(()));
+    let again = store.add("photos", PathBuf::from("/other"), &[], &|_| Ok(()));
     assert_eq!(problem(again), AccountError::NameTaken);
 }
 
 #[test]
 fn an_app_without_a_folder_is_not_kept() {
     let store = AppStore::default();
-    let failed = store.add("photos", PathBuf::from("/drive"), &|name| {
+    let failed = store.add("photos", PathBuf::from("/drive"), &[], &|name| {
         Err(AccountError::AppFolderInUse(name.to_string()))
     });
     assert!(failed.is_err());
-    assert!(store.apps().is_empty());
+    assert!(store.book().apps.is_empty());
 }
 
 #[test]
@@ -101,7 +101,7 @@ fn limits_are_kept_with_the_app() {
     let store = AppStore::default();
     add(&store, "photos");
     store.set_limits("photos", Some(5), Some(9)).unwrap();
-    let app = store.apps().remove(0);
+    let app = store.book().apps.remove(0);
     assert_eq!((app.file_bytes, app.space_bytes), (Some(5), Some(9)));
 }
 

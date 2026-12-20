@@ -4,8 +4,8 @@ use axum::Json;
 use axum::extract::{Path, State};
 
 use crate::{
-    AppKeyView, AppLimits, AppReport, AppRequest, BlockingWork, BrowseError, LocalOnly,
-    PeerAddress, ServerState,
+    AppGroups, AppKeyView, AppLimits, AppReport, AppRequest, BlockingWork, BrowseError,
+    GroupRequest, LocalOnly, PeerAddress, ServerState,
 };
 
 pub struct AppRoutes;
@@ -49,15 +49,47 @@ impl AppRoutes {
         .await
     }
 
-    pub async fn remove(
+    pub async fn set_groups(
+        State(state): Shared,
+        peer: PeerAddress,
+        Path(name): Path<String>,
+        Json(chosen): Json<AppGroups>,
+    ) -> Answer<AppReport> {
+        Self::act(state, peer, move |state| {
+            Ok(state.apps().store().set_groups(&name, &chosen.groups)?)
+        })
+        .await
+    }
+
+    pub async fn save_group(
+        State(state): Shared,
+        peer: PeerAddress,
+        Path(name): Path<String>,
+        Json(request): Json<GroupRequest>,
+    ) -> Answer<AppReport> {
+        Self::act(state, peer, move |state| {
+            state.apps().save_group(&name, &request)
+        })
+        .await
+    }
+
+    pub async fn remove_group(
         State(state): Shared,
         peer: PeerAddress,
         Path(name): Path<String>,
     ) -> Answer<AppReport> {
         Self::act(state, peer, move |state| {
-            Ok(state.apps().store().remove(&name)?)
+            Ok(state.apps().store().remove_group(&name)?)
         })
         .await
+    }
+
+    pub async fn remove(
+        State(state): Shared,
+        peer: PeerAddress,
+        Path(name): Path<String>,
+    ) -> Answer<AppReport> {
+        Self::act(state, peer, move |state| state.apps().remove(&name)).await
     }
 
     async fn act<F>(state: Arc<ServerState>, peer: PeerAddress, change: F) -> Answer<AppReport>

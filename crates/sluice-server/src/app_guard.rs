@@ -1,7 +1,8 @@
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{Request, State};
+use axum::extract::{ConnectInfo, Request, State};
 use axum::http::request::Parts;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -32,18 +33,29 @@ impl AppGuard {
     ) -> Result<Request, S3Error> {
         let signed = SignedRequest::of(&parts)?;
         let hash = signed.payload().hash();
-        let visit = S3Blocking::run(move || Self::visit(&state, &signed)).await?;
+        let address = Self::address_of(&parts);
+        let visit = S3Blocking::run(move || Self::visit(&state, &signed, address)).await?;
         parts.extensions.insert(visit);
         Ok(Request::from_parts(parts, CheckedBody::wrap(body, hash)))
     }
 
-    fn visit(state: &ServerState, signed: &SignedRequest) -> Result<AppVisit, S3Error> {
+    fn address_of(parts: &Parts) -> Option<IpAddr> {
+        let peer = parts.extensions.get::<ConnectInfo<SocketAddr>>();
+        peer.map(|peer| peer.0.ip())
+    }
+
+    fn visit(
+        state: &ServerState,
+        signed: &SignedRequest,
+        address: Option<IpAddr>,
+    ) -> Result<AppVisit, S3Error> {
         let app = state
             .apps()
             .store()
             .with_key(signed.access_key())
             .ok_or(S3Error::InvalidAccessKeyId)?;
         let chunks = signed.check(&app.secret_key, Clock::now_seconds())?;
+        state.apps().check_address(&app, address)?;
         Ok(AppVisit {
             place: AppPlace::open(state, app)?,
             chunks,

@@ -9,10 +9,10 @@ use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sluice_accounts::{AccountStore, ShareStore};
+use sluice_accounts::{AccountStore, AddressRange, ShareStore};
 use sluice_server::{
-    AdminNetwork, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeopleSetup,
-    ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
+    DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeopleSetup, ServerConfig,
+    ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
 };
 use sluice_volumes::Volume;
 use tempfile::TempDir;
@@ -126,7 +126,7 @@ impl Fixture {
                     .collect(),
                 ..PeopleSetup::default()
             },
-            admin_from: vec![AdminNetwork::parse("192.168.1.9").unwrap()],
+            admin_from: vec![AddressRange::parse("192.168.1.9").unwrap()],
             ..ServerConfig::default()
         };
         let accounts = AccountStore::open(settings.path().join("accounts.json")).unwrap();

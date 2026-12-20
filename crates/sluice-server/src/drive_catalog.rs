@@ -6,16 +6,18 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use sluice_accounts::{AccountError, AccountStore, ShareStore};
 use sluice_volumes::Volume;
 
+use sluice_accounts::AddressRange;
+
 use crate::{
-    AdminNetwork, BrowseError, ConfigFile, DriveAccess, DriveKey, DriveView, NetworkFolders,
-    PeopleBoard, PeopleLimits, PeopleSetup, PeopleSource, ServerConfig, ShareKeeper, SharedDrive,
-    VaultFolder, Visitor,
+    BrowseError, ConfigFile, DriveAccess, DriveKey, DriveView, NetworkFolders, PeopleBoard,
+    PeopleLimits, PeopleSetup, PeopleSource, ServerConfig, ShareKeeper, SharedDrive, VaultFolder,
+    Visitor,
 };
 
 pub struct DriveCatalog {
     drives: RwLock<Vec<SharedDrive>>,
     folders: NetworkFolders,
-    admin_from: Vec<AdminNetwork>,
+    admin_from: Vec<AddressRange>,
     config: Option<PathBuf>,
     people: Arc<PeopleBoard>,
     setup: RwLock<PeopleSetup>,

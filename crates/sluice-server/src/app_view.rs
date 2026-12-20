@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+use crate::Refusal;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AppView {
     pub name: String,
@@ -7,6 +9,9 @@ pub struct AppView {
     pub connected: bool,
     pub writable: bool,
     pub access_key: String,
+    pub groups: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refused: Option<Refusal>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file_bytes: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -119,6 +119,14 @@ impl WebApp {
                 "/api/settings/apps/{name}/limits",
                 post(AppRoutes::set_limits),
             )
+            .route(
+                "/api/settings/apps/{name}/groups",
+                post(AppRoutes::set_groups),
+            )
+            .route(
+                "/api/settings/groups/{name}",
+                post(AppRoutes::save_group).delete(AppRoutes::remove_group),
+            )
             .route("/api/jobs", get(FileRoutes::jobs))
             .route("/api/jobs/watch", get(FileRoutes::watch_jobs))
             .route("/api/jobs/clear", post(FileRoutes::clear))

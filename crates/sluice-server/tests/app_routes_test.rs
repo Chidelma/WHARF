@@ -229,3 +229,64 @@ async fn an_app_on_the_server_is_no_admin_once_there_is_one() {
     let (status, _) = fixture.ask(SERVER, "GET", APPS, Value::Null).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn a_group_is_saved_and_attached() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    let rules =
+        json!({ "rules": [{ "from": "10.42.0.0/16" }, { "from": "192.168.1.5", "port": 9000 }] });
+    let (status, _) = fixture
+        .ask(SERVER, "POST", "/api/settings/groups/pods", rules)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    fixture.add("photos").await;
+    let path = format!("{APPS}/photos/groups");
+    let chosen = json!({ "groups": ["pods"] });
+    let (_, report) = fixture.ask(SERVER, "POST", &path, chosen).await;
+    assert_eq!(report["port"], 9000);
+    assert_eq!(report["apps"][0]["groups"], json!(["pods"]));
+    assert_eq!(report["groups"][0]["apps"], json!(["photos"]));
+    assert_eq!(
+        report["groups"][0]["rules"][1],
+        json!({ "from": "192.168.1.5/32", "port": 9000 })
+    );
+}
+
+#[tokio::test]
+async fn the_port_of_the_app_is_refused_with_the_reason() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    let rules = json!({ "rules": [{ "from": "10.42.0.0/16", "port": 3000 }] });
+    let path = "/api/settings/groups/pods";
+    let (status, answer) = fixture.ask(SERVER, "POST", path, rules).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(answer["message"].as_str().unwrap().contains("9000"));
+    assert_eq!(fixture.report().await["groups"], json!([]));
+}
+
+#[tokio::test]
+async fn a_bad_address_is_refused_with_the_reason() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    let rules = json!({ "rules": [{ "from": "my-laptop" }] });
+    let path = "/api/settings/groups/pods";
+    let (status, answer) = fixture.ask(SERVER, "POST", path, rules).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(answer["message"].as_str().unwrap().contains("my-laptop"));
+}
+
+#[tokio::test]
+async fn a_group_is_removed() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    let path = "/api/settings/groups/pods";
+    fixture.ask(SERVER, "POST", path, json!({})).await;
+    let (status, report) = fixture.ask(SERVER, "DELETE", path, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(report["groups"], json!([]));
+}
+
+#[tokio::test]
+async fn others_cannot_change_a_group() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    let path = "/api/settings/groups/pods";
+    let (status, _) = fixture.ask(PHONE, "POST", path, json!({})).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}

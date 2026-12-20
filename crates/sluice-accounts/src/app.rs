@@ -12,4 +12,6 @@ pub struct App {
     pub file_bytes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub space_bytes: Option<u64>,
+    #[serde(default)]
+    pub groups: Vec<String>,
 }
