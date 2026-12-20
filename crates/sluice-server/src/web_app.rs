@@ -10,9 +10,9 @@ use tower_http::services::ServeDir;
 use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::{
-    BucketRoutes, CrossRoutes, FileRoutes, HealthReport, HostRule, MirrorRoutes, PeopleRoutes,
-    PreviewRoutes, RecentRoutes, RequestGuard, SearchRoutes, ServerOptions, ServerState,
-    SessionRoutes, ShareRoutes, SharingRoutes, UploadRoutes, VisitorGuard, ZipRoutes,
+    AppRoutes, BucketRoutes, CrossRoutes, FileRoutes, HealthReport, HostRule, MirrorRoutes,
+    PeopleRoutes, PreviewRoutes, RecentRoutes, RequestGuard, SearchRoutes, ServerOptions,
+    ServerState, SessionRoutes, ShareRoutes, SharingRoutes, UploadRoutes, VisitorGuard, ZipRoutes,
 };
 
 pub struct WebApp;
@@ -108,6 +108,16 @@ impl WebApp {
             .route(
                 "/api/settings/people/{id}/password",
                 post(PeopleRoutes::set_password),
+            )
+            .route(
+                "/api/settings/apps",
+                get(AppRoutes::report).post(AppRoutes::add),
+            )
+            .route("/api/settings/apps/{name}", delete(AppRoutes::remove))
+            .route("/api/settings/apps/{name}/key", post(AppRoutes::renew_key))
+            .route(
+                "/api/settings/apps/{name}/limits",
+                post(AppRoutes::set_limits),
             )
             .route("/api/jobs", get(FileRoutes::jobs))
             .route("/api/jobs/watch", get(FileRoutes::watch_jobs))

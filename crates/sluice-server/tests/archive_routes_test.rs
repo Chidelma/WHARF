@@ -76,7 +76,6 @@ async fn send(root: &Path, request: axum::http::request::Builder, body: Body) ->
     let config = ServerConfig {
         shared_drives: vec![SharedDrive {
             path: root.to_path_buf(),
-            bucket: String::from("test"),
             access: DriveAccess::ReadWrite,
         }],
         ..ServerConfig::default()

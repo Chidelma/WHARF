@@ -13,6 +13,7 @@ clap = { version = "4", features = ["derive"] }
 dirs.workspace = true
 futures-util.workspace = true
 hex = "0.4"
+hmac = "0.12"
 md-5.workspace = true
 mime_guess = "2.0"
 notify.workspace = true
@@ -40,6 +41,8 @@ zip.workspace = true
 libc.workspace = true
 
 [dev-dependencies]
+aws-credential-types = { version = "1.4", features = ["hardcoded-credentials"] }
+aws-sigv4 = "1.7"
 flate2 = "1.1"
 http-body-util = "0.1"
 sluice-test-server.workspace = true

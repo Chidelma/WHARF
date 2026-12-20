@@ -53,7 +53,6 @@ fn router(root: &Path) -> axum::Router {
         connected_buckets: Vec::new(),
         shared_drives: vec![SharedDrive {
             path: root.to_path_buf(),
-            bucket: String::from("test"),
             access: DriveAccess::ReadOnly,
         }],
     };

@@ -39,8 +39,8 @@ impl Fixture {
         let settings = TempDir::new().unwrap();
         let config = ServerConfig {
             shared_drives: vec![
-                Self::shared(&drive, "photos", access),
-                Self::shared(&second, "music", DriveAccess::ReadWrite),
+                Self::shared(&drive, access),
+                Self::shared(&second, DriveAccess::ReadWrite),
             ],
             ..ServerConfig::default()
         };
@@ -71,10 +71,9 @@ impl Fixture {
         }
     }
 
-    fn shared(drive: &TempDir, bucket: &str, access: DriveAccess) -> SharedDrive {
+    fn shared(drive: &TempDir, access: DriveAccess) -> SharedDrive {
         SharedDrive {
             path: drive.path().to_path_buf(),
-            bucket: String::from(bucket),
             access,
         }
     }

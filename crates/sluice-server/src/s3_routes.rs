@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::SystemTime;
 
+use axum::Extension;
 use axum::body::Body;
-use axum::extract::{Path, Query, Request, State};
+use axum::extract::{Path, Query, Request};
 use axum::http::header::{CONTENT_TYPE, ETAG};
 use axum::http::{HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -14,13 +14,13 @@ use tower::ServiceExt;
 use tower_http::services::ServeFile;
 
 use crate::{
-    CivilTime, DriveFile, ObjectCall, ObjectNotes, S3Error, S3Etag, S3ListAnswer, S3ListQuery,
-    S3Lister, S3Meta, S3MultipartRoutes, S3WriteRoutes, S3Xml, ServerState, SharedDrive,
+    AppPlace, AppVisit, CivilTime, DriveFile, ObjectCall, ObjectNotes, S3Error, S3Etag,
+    S3ListAnswer, S3ListQuery, S3Lister, S3Meta, S3MultipartRoutes, S3WriteRoutes, S3Xml,
 };
 
 pub struct S3Routes;
 
-type Shared = State<Arc<ServerState>>;
+type Visit = Extension<AppVisit>;
 type Answer = Result<Response, S3Error>;
 
 impl S3Routes {
@@ -59,39 +59,38 @@ impl S3Routes {
     ];
     const TAGGING: &'static str = "tagging";
 
-    pub async fn buckets(State(state): Shared, method: Method) -> Answer {
+    pub async fn buckets(Extension(visit): Visit, method: Method) -> Answer {
         match method {
-            Method::GET | Method::HEAD => Ok(Self::xml(Self::bucket_list_xml(
-                &state.catalog().connected_drives(),
-            ))),
+            Method::GET | Method::HEAD => Ok(Self::xml(Self::bucket_list_xml(&visit.place))),
             _ => Err(S3Error::NotImplemented),
         }
     }
 
     pub async fn bucket(
-        State(state): Shared,
+        Extension(visit): Visit,
         Path(bucket): Path<String>,
         Query(query): Query<HashMap<String, String>>,
         method: Method,
         body: Body,
     ) -> Answer {
+        visit.place.check_bucket(&bucket)?;
         match method {
-            Method::GET | Method::HEAD => Self::read_bucket(&state, &bucket, query, method).await,
-            Method::PUT => Self::make_bucket(&state, &bucket),
-            Method::POST => Self::post_bucket(&state, &bucket, &query, body).await,
+            Method::GET | Method::HEAD => Self::read_bucket(visit.place, query, method).await,
+            Method::PUT => Err(S3Error::BucketAlreadyOwnedByYou),
+            Method::POST => Self::post_bucket(visit, &query, body).await,
             _ => Err(S3Error::NotImplemented),
         }
     }
 
     pub async fn object(
-        State(state): Shared,
+        Extension(visit): Visit,
         Path((bucket, key)): Path<(String, String)>,
         Query(query): Query<HashMap<String, String>>,
         request: Request,
     ) -> Answer {
+        visit.place.check_bucket(&bucket)?;
         let call = ObjectCall {
-            state,
-            bucket,
+            visit,
             key,
             query,
             request,
@@ -106,49 +105,34 @@ impl S3Routes {
     }
 
     async fn read_bucket(
-        state: &ServerState,
-        bucket: &str,
+        place: AppPlace,
         query: HashMap<String, String>,
         method: Method,
     ) -> Answer {
-        let drive = state.catalog().bucket(bucket)?;
         Self::supported(&query, &Self::BUCKET_SUBRESOURCES)?;
         Self::supported(&query, &Self::LIST_SUBRESOURCES)?;
         match (method == Method::HEAD, query.contains_key(Self::LOCATION)) {
             (true, _) => Ok(StatusCode::OK.into_response()),
             (false, true) => Ok(Self::xml(Self::location_xml())),
-            (false, false) => Self::list(drive, query).await,
+            (false, false) => Self::list(place, query).await,
         }
     }
 
-    fn make_bucket(state: &ServerState, bucket: &str) -> Answer {
-        let known = state.catalog().bucket(bucket).is_ok();
-        match known {
-            true => Err(S3Error::BucketAlreadyOwnedByYou),
-            false => Err(S3Error::AccessDenied),
-        }
-    }
-
-    async fn post_bucket(
-        state: &ServerState,
-        bucket: &str,
-        query: &HashMap<String, String>,
-        body: Body,
-    ) -> Answer {
+    async fn post_bucket(visit: AppVisit, query: &HashMap<String, String>, body: Body) -> Answer {
         match query.contains_key(Self::DELETE) {
-            true => S3WriteRoutes::delete_objects(state, bucket, body).await,
+            true => S3WriteRoutes::delete_objects(&visit.place, body).await,
             false => Err(S3Error::NotImplemented),
         }
     }
 
     async fn read_object(call: ObjectCall) -> Answer {
-        let drive = call.readable(&call.bucket)?;
+        let root = call.visit.place.folder.clone();
         Self::supported(&call.query, &Self::OBJECT_SUBRESOURCES)?;
         Self::visible(&call.key)?;
-        let file = DriveFile::resolve(&drive.path, &call.key)?;
+        let file = DriveFile::resolve(&root, &call.key)?;
         match call.has(Self::TAGGING) {
             true => Ok(Self::xml(Self::no_tags_xml())),
-            false => Self::serve(file, call.request).await,
+            false => Self::serve(&ObjectNotes::of(&root), file, call).await,
         }
     }
 
@@ -161,12 +145,14 @@ impl S3Routes {
         xml.finish()
     }
 
-    async fn list(drive: SharedDrive, query: HashMap<String, String>) -> Answer {
+    async fn list(place: AppPlace, query: HashMap<String, String>) -> Answer {
         let list_query = S3ListQuery::of(&query)?;
-        let bucket = drive.bucket.clone();
+        let bucket = place.bucket.clone();
         let listing = tokio::task::spawn_blocking(move || {
+            let notes = ObjectNotes::of(&place.folder);
             let lister = S3Lister {
-                root: &drive.path,
+                root: &place.folder,
+                notes: &notes,
                 prefix: &list_query.prefix,
                 rolled: list_query.rolled(),
                 after: &list_query.after,
@@ -181,20 +167,19 @@ impl S3Routes {
         )))
     }
 
-    async fn serve(file: PathBuf, request: Request) -> Answer {
+    async fn serve(notes: &ObjectNotes, file: PathBuf, call: ObjectCall) -> Answer {
         let metadata = fs::metadata(&file).map_err(|_| S3Error::NoSuchKey)?;
         let served = ServeFile::new(&file)
-            .oneshot(request)
+            .oneshot(call.request)
             .await
             .map_err(|error| S3Error::InternalError(error.to_string()))?;
         let mut response = served.map(Body::new);
-        let etag = HeaderValue::from_str(&S3Etag::of(&file, &metadata));
+        let etag = HeaderValue::from_str(&S3Etag::of(notes, &file, &metadata));
         etag.into_iter()
             .for_each(|value| drop(response.headers_mut().insert(ETAG, value)));
-        let meta = ObjectNotes::read(&file)
-            .map(|record| record.meta)
-            .unwrap_or_default();
-        S3Meta::apply(response.headers_mut(), &meta);
+        let meta = notes.read(&file).map(|record| record.meta);
+        S3Meta::apply(response.headers_mut(), &meta.unwrap_or_default());
+        S3Meta::apply(response.headers_mut(), &S3Meta::asked_for(&call.query));
         Ok(response)
     }
 
@@ -212,7 +197,7 @@ impl S3Routes {
         }
     }
 
-    fn bucket_list_xml(drives: &[SharedDrive]) -> String {
+    fn bucket_list_xml(place: &AppPlace) -> String {
         let mut xml = S3Xml::document();
         xml.open_root("ListAllMyBucketsResult");
         xml.open("Owner");
@@ -220,20 +205,18 @@ impl S3Routes {
         xml.text("DisplayName", "sluice");
         xml.close("Owner");
         xml.open("Buckets");
-        drives
-            .iter()
-            .for_each(|drive| Self::write_bucket(&mut xml, drive));
+        Self::write_bucket(&mut xml, place);
         xml.close("Buckets");
         xml.close("ListAllMyBucketsResult");
         xml.finish()
     }
 
-    fn write_bucket(xml: &mut S3Xml, drive: &SharedDrive) {
-        let created = fs::metadata(&drive.path)
+    fn write_bucket(xml: &mut S3Xml, place: &AppPlace) {
+        let created = fs::metadata(&place.folder)
             .and_then(|metadata| metadata.created().or_else(|_| metadata.modified()))
             .unwrap_or(SystemTime::UNIX_EPOCH);
         xml.open("Bucket");
-        xml.text("Name", &drive.bucket);
+        xml.text("Name", &place.bucket);
         xml.text("CreationDate", &CivilTime::of(created).iso());
         xml.close("Bucket");
     }

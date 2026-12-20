@@ -11,8 +11,9 @@ pub struct S3Etag;
 impl S3Etag {
     const LENGTH: usize = 32;
 
-    pub fn of(path: &Path, metadata: &Metadata) -> String {
-        ObjectNotes::read(path)
+    pub fn of(notes: &ObjectNotes, path: &Path, metadata: &Metadata) -> String {
+        notes
+            .read(path)
             .map(|record| record.etag)
             .unwrap_or_else(|| Self::guessed(metadata))
     }

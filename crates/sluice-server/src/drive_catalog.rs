@@ -7,9 +7,9 @@ use sluice_accounts::{AccountError, AccountStore, ShareStore};
 use sluice_volumes::Volume;
 
 use crate::{
-    AdminNetwork, BrowseError, BucketNamer, ConfigFile, DriveAccess, DriveKey, DriveView,
-    NetworkFolders, PeopleBoard, PeopleLimits, PeopleSetup, PeopleSource, ServerConfig,
-    ShareKeeper, SharedDrive, VaultFolder, Visitor,
+    AdminNetwork, BrowseError, ConfigFile, DriveAccess, DriveKey, DriveView, NetworkFolders,
+    PeopleBoard, PeopleLimits, PeopleSetup, PeopleSource, ServerConfig, ShareKeeper, SharedDrive,
+    VaultFolder, Visitor,
 };
 
 pub struct DriveCatalog {
@@ -171,7 +171,7 @@ impl DriveCatalog {
     }
 
     fn known_drives(&self) -> Vec<PathBuf> {
-        let shared = self.buckets().into_iter().map(|drive| drive.path);
+        let shared = self.shared_drives().into_iter().map(|drive| drive.path);
         let mut drives = self.setup().drives;
         drives.extend(shared);
         drives
@@ -181,7 +181,6 @@ impl DriveCatalog {
         let mut drives = self.write();
         let drive = SharedDrive {
             path: volume.path.clone(),
-            bucket: Self::bucket_for(volume, &drives),
             access,
         };
         self.change(&mut drives, &|kept| Self::place(kept, &drive))
@@ -226,17 +225,10 @@ impl DriveCatalog {
         drives.splice(spot..end.min(spot + 1), [drive.clone()]);
     }
 
-    fn bucket_for(volume: &Volume, drives: &[SharedDrive]) -> String {
-        drives
-            .iter()
-            .find(|drive| drive.path == volume.path)
-            .map(|drive| drive.bucket.clone())
-            .unwrap_or_else(|| BucketNamer::free_name(&volume.name, drives))
-    }
-
     pub fn may_change_settings(&self, address: IpAddr) -> bool {
         let address = address.to_canonical();
-        [address.is_loopback(), self.listed_admin(address)].contains(&true)
+        let first_visit = address.is_loopback() && !self.people.has_admin();
+        [first_visit, self.listed_admin(address)].contains(&true)
     }
 
     fn listed_admin(&self, address: IpAddr) -> bool {
@@ -264,40 +256,24 @@ impl DriveCatalog {
 
     pub fn name_of(&self, id: &str) -> Result<String, BrowseError> {
         let drive = self.shared(id)?;
-        let name = drive
-            .path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned());
-        Ok(name.unwrap_or_else(|| drive.bucket.clone()))
+        let name = drive.path.file_name().unwrap_or(drive.path.as_os_str());
+        Ok(name.to_string_lossy().into_owned())
     }
 
-    pub fn buckets(&self) -> Vec<SharedDrive> {
+    pub fn shared_drives(&self) -> Vec<SharedDrive> {
         self.read().clone()
     }
 
     pub fn connected_drives(&self) -> Vec<SharedDrive> {
-        self.buckets()
+        self.shared_drives()
             .into_iter()
             .filter(|drive| self.folders.check(&drive.path).is_ok())
             .collect()
     }
 
-    pub fn bucket(&self, name: &str) -> Result<SharedDrive, BrowseError> {
-        self.connected_drives()
-            .into_iter()
-            .find(|drive| drive.bucket == name)
-            .ok_or(BrowseError::NotShared)
-    }
-
-    pub fn writable_bucket(&self, name: &str) -> Result<SharedDrive, BrowseError> {
-        let drive = self.bucket(name)?;
-        Self::check_writable(&drive)?;
-        Ok(drive)
-    }
-
     pub fn id_of(&self, path: &Path) -> String {
         let real = Self::real(path);
-        self.buckets()
+        self.shared_drives()
             .iter()
             .find(|drive| Self::real(&drive.path) == real)
             .map_or_else(|| DriveKey::of(path), |drive| DriveKey::of(&drive.path))

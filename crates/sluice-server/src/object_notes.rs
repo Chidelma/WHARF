@@ -2,9 +2,11 @@ use std::fs::{self, File};
 use std::io;
 use std::path::Path;
 
-use crate::ObjectRecord;
+use crate::{NoteShelf, ObjectRecord};
 
-pub struct ObjectNotes;
+pub struct ObjectNotes {
+    shelf: NoteShelf,
+}
 
 impl ObjectNotes {
     #[cfg(unix)]
@@ -16,14 +18,41 @@ impl ObjectNotes {
     #[cfg(target_os = "macos")]
     const NATIVE_KINDS: [&'static str; 2] = ["apfs", "hfs"];
 
-    pub fn read(path: &Path) -> Option<ObjectRecord> {
-        let metadata = fs::symlink_metadata(path).ok()?;
-        let bytes = Self::load(path)?;
-        let record: ObjectRecord = serde_json::from_slice(&bytes).ok()?;
-        record.fits(&metadata).then_some(record)
+    pub fn of(root: &Path) -> Self {
+        let real = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+        Self {
+            shelf: NoteShelf::new(&real),
+        }
     }
 
-    pub fn write(path: &Path, record: &ObjectRecord) -> io::Result<()> {
+    pub fn read(&self, path: &Path) -> Option<ObjectRecord> {
+        let metadata = fs::symlink_metadata(path).ok()?;
+        Self::attached(path)
+            .filter(|record| record.fits(&metadata))
+            .or_else(|| {
+                self.shelf
+                    .read(path)
+                    .filter(|record| record.fits(&metadata))
+            })
+    }
+
+    pub fn write(&self, path: &Path, record: &ObjectRecord) -> io::Result<()> {
+        self.write_ahead(path, path, record)
+    }
+
+    pub fn write_ahead(&self, part: &Path, target: &Path, record: &ObjectRecord) -> io::Result<()> {
+        Self::attach(part, record).or_else(|_| self.shelf.write(target, record))
+    }
+
+    pub fn forget(&self, path: &Path) {
+        self.shelf.forget(path);
+    }
+
+    fn attached(path: &Path) -> Option<ObjectRecord> {
+        serde_json::from_slice(&Self::load(path)?).ok()
+    }
+
+    fn attach(path: &Path, record: &ObjectRecord) -> io::Result<()> {
         let modified = fs::metadata(path)?.modified()?;
         let bytes = serde_json::to_vec(record).map_err(io::Error::other)?;
         Self::store(path, &bytes)?;

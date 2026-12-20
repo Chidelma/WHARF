@@ -38,7 +38,7 @@ impl Caller {
         }
     }
 
-    pub fn address_admin(
+    fn address_admin(
         catalog: &DriveCatalog,
         headers: &HeaderMap,
         extensions: &Extensions,

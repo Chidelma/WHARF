@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use sluice_files::{DriveRoot, TrashBin};
+use sluice_files::DriveRoot;
 
 use crate::{
     HashedFile, ObjectNotes, ObjectRecord, Placement, PutDetails, S3Error, S3Folders, S3Key,
@@ -15,8 +15,15 @@ pub struct ObjectWriter {
 impl ObjectWriter {
     const WORK_ENDING: &'static str = ".sluice-upload";
     const COPY_BYTES: usize = 4 * 1024 * 1024;
+    const FOLDER_TRIES: usize = 3;
 
     pub fn open(root: &DriveRoot, key: &S3Key) -> Result<Self, S3Error> {
+        (1..Self::FOLDER_TRIES)
+            .find_map(|_| Self::open_once(root, key).ok())
+            .map_or_else(|| Self::open_once(root, key), Ok)
+    }
+
+    fn open_once(root: &DriveRoot, key: &S3Key) -> Result<Self, S3Error> {
         let folder = S3Folders::make(root.real(), &key.segments())?;
         let target = folder.join(&key.name);
         let part = folder.join(format!(
@@ -42,12 +49,7 @@ impl ObjectWriter {
         self.file.remove();
     }
 
-    pub fn finish(
-        self,
-        root: &DriveRoot,
-        details: &PutDetails,
-        now: u64,
-    ) -> Result<ObjectRecord, S3Error> {
+    pub fn finish(self, root: &DriveRoot, details: &PutDetails) -> Result<ObjectRecord, S3Error> {
         let (part, digest) = self.file.close()?;
         let checked = details.check_digest(&digest);
         checked.inspect_err(|_| drop(fs::remove_file(&part)))?;
@@ -58,7 +60,7 @@ impl ObjectWriter {
             etag,
             meta: details.meta.clone(),
         };
-        Self::place(root, placement, now)
+        Self::place(root, placement)
     }
 
     pub fn copy_from(&mut self, source: &Path) -> Result<(), S3Error> {
@@ -73,11 +75,7 @@ impl ObjectWriter {
         }
     }
 
-    pub fn place(
-        root: &DriveRoot,
-        placement: Placement,
-        now: u64,
-    ) -> Result<ObjectRecord, S3Error> {
+    pub fn place(root: &DriveRoot, placement: Placement) -> Result<ObjectRecord, S3Error> {
         let Placement {
             part,
             target,
@@ -85,37 +83,27 @@ impl ObjectWriter {
             meta,
         } = placement;
         let record = ObjectRecord::of(&fs::metadata(&part)?, etag, meta);
-        let _ = ObjectNotes::write(&part, &record);
-        let placed =
-            Self::clear_target(root, &target, now).and_then(|_| Self::rename(&part, &target));
+        let notes = ObjectNotes::of(root.real());
+        let placed = Self::check_target(&target).and_then(|_| {
+            notes.write_ahead(&part, &target, &record)?;
+            Self::rename(&part, &target)
+        });
         placed.inspect_err(|_| drop(fs::remove_file(&part)))?;
-        Ok(ObjectNotes::read(&target).unwrap_or(record))
+        Ok(notes.read(&target).unwrap_or(record))
     }
 
     fn rename(part: &Path, target: &Path) -> Result<(), S3Error> {
         fs::rename(part, target).map_err(S3Error::from)
     }
 
-    fn clear_target(root: &DriveRoot, target: &Path, now: u64) -> Result<(), S3Error> {
-        match fs::symlink_metadata(target) {
-            Ok(metadata) => Self::to_trash(root, target, metadata.is_file(), now),
-            Err(_) => Ok(()),
-        }
-    }
-
-    fn to_trash(root: &DriveRoot, target: &Path, is_file: bool, now: u64) -> Result<(), S3Error> {
-        match is_file {
-            true => Self::trash_file(root, target, now),
-            false => Err(S3Error::NameInUse(String::from(
+    fn check_target(target: &Path) -> Result<(), S3Error> {
+        let taken = fs::symlink_metadata(target).is_ok_and(|metadata| !metadata.is_file());
+        match taken {
+            true => Err(S3Error::NameInUse(String::from(
                 "A folder or link already has this key's name.",
             ))),
+            false => Ok(()),
         }
-    }
-
-    fn trash_file(root: &DriveRoot, target: &Path, now: u64) -> Result<(), S3Error> {
-        let item = root.item(&root.relative_of(target))?;
-        TrashBin::open(root).put(&item, now)?;
-        Ok(())
     }
 }
 

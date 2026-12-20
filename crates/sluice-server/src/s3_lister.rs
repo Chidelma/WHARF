@@ -4,10 +4,11 @@ use std::time::SystemTime;
 
 use sluice_files::ItemName;
 
-use crate::{DriveFolder, S3Entry, S3Etag, S3Listing};
+use crate::{DriveFolder, ObjectNotes, S3Entry, S3Etag, S3Listing};
 
 pub struct S3Lister<'a> {
     pub root: &'a Path,
+    pub notes: &'a ObjectNotes,
     pub prefix: &'a str,
     pub rolled: bool,
     pub after: &'a str,
@@ -87,7 +88,7 @@ impl S3Lister<'_> {
         let object = S3Entry::Object {
             size: metadata.len(),
             modified: metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH),
-            etag: S3Etag::of(&entry.path(), &metadata),
+            etag: S3Etag::of(self.notes, &entry.path(), &metadata),
             key: key.clone(),
         };
         self.push_when_after(object, &key, out);

@@ -8,6 +8,5 @@ use crate::DriveAccess;
 #[serde(deny_unknown_fields)]
 pub struct SharedDrive {
     pub path: PathBuf,
-    pub bucket: String,
     pub access: DriveAccess,
 }

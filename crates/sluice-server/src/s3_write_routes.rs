@@ -1,15 +1,15 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use axum::body::Body;
 use axum::response::Response;
 use sluice_files::{DriveRoot, ItemName};
 
 use crate::{
-    Clock, CopyJob, CopySource, DeleteRequest, DriveFile, EmptyBody, ObjectCall, ObjectNotes,
+    AppPlace, CopyJob, CopySource, DeleteRequest, DriveFile, EmptyBody, ObjectCall, ObjectNotes,
     ObjectRecord, ObjectWriter, PutDetails, S3Answers, S3Blocking, S3Body, S3Deleter, S3Error,
-    S3Etag, S3Folders, S3Key, S3MultipartRoutes, S3Xml, ServerState,
+    S3Etag, S3Folders, S3Key, S3MultipartRoutes, S3Xml, SpaceHold,
 };
 
 pub struct S3WriteRoutes;
@@ -34,7 +34,6 @@ impl S3WriteRoutes {
 
     pub async fn put(call: ObjectCall) -> Answer {
         Self::supported(&call)?;
-        call.end_lost_shares().await?;
         let part = call.has(Self::PART_NUMBER) && call.has(Self::UPLOAD_ID);
         let copy = call.headers().contains_key(CopySource::HEADER);
         let folder = S3Key::is_folder(&call.key);
@@ -54,20 +53,10 @@ impl S3WriteRoutes {
         }
     }
 
-    pub async fn delete_objects(state: &ServerState, bucket: &str, body: Body) -> Answer {
-        let drive = state.catalog().writable_bucket(bucket)?;
-        let root = DriveRoot::open(&drive.path)?;
+    pub async fn delete_objects(place: &AppPlace, body: Body) -> Answer {
+        let root = place.writable_root()?;
         let request = DeleteRequest::parse(&ObjectCall::xml_text(body).await?)?;
-        let now = Clock::now_seconds();
-        let keeper = state.catalog().share_keeper();
-        let xml = S3Blocking::run(move || {
-            let xml = Self::deleted_xml(&root, &request, now);
-            request.objects.iter().try_for_each(|target| {
-                keeper.new_at(&drive.path.join(target.key.trim_matches('/')))
-            })?;
-            Ok(xml)
-        })
-        .await?;
+        let xml = S3Blocking::run(move || Ok(Self::deleted_xml(&root, &request))).await?;
         Ok(S3Answers::xml(xml))
     }
 
@@ -75,11 +64,17 @@ impl S3WriteRoutes {
         let root = call.writable_root()?;
         let key = S3Key::parse(&call.key)?;
         let details = PutDetails::of(call.headers())?;
+        let (room, length) = (call.visit.place.room(), details.length);
         let opened_root = root.clone();
-        let writer = S3Blocking::run(move || ObjectWriter::open(&opened_root, &key)).await?;
+        let (hold, writer) = S3Blocking::run(move || {
+            let length = room.check_length(length)?;
+            room.check_file(length)?;
+            Ok((room.hold(length)?, ObjectWriter::open(&opened_root, &key)?))
+        })
+        .await?;
         let writer = S3Body::receive(writer, &details, call.into_body()).await?;
-        let now = Clock::now_seconds();
-        let record = S3Blocking::run(move || writer.finish(&root, &details, now)).await?;
+        let record = S3Blocking::run(move || writer.finish(&root, &details)).await?;
+        hold.into_iter().for_each(SpaceHold::keep);
         Ok(S3Answers::with_etag(&record.etag))
     }
 
@@ -107,8 +102,16 @@ impl S3WriteRoutes {
             replace,
             details,
         };
-        let now = Clock::now_seconds();
-        let record = S3Blocking::run(move || Self::copy_now(&root, job, now)).await?;
+        let room = call.visit.place.room();
+        let record = S3Blocking::run(move || {
+            let bytes = fs::metadata(&job.source)?.len();
+            room.check_file(bytes)?;
+            let hold = room.hold(bytes)?;
+            let record = Self::copy_now(&root, job)?;
+            hold.into_iter().for_each(SpaceHold::keep);
+            Ok(record)
+        })
+        .await?;
         Ok(S3Answers::copied(
             Self::COPY_RESULT,
             &record.etag,
@@ -116,32 +119,33 @@ impl S3WriteRoutes {
         ))
     }
 
-    fn copy_now(root: &DriveRoot, job: CopyJob, now: u64) -> Result<ObjectRecord, S3Error> {
+    fn copy_now(root: &DriveRoot, job: CopyJob) -> Result<ObjectRecord, S3Error> {
         let target = root.real().join(job.key.all_segments().join("/"));
         let same = fs::canonicalize(&target).is_ok_and(|real| real == job.source);
         match (same, job.replace) {
-            (true, true) => Self::replace_meta(&job.source, job.details),
+            (true, true) => Self::replace_meta(root, &job.source, job.details),
             (true, false) => Err(S3Error::InvalidRequest(String::from(
                 "This copy request is not allowed because it copies an object to itself without changing its metadata.",
             ))),
-            (false, _) => Self::copy_file(root, Self::with_source_meta(job), now),
+            (false, _) => Self::copy_file(root, Self::with_source_meta(root, job)),
         }
     }
 
-    fn with_source_meta(mut job: CopyJob) -> CopyJob {
+    fn with_source_meta(root: &DriveRoot, mut job: CopyJob) -> CopyJob {
         if !job.replace {
-            job.details.meta = ObjectNotes::read(&job.source)
+            job.details.meta = ObjectNotes::of(root.real())
+                .read(&job.source)
                 .map(|record| record.meta)
                 .unwrap_or_default();
         }
         job
     }
 
-    fn copy_file(root: &DriveRoot, job: CopyJob, now: u64) -> Result<ObjectRecord, S3Error> {
+    fn copy_file(root: &DriveRoot, job: CopyJob) -> Result<ObjectRecord, S3Error> {
         let mut writer = ObjectWriter::open(root, &job.key)?;
         let copied = writer.copy_from(&job.source);
         let writer = Self::kept(writer, copied)?;
-        writer.finish(root, &job.details, now)
+        writer.finish(root, &job.details)
     }
 
     fn kept(writer: ObjectWriter, copied: Result<(), S3Error>) -> Result<ObjectWriter, S3Error> {
@@ -154,10 +158,19 @@ impl S3WriteRoutes {
         }
     }
 
-    fn replace_meta(source: &Path, details: PutDetails) -> Result<ObjectRecord, S3Error> {
+    fn replace_meta(
+        root: &DriveRoot,
+        source: &Path,
+        details: PutDetails,
+    ) -> Result<ObjectRecord, S3Error> {
+        let notes = ObjectNotes::of(root.real());
         let metadata = fs::metadata(source)?;
-        let record = ObjectRecord::of(&metadata, S3Etag::of(source, &metadata), details.meta);
-        ObjectNotes::write(source, &record)?;
+        let record = ObjectRecord::of(
+            &metadata,
+            S3Etag::of(&notes, source, &metadata),
+            details.meta,
+        );
+        notes.write(source, &record)?;
         Ok(record)
     }
 
@@ -166,8 +179,8 @@ impl S3WriteRoutes {
             String::from("The copy source is missing."),
         )))?;
         Self::visible(&source.key)?;
-        let drive = call.readable(&source.bucket)?;
-        let file = DriveFile::resolve(&drive.path, &source.key)?;
+        call.visit.place.check_bucket(&source.bucket)?;
+        let file = DriveFile::resolve(&call.visit.place.folder, &source.key)?;
         Ok(fs::canonicalize(file)?)
     }
 
@@ -178,17 +191,15 @@ impl S3WriteRoutes {
     async fn delete_object(call: ObjectCall) -> Answer {
         let root = call.writable_root()?;
         let key = call.key.clone();
-        let now = Clock::now_seconds();
-        S3Blocking::run(move || S3Deleter::delete(&root, &key, now)).await?;
-        call.end_lost_shares().await?;
+        S3Blocking::run(move || S3Deleter::delete(&root, &key)).await?;
         Ok(S3Answers::no_content())
     }
 
-    fn deleted_xml(root: &DriveRoot, request: &DeleteRequest, now: u64) -> String {
+    fn deleted_xml(root: &DriveRoot, request: &DeleteRequest) -> String {
         let mut xml = S3Xml::document();
         xml.open_root("DeleteResult");
         for target in &request.objects {
-            let result = S3Deleter::delete(root, &target.key, now);
+            let result = S3Deleter::delete(root, &target.key);
             Self::write_result(&mut xml, &target.key, result, request.quiet);
         }
         xml.close("DeleteResult");
@@ -245,6 +256,6 @@ impl S3WriteRoutes {
     }
 
     fn time_of(nanos: u64) -> SystemTime {
-        SystemTime::UNIX_EPOCH + std::time::Duration::from_nanos(nanos)
+        SystemTime::UNIX_EPOCH + Duration::from_nanos(nanos)
     }
 }

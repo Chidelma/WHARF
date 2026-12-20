@@ -4,7 +4,7 @@ use axum::extract::{Request, State};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 
-use crate::{AccessRule, BrowseError, Caller, S3Error, ServerState, Visitor};
+use crate::{AccessRule, BrowseError, Caller, ServerState, Visitor};
 
 pub struct VisitorGuard;
 
@@ -20,18 +20,6 @@ impl VisitorGuard {
         let access = AccessRule::check(&visitor, path);
         request.extensions_mut().insert::<Visitor>(visitor);
         Self::answer(page, access, request, next).await
-    }
-
-    pub async fn check_admin_address(
-        State(state): State<Arc<ServerState>>,
-        request: Request,
-        next: Next,
-    ) -> Response {
-        let admin = Caller::address_admin(state.catalog(), request.headers(), request.extensions());
-        match admin {
-            Some(_) => next.run(request).await,
-            None => S3Error::AccessDenied.into_response(),
-        }
     }
 
     async fn answer(

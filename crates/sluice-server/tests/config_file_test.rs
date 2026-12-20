@@ -11,8 +11,7 @@ fn config_with(text: &str) -> (TempDir, PathBuf) {
     (folder, path)
 }
 
-const GOOD: &str =
-    r#"{"shared_drives":[{"path":"/Volumes/Photos","bucket":"photos","access":"read-write"}]}"#;
+const GOOD: &str = r#"{"shared_drives":[{"path":"/Volumes/Photos","access":"read-write"}]}"#;
 
 #[test]
 fn missing_file_means_nothing_is_shared() {
@@ -26,15 +25,6 @@ fn shared_drive_path_is_read() {
     let (_folder, path) = config_with(GOOD);
     let config = ConfigFile::load(&path).unwrap();
     assert_eq!(config.shared_drives[0].path, Path::new("/Volumes/Photos"));
-}
-
-#[test]
-fn shared_drive_bucket_is_read() {
-    let (_folder, path) = config_with(GOOD);
-    assert_eq!(
-        ConfigFile::load(&path).unwrap().shared_drives[0].bucket,
-        "photos"
-    );
 }
 
 #[test]
@@ -67,15 +57,6 @@ fn unknown_setting_is_refused() {
     assert!(matches!(
         ConfigFile::load(&path),
         Err(ServerError::ConfigFormat { .. })
-    ));
-}
-
-#[test]
-fn bad_bucket_name_is_refused() {
-    let (_folder, path) = config_with(&GOOD.replace("photos\",\"access", "Photos!\",\"access"));
-    assert!(matches!(
-        ConfigFile::load(&path),
-        Err(ServerError::BucketName(_))
     ));
 }
 

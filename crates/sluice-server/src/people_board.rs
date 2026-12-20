@@ -47,6 +47,10 @@ impl PeopleBoard {
         Ok(Self::visitor_of(person.name, person.admin))
     }
 
+    pub fn has_admin(&self) -> bool {
+        self.accounts.people().iter().any(|person| person.admin)
+    }
+
     pub fn is_from_network(&self, name: &str) -> bool {
         self.person(&VaultKey::of(name))
             .is_some_and(|person| person.network)

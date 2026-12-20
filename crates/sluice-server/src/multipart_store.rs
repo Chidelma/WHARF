@@ -22,6 +22,8 @@ impl MultipartStore {
     const MOST_PARTS: u32 = 10_000;
     const ID_LENGTH: usize = 32;
     const COPY_BYTES: usize = 4 * 1024 * 1024;
+    const KEEP_SECONDS: u64 = 7 * 24 * 60 * 60;
+    const PART_ENDING: &'static str = "part";
 
     pub fn open(root: &DriveRoot) -> Self {
         let folder = Self::FOLDER
@@ -46,6 +48,38 @@ impl MultipartStore {
     pub fn info(&self, id: &str) -> Result<UploadInfo, S3Error> {
         let text = fs::read(self.upload_folder(id)?.join(Self::INFO)).map_err(Self::missing)?;
         serde_json::from_slice(&text).map_err(|_| S3Error::NoSuchUpload)
+    }
+
+    pub fn drop_old(&self, now: u64) {
+        let uploads = fs::read_dir(&self.folder).into_iter().flatten().flatten();
+        uploads
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|id| self.is_old(id, now))
+            .for_each(|id| drop(self.abort(&id)));
+    }
+
+    fn is_old(&self, id: &str, now: u64) -> bool {
+        self.info(id)
+            .is_ok_and(|info| info.started.saturating_add(Self::KEEP_SECONDS) < now)
+    }
+
+    pub fn size_of(&self, id: &str) -> Result<u64, S3Error> {
+        self.size_beside(&PartId {
+            upload: id.to_string(),
+            number: 0,
+        })
+    }
+
+    pub fn size_beside(&self, part: &PartId) -> Result<u64, S3Error> {
+        let own = Self::part_name(part.number);
+        let files = fs::read_dir(self.upload_folder(&part.upload)?)?;
+        Ok(files
+            .flatten()
+            .filter(|entry| entry.file_name() != own.as_str())
+            .filter(|entry| entry.path().extension() == Some(Self::PART_ENDING.as_ref()))
+            .filter_map(|entry| entry.metadata().ok())
+            .map(|metadata| metadata.len())
+            .sum())
     }
 
     pub fn part_file(&self, part: &PartId) -> Result<HashedFile, S3Error> {
@@ -82,12 +116,7 @@ impl MultipartStore {
         copied.map(|_| file).map_err(S3Error::from)
     }
 
-    pub fn complete(
-        &self,
-        id: &str,
-        parts: &[CompletePart],
-        now: u64,
-    ) -> Result<(String, ObjectRecord), S3Error> {
+    pub fn complete(&self, id: &str, parts: &[CompletePart]) -> Result<ObjectRecord, S3Error> {
         let info = self.info(id)?;
         let folder = self.upload_folder(id)?;
         Self::check_order(parts)?;
@@ -105,9 +134,9 @@ impl MultipartStore {
             etag,
             meta: info.meta,
         };
-        let record = ObjectWriter::place(&self.root, placement, now)?;
+        let record = ObjectWriter::place(&self.root, placement)?;
         let _ = fs::remove_dir_all(&folder);
-        Ok((info.key, record))
+        Ok(record)
     }
 
     pub fn abort(&self, id: &str) -> Result<(), S3Error> {
@@ -210,7 +239,7 @@ impl MultipartStore {
     }
 
     fn part_name(number: u32) -> String {
-        format!("{number:05}.part")
+        format!("{number:05}.{}", Self::PART_ENDING)
     }
 
     fn digest_name(number: u32) -> String {

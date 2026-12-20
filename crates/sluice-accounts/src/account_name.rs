@@ -42,7 +42,7 @@ impl AccountName {
             && Self::is_folder_name(name, Self::MOST_NETWORK_LETTERS)
     }
 
-    fn is_folder_name(name: &str, most: usize) -> bool {
+    pub fn is_folder_name(name: &str, most: usize) -> bool {
         [
             (1..=most).contains(&name.chars().count()),
             name.starts_with(char::is_alphanumeric),

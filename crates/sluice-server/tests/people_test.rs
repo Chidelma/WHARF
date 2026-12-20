@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use sluice_accounts::{AccountStore, ShareStore};
 use sluice_server::{
     AdminNetwork, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeopleSetup,
-    S3App, ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
+    ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
 };
 use sluice_volumes::Volume;
 use tempfile::TempDir;
@@ -95,7 +95,6 @@ impl<'a> Call<'a> {
 
 struct Fixture {
     web: axum::Router,
-    s3: axum::Router,
     state: Arc<ServerState>,
     drive: TempDir,
     settings: TempDir,
@@ -118,7 +117,6 @@ impl Fixture {
         let config = ServerConfig {
             shared_drives: vec![SharedDrive {
                 path: drive.path().to_path_buf(),
-                bucket: String::from("photos"),
                 access: DriveAccess::ReadWrite,
             }],
             people: PeopleSetup {
@@ -152,7 +150,6 @@ impl Fixture {
         };
         Self {
             web: WebApp::shared_router(&options, Arc::clone(&state)),
-            s3: S3App::router(options.s3_listen, &[], Arc::clone(&state)),
             state,
             drive,
             settings,
@@ -623,27 +620,16 @@ async fn a_person_cannot_stop_the_job_of_another() {
 }
 
 #[tokio::test]
-async fn the_server_itself_may_use_the_bucket_port() {
+async fn a_listed_address_stays_an_admin() {
     let fixture = Fixture::new();
-    let call = Call::new(SERVER, "GET", "/photos");
-    assert_eq!(Fixture::ask(&fixture.s3, call).await.status, StatusCode::OK);
-}
-
-#[tokio::test]
-async fn a_listed_address_may_use_the_bucket_port() {
-    let fixture = Fixture::new();
-    let call = Call::new(LISTED, "GET", "/photos");
-    assert_eq!(Fixture::ask(&fixture.s3, call).await.status, StatusCode::OK);
-}
-
-#[tokio::test]
-async fn others_may_not_use_the_bucket_port() {
-    let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
-    let call = Call::new(PHONE, "GET", "/photos").header("cookie", &cookie);
+    fixture.join("Ada").await;
+    let people = fixture.state.catalog().people();
+    people.set_admin(&VaultKey::of("Ada"), true).unwrap();
+    let listed = fixture.send(Call::new(LISTED, "GET", "/api/session")).await;
+    let server = fixture.send(Call::new(SERVER, "GET", "/api/session")).await;
     assert_eq!(
-        Fixture::ask(&fixture.s3, call).await.status,
-        StatusCode::FORBIDDEN
+        (&listed.body["admin"], &server.body["admin"]),
+        (&json!(true), &json!(false))
     );
 }
 

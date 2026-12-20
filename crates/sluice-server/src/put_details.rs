@@ -22,8 +22,14 @@ impl PutDetails {
     const CONTENT_ENCODING: &'static str = "content-encoding";
     const AWS_CHUNKED: &'static str = "aws-chunked";
     const DECODED_LENGTH: &'static str = "x-amz-decoded-content-length";
+    const NOT_READY: [&'static str; 3] = [
+        "if-match",
+        "if-none-match",
+        "x-amz-server-side-encryption-customer-algorithm",
+    ];
 
     pub fn of(headers: &HeaderMap) -> Result<Self, S3Error> {
+        Self::check_ready(headers)?;
         let chunked = Self::is_chunked(headers);
         Ok(Self {
             meta: S3Meta::from_headers(headers)?,
@@ -48,6 +54,16 @@ impl PutDetails {
         let short = self.length.is_some_and(|wanted| wanted != received);
         match short {
             true => Err(S3Error::IncompleteBody),
+            false => Ok(()),
+        }
+    }
+
+    fn check_ready(headers: &HeaderMap) -> Result<(), S3Error> {
+        match Self::NOT_READY
+            .iter()
+            .any(|name| headers.contains_key(*name))
+        {
+            true => Err(S3Error::NotImplemented),
             false => Ok(()),
         }
     }

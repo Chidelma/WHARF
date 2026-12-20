@@ -22,6 +22,16 @@ pub enum AccountError {
     HasPassword(String),
     #[error("the network signs this person in, so there is no password to change")]
     NoPassword,
+    #[error(
+        "an app name has 3 to 32 small letters, numbers or dashes, and starts and ends with a letter or a number"
+    )]
+    BadAppName,
+    #[error("there is no app with this name")]
+    NoSuchApp,
+    #[error(
+        "the folder Apps/{0} on this drive already has files. Rename or move that folder first, or choose another name"
+    )]
+    AppFolderInUse(String),
     #[error("the accounts cannot be saved: {0}")]
     NotSaved(String),
 }

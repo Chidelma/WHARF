@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use sluice_files::{ClashRule, DriveRoot, FileError, FreeName, TransferProgress};
+use sluice_files::{ClashRule, DriveRoot, FileError, FreeName, TransferProgress, TrashBin};
 use sluice_s3::{BucketBrowser, RemoteStore};
 
 use crate::{
@@ -46,6 +46,7 @@ impl BucketDownload {
         for step in steps {
             let writer = self.fetch(step, progress).await?;
             make_way(step)?;
+            self.trash_old(step)?;
             self.keep(writer)?;
         }
         Ok(steps.len())
@@ -76,8 +77,17 @@ impl BucketDownload {
         Ok(writer)
     }
 
+    fn trash_old(&self, step: &CrossStep) -> Result<(), FileError> {
+        let old = self.root.item(&step.target).ok();
+        old.filter(|item| item.full().is_file())
+            .map_or(Ok(()), |item| {
+                let kept = TrashBin::open(&self.root).put(&item, Clock::now_seconds());
+                kept.map(|_| ())
+            })
+    }
+
     fn keep(&self, writer: ObjectWriter) -> Result<(), FileError> {
-        let placed = writer.finish(&self.root, &PutDetails::default(), Clock::now_seconds());
+        let placed = writer.finish(&self.root, &PutDetails::default());
         placed.map(|_| ()).map_err(Self::failed)
     }
 

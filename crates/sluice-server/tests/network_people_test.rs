@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 use sluice_accounts::{AccountStore, ShareStore};
 use sluice_server::{
     AdminNetwork, ConfigFile, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard,
-    PeopleSetup, PeopleSource, S3App, ServerConfig, ServerOptions, ServerState, SharedDrive,
-    VaultKey, VolumeSource, WebApp,
+    PeopleSetup, PeopleSource, ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey,
+    VolumeSource, WebApp,
 };
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -28,7 +28,6 @@ const PASSWORD: &str = "correct horse";
 
 struct Fixture {
     web: Router,
-    s3: Router,
     state: Arc<ServerState>,
     drive: TempDir,
     _settings: TempDir,
@@ -46,7 +45,6 @@ impl Fixture {
         let config = ServerConfig {
             shared_drives: vec![SharedDrive {
                 path: drive.path().to_path_buf(),
-                bucket: String::from("photos"),
                 access: DriveAccess::ReadWrite,
             }],
             people: PeopleSetup {
@@ -79,7 +77,6 @@ impl Fixture {
         };
         Self {
             web: WebApp::shared_router(&options, Arc::clone(&state)),
-            s3: S3App::router(options.s3_listen, &[], Arc::clone(&state)),
             state,
             drive,
             _settings: settings,
@@ -222,9 +219,18 @@ async fn a_proxy_on_the_server_does_not_make_a_person_an_admin() {
 }
 
 #[tokio::test]
-async fn the_server_itself_stays_the_admin() {
+async fn the_server_itself_is_the_admin_at_first() {
     let fixture = Fixture::new();
     assert_eq!(fixture.session(SERVER, &[]).await["admin"], true);
+}
+
+#[tokio::test]
+async fn the_server_itself_must_sign_in_once_there_is_an_admin() {
+    let fixture = Fixture::new();
+    fixture.session(PROXY, &[ADA]).await;
+    let people = fixture.state.catalog().people();
+    people.set_admin(&VaultKey::of(ADA), true).unwrap();
+    assert_eq!(fixture.session(SERVER, &[]).await["admin"], false);
 }
 
 #[tokio::test]
@@ -234,13 +240,6 @@ async fn a_person_from_the_network_can_be_an_admin() {
     let people = fixture.state.catalog().people();
     people.set_admin(&VaultKey::of(ADA), true).unwrap();
     assert_eq!(fixture.session(PROXY, &[ADA]).await["admin"], true);
-}
-
-#[tokio::test]
-async fn the_s3_port_refuses_a_named_request() {
-    let fixture = Fixture::new();
-    let (status, _) = Fixture::ask(&fixture.s3, "GET", SERVER, "/", &[ADA], Value::Null).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
 }
 
 #[tokio::test]

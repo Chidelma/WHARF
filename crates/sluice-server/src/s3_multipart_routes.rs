@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::PathBuf;
 
 use axum::response::Response;
@@ -5,7 +6,7 @@ use sluice_files::DriveRoot;
 
 use crate::{
     Clock, CompleteRequest, CopySource, MultipartStore, ObjectCall, PartId, PutDetails, S3Answers,
-    S3Blocking, S3Body, S3Error, S3Key, S3Meta, S3WriteRoutes, UploadInfo,
+    S3Blocking, S3Body, S3Error, S3Key, S3Meta, S3WriteRoutes, SpaceHold, UploadInfo,
 };
 
 pub struct S3MultipartRoutes;
@@ -54,9 +55,14 @@ impl S3MultipartRoutes {
             meta: S3Meta::from_headers(call.headers())?,
             started: Clock::now_seconds(),
         };
-        let id = S3Blocking::run(move || MultipartStore::open(&root).create(&info)).await?;
+        let id = S3Blocking::run(move || {
+            let store = MultipartStore::open(&root);
+            store.drop_old(info.started);
+            store.create(&info)
+        })
+        .await?;
         let fields = [
-            ("Bucket", call.bucket.as_str()),
+            ("Bucket", call.visit.place.bucket.as_str()),
             ("Key", call.key.as_str()),
             ("UploadId", id.as_str()),
         ];
@@ -65,12 +71,20 @@ impl S3MultipartRoutes {
 
     async fn send_part(call: ObjectCall, root: DriveRoot, part: PartId) -> Answer {
         let details = PutDetails::of(call.headers())?;
-        let store = MultipartStore::open(&root);
-        let file = store.part_file(&part)?;
+        let (room, length) = (call.visit.place.room(), details.length);
+        let (opened_root, opened_part) = (root.clone(), part.clone());
+        let (hold, file) = S3Blocking::run(move || {
+            let length = room.check_length(length)?;
+            let store = MultipartStore::open(&opened_root);
+            room.check_file(store.size_beside(&opened_part)? + length)?;
+            Ok((room.hold(length)?, store.part_file(&opened_part)?))
+        })
+        .await?;
         let file = S3Body::receive(file, &details, call.into_body()).await?;
         let etag =
             S3Blocking::run(move || MultipartStore::open(&root).save_part(&part, file, &details))
                 .await?;
+        hold.into_iter().for_each(SpaceHold::keep);
         Ok(S3Answers::with_etag(&etag))
     }
 
@@ -78,10 +92,17 @@ impl S3MultipartRoutes {
         let source: PathBuf = S3WriteRoutes::source_of(&call)?;
         let range = CopySource::range_of(call.headers())?;
         let details = PutDetails::default();
+        let room = call.visit.place.room();
         let etag = S3Blocking::run(move || {
             let store = MultipartStore::open(&root);
+            let whole = fs::metadata(&source)?.len();
+            let bytes = range.map_or(whole, |(first, last)| (last - first).saturating_add(1));
+            room.check_file(store.size_beside(&part)?.saturating_add(bytes))?;
+            let hold = room.hold(bytes)?;
             let file = store.copy_part(&source, range, store.part_file(&part)?)?;
-            store.save_part(&part, file, &details)
+            let etag = store.save_part(&part, file, &details)?;
+            hold.into_iter().for_each(SpaceHold::keep);
+            Ok(etag)
         })
         .await?;
         Ok(S3Answers::copied(
@@ -93,14 +114,15 @@ impl S3MultipartRoutes {
 
     async fn complete(call: ObjectCall) -> Answer {
         let root = call.writable_root()?;
-        call.end_lost_shares().await?;
         let upload = call.text(Self::UPLOAD_ID);
         Self::check_upload(&root, &upload, &call.key)?;
-        let (bucket, key) = (call.bucket.clone(), call.key.clone());
-        let request = CompleteRequest::parse(&ObjectCall::xml_text(call.into_body()).await?)?;
-        let now = Clock::now_seconds();
-        let (_, record) = S3Blocking::run(move || {
-            MultipartStore::open(&root).complete(&upload, &request.parts, now)
+        let (bucket, key) = (call.visit.place.bucket.clone(), call.key.clone());
+        let room = call.visit.place.room();
+        let request = CompleteRequest::parse(&ObjectCall::xml_text(call.into_body().body).await?)?;
+        let record = S3Blocking::run(move || {
+            let store = MultipartStore::open(&root);
+            room.check_file(store.size_of(&upload)?)?;
+            store.complete(&upload, &request.parts)
         })
         .await?;
         let location = format!("/{bucket}/{key}");

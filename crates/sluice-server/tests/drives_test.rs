@@ -42,7 +42,6 @@ fn config() -> ServerConfig {
         connected_buckets: Vec::new(),
         shared_drives: vec![SharedDrive {
             path: PathBuf::from("/Volumes/Photos"),
-            bucket: String::from("photos"),
             access: DriveAccess::ReadWrite,
         }],
     }
@@ -108,11 +107,6 @@ async fn shared_drive_is_marked() {
 #[tokio::test]
 async fn other_drives_are_not_shared() {
     assert_eq!(drives().await[0]["shared"], false);
-}
-
-#[tokio::test]
-async fn bucket_name_is_not_shown() {
-    assert!(!drives().await.to_string().contains("photos\""));
 }
 
 #[tokio::test]

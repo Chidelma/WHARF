@@ -13,8 +13,8 @@ use sha2::{Digest, Sha256};
 use sluice_accounts::{AccountStore, ShareStore};
 use sluice_server::{
     DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeopleLimits, PeopleSetup,
-    S3App, ServerConfig, ServerOptions, ServerState, ShareKeeper, SharedDrive, VaultKey,
-    VolumeSource, WebApp,
+    ServerConfig, ServerOptions, ServerState, ShareKeeper, SharedDrive, VaultKey, VolumeSource,
+    WebApp,
 };
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -48,8 +48,8 @@ impl Fixture {
         let settings = TempDir::new().unwrap();
         let config = ServerConfig {
             shared_drives: vec![
-                Self::shared_drive(&drive, "photos", access),
-                Self::shared_drive(&second, "music", DriveAccess::ReadWrite),
+                Self::shared_drive(&drive, access),
+                Self::shared_drive(&second, DriveAccess::ReadWrite),
             ],
             people: PeopleSetup {
                 drives: vec![drive.path().to_path_buf(), second.path().to_path_buf()],
@@ -84,10 +84,9 @@ impl Fixture {
         drive
     }
 
-    fn shared_drive(drive: &TempDir, bucket: &str, access: DriveAccess) -> SharedDrive {
+    fn shared_drive(drive: &TempDir, access: DriveAccess) -> SharedDrive {
         SharedDrive {
             path: drive.path().to_path_buf(),
-            bucket: String::from(bucket),
             access,
         }
     }
@@ -191,20 +190,6 @@ impl Fixture {
             self.key()
         );
         self.ask(cookie, "PUT", &path, text.to_string()).await
-    }
-
-    async fn ask_as_app(&self, method: &str, key: &str, text: &str) -> StatusCode {
-        let address = "127.0.0.1:9000".parse().unwrap();
-        let app = S3App::router(address, &[], Arc::clone(&self.state));
-        let mut request = Request::builder()
-            .method(method)
-            .uri(format!("/photos/Vaults/{key}"))
-            .header("host", "localhost:9000")
-            .body(Body::from(text.to_string()))
-            .unwrap();
-        let peer: SocketAddr = "127.0.0.1:50000".parse().unwrap();
-        request.extensions_mut().insert(ConnectInfo(peer));
-        app.oneshot(request).await.unwrap().status()
     }
 
     async fn settled(&self, name: &str) {
@@ -887,18 +872,6 @@ async fn a_new_account_cannot_take_the_files_on_a_closed_drive() {
     let known = [fixture.drive.path().to_path_buf()];
     let answer = catalog.people().join("Ada", PASSWORD, &open_again, &known);
     assert!(answer.is_err());
-}
-
-#[tokio::test]
-async fn a_file_that_an_app_deletes_and_sends_again_is_not_shared() {
-    let (fixture, ada, bea) = Fixture::two_people("view").await;
-    let chosen = json!({ "Bea": "view" });
-    fixture.share(&ada, "Docs/private.txt", chosen).await;
-    let key = "Ada/Docs/private.txt";
-    assert!(fixture.ask_as_app("DELETE", key, "").await.is_success());
-    assert!(fixture.ask_as_app("PUT", key, "new").await.is_success());
-    let (_, shared) = fixture.get(&bea, &fixture.shared("items")).await;
-    assert_eq!(names(&shared), ["Trip"]);
 }
 
 #[tokio::test]

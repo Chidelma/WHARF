@@ -4,8 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use crate::{
-    BrowseError, BucketName, ConnectedBucket, PeopleSetup, PeopleSource, ServerConfig, ServerError,
-    SharedDrive,
+    BrowseError, ConnectedBucket, PeopleSetup, PeopleSource, ServerConfig, ServerError, SharedDrive,
 };
 
 pub struct ConfigFile;
@@ -24,10 +23,6 @@ impl ConfigFile {
     pub fn load(path: &Path) -> Result<ServerConfig, ServerError> {
         let text = Self::text_of(path)?;
         let config = Self::parse(path, &text)?;
-        config
-            .shared_drives
-            .iter()
-            .try_for_each(|drive| BucketName::check(&drive.bucket))?;
         config
             .people_from
             .as_ref()

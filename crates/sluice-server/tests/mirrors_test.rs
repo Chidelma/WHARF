@@ -55,7 +55,6 @@ impl Fixture {
             connected_buckets: Vec::new(),
             shared_drives: vec![SharedDrive {
                 path: drive.path().to_path_buf(),
-                bucket: String::from("test"),
                 access: DriveAccess::ReadWrite,
             }],
         };

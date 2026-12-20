@@ -13,17 +13,16 @@ fn folders() -> NetworkFolders {
     NetworkFolders::fixed(vec![PathBuf::from(SHARE)])
 }
 
-fn drive(path: &str, bucket: &str) -> SharedDrive {
+fn drive(path: &str) -> SharedDrive {
     SharedDrive {
         path: PathBuf::from(path),
-        bucket: String::from(bucket),
         access: DriveAccess::ReadWrite,
     }
 }
 
 fn catalog() -> DriveCatalog {
     let config = ServerConfig {
-        shared_drives: vec![drive(DISK, "disk"), drive(SHARE, "photos")],
+        shared_drives: vec![drive(DISK), drive(SHARE)],
         ..ServerConfig::default()
     };
     DriveCatalog::new(config, folders())
@@ -31,7 +30,7 @@ fn catalog() -> DriveCatalog {
 
 fn with_people_on(disk: &Path) -> DriveCatalog {
     let config = ServerConfig {
-        shared_drives: vec![drive(&disk.display().to_string(), "disk")],
+        shared_drives: vec![drive(&disk.display().to_string())],
         people: PeopleSetup {
             drives: vec![disk.to_path_buf()],
             ..PeopleSetup::default()
@@ -70,16 +69,8 @@ fn a_disk_of_the_server_takes_no_files() {
 }
 
 #[test]
-fn s3_apps_cannot_open_a_disk_of_the_server() {
-    assert!(matches!(
-        catalog().bucket("disk"),
-        Err(BrowseError::NotShared)
-    ));
-}
-
-#[test]
-fn s3_apps_see_only_network_drives() {
-    assert_eq!(catalog().connected_drives(), vec![drive(SHARE, "photos")]);
+fn only_network_drives_are_connected() {
+    assert_eq!(catalog().connected_drives(), vec![drive(SHARE)]);
 }
 
 #[test]

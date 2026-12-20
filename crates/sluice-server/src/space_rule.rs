@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use crate::{BrowseError, PeopleLimits, SizeText, SpaceBook, SpaceHold, Spot};
 
+#[derive(Clone)]
 pub struct SpaceRule {
     limits: PeopleLimits,
     book: Arc<SpaceBook>,

@@ -1,8 +1,9 @@
-use crate::{ChunkState, S3Error};
+use crate::{ChunkCheck, ChunkSignature, ChunkState, S3Error};
 
 pub struct AwsChunkedReader {
     state: ChunkState,
     line: Vec<u8>,
+    check: Option<ChunkCheck>,
 }
 
 impl AwsChunkedReader {
@@ -11,10 +12,11 @@ impl AwsChunkedReader {
     const MOST_LINE_BYTES: usize = 4096;
     const HEX: u32 = 16;
 
-    pub fn new() -> Self {
+    pub fn new(signature: Option<ChunkSignature>) -> Self {
         Self {
             state: ChunkState::Size,
             line: Vec::new(),
+            check: signature.map(ChunkCheck::new),
         }
     }
 
@@ -36,7 +38,7 @@ impl AwsChunkedReader {
     fn step<'a>(&mut self, input: &'a [u8], out: &mut Vec<u8>) -> Result<&'a [u8], S3Error> {
         match self.state {
             ChunkState::Size => self.read_line(input, Self::size_read),
-            ChunkState::Data(left) => Ok(self.copy_data(input, left, out)),
+            ChunkState::Data(left) => self.copy_data(input, left, out),
             ChunkState::DataEnd => self.read_line(input, Self::data_ended),
             ChunkState::Trailer => self.read_line(input, Self::trailer_read),
             ChunkState::Done => Ok(&[]),
@@ -75,7 +77,15 @@ impl AwsChunkedReader {
         let hex = line.split(';').next().unwrap_or_default().trim();
         let size = u64::from_str_radix(hex, Self::HEX).map_err(|_| S3Error::IncompleteBody)?;
         self.state = Self::state_for_size(size);
-        Ok(())
+        self.check.iter_mut().for_each(|check| check.start(&line));
+        self.check_when(size == 0)
+    }
+
+    fn check_when(&mut self, ended: bool) -> Result<(), S3Error> {
+        self.check
+            .as_mut()
+            .filter(|_| ended)
+            .map_or(Ok(()), ChunkCheck::finish)
     }
 
     fn state_for_size(size: u64) -> ChunkState {
@@ -85,12 +95,21 @@ impl AwsChunkedReader {
         }
     }
 
-    fn copy_data<'a>(&mut self, input: &'a [u8], left: u64, out: &mut Vec<u8>) -> &'a [u8] {
+    fn copy_data<'a>(
+        &mut self,
+        input: &'a [u8],
+        left: u64,
+        out: &mut Vec<u8>,
+    ) -> Result<&'a [u8], S3Error> {
         let taken = usize::try_from(left).unwrap_or(usize::MAX).min(input.len());
         out.extend_from_slice(&input[..taken]);
+        self.check
+            .iter_mut()
+            .for_each(|check| check.add(&input[..taken]));
         let remaining = left - taken as u64;
         self.state = Self::state_after_data(remaining);
-        &input[taken..]
+        self.check_when(remaining == 0)?;
+        Ok(&input[taken..])
     }
 
     fn state_after_data(remaining: u64) -> ChunkState {
@@ -115,11 +134,5 @@ impl AwsChunkedReader {
             self.state = ChunkState::Done;
         }
         Ok(())
-    }
-}
-
-impl Default for AwsChunkedReader {
-    fn default() -> Self {
-        Self::new()
     }
 }

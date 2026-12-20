@@ -16,6 +16,8 @@ impl CivilTime {
     const SECONDS_PER_MINUTE: u64 = 60;
     const DAYS_TO_ERA_START: i64 = 719_468;
     const DAYS_PER_ERA: i64 = 146_097;
+    const DATE_LETTERS: usize = 8;
+    const CLOCK_LETTERS: usize = 6;
 
     pub fn of(time: SystemTime) -> Self {
         let seconds = time
@@ -39,6 +41,41 @@ impl CivilTime {
             "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.000Z",
             self.year, self.month, self.day, self.hour, self.minute, self.second
         )
+    }
+
+    pub fn parse_compact(text: &str) -> Option<Self> {
+        let (date, clock) = text.strip_suffix('Z')?.split_once('T')?;
+        (date.len() == Self::DATE_LETTERS && clock.len() == Self::CLOCK_LETTERS).then_some(())?;
+        Some(Self {
+            year: date.get(..4)?.parse().ok()?,
+            month: Self::within(date.get(4..6)?, 1, 12)?,
+            day: Self::within(date.get(6..)?, 1, 31)?,
+            hour: Self::within(clock.get(..2)?, 0, 23)?,
+            minute: Self::within(clock.get(2..4)?, 0, 59)?,
+            second: Self::within(clock.get(4..)?, 0, 60)?,
+        })
+    }
+
+    pub fn seconds(&self) -> u64 {
+        let clock = u64::from(self.hour) * Self::SECONDS_PER_HOUR
+            + u64::from(self.minute) * Self::SECONDS_PER_MINUTE
+            + u64::from(self.second);
+        self.days() * Self::SECONDS_PER_DAY + clock
+    }
+
+    fn within(text: &str, least: u8, most: u8) -> Option<u8> {
+        text.parse()
+            .ok()
+            .filter(|number| (least..=most).contains(number))
+    }
+
+    fn days(&self) -> u64 {
+        let early = i64::from(self.month <= 2);
+        let year = i64::from(self.year) - early;
+        let month_index = i64::from(self.month) + 12 * early - 3;
+        let day_of_year = (153 * month_index + 2) / 5 + i64::from(self.day) - 1;
+        let days = 365 * year + year / 4 - year / 100 + year / 400 + day_of_year;
+        u64::try_from(days - Self::DAYS_TO_ERA_START).unwrap_or_default()
     }
 
     fn civil_date(days: u64) -> (u16, u8, u8) {

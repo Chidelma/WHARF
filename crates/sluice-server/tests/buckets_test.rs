@@ -70,7 +70,6 @@ impl Fixture {
             connected_buckets: Vec::new(),
             shared_drives: vec![SharedDrive {
                 path: drive.path().to_path_buf(),
-                bucket: String::from("test"),
                 access: DriveAccess::ReadWrite,
             }],
         };
@@ -305,12 +304,12 @@ async fn connect_keeps_the_shared_drives_in_the_settings_file() {
     let path = Fixture::config_path(&fixture.settings);
     fs::write(
         &path,
-        r#"{"shared_drives":[{"path":"/tmp","bucket":"tmp","access":"read-only"}]}"#,
+        r#"{"shared_drives":[{"path":"/tmp","access":"read-only"}]}"#,
     )
     .unwrap();
     fixture.connect().await;
     let config = ConfigFile::load(&path).unwrap();
-    assert_eq!(config.shared_drives[0].bucket, "tmp");
+    assert_eq!(config.shared_drives[0].path, PathBuf::from("/tmp"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

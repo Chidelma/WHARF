@@ -1,3 +1,6 @@
+use std::error::Error;
+use std::iter::successors;
+
 use axum::http::StatusCode;
 use axum::http::header::CONTENT_TYPE;
 use axum::response::{IntoResponse, Response};
@@ -34,12 +37,34 @@ pub enum S3Error {
     InvalidPart,
     #[error("The list of parts was not in ascending order.")]
     InvalidPartOrder,
-    #[error("This drive is already shared as this bucket.")]
+    #[error("This bucket is already yours.")]
     BucketAlreadyOwnedByYou,
     #[error("Your metadata headers exceed the maximum allowed metadata size.")]
     MetadataTooLarge,
     #[error("The drive is full.")]
     DriveFull,
+    #[error("The drive of this app is not connected to the server now. Try again later.")]
+    DriveAway,
+    #[error("The access key does not exist. Ask the admin of this server for a key.")]
+    InvalidAccessKeyId,
+    #[error("The signature does not match. Check the secret key and the signing method.")]
+    SignatureDoesNotMatch,
+    #[error("The authorization of this request is not complete or not well-formed.")]
+    BadAuthorization,
+    #[error("The host header and every x-amz header of a request must be signed.")]
+    UnsignedHeaders,
+    #[error("The difference between the request time and the time of this server is too large.")]
+    RequestTimeTooSkewed,
+    #[error("{0}")]
+    LinkEnded(&'static str),
+    #[error("The body does not match x-amz-content-sha256.")]
+    BodyHashMismatch,
+    #[error("You must provide the Content-Length header.")]
+    MissingContentLength,
+    #[error("{0}")]
+    TooLarge(String),
+    #[error("{0}")]
+    NoRoom(String),
 }
 
 impl S3Error {
@@ -64,14 +89,39 @@ impl S3Error {
             Self::BucketAlreadyOwnedByYou => "BucketAlreadyOwnedByYou",
             Self::MetadataTooLarge => "MetadataTooLarge",
             Self::DriveFull => "XSluiceDriveFull",
+            Self::DriveAway => "ServiceUnavailable",
+            Self::InvalidAccessKeyId => "InvalidAccessKeyId",
+            Self::SignatureDoesNotMatch => "SignatureDoesNotMatch",
+            Self::BadAuthorization => "AuthorizationHeaderMalformed",
+            Self::UnsignedHeaders | Self::LinkEnded(_) => "AccessDenied",
+            Self::RequestTimeTooSkewed => "RequestTimeTooSkewed",
+            Self::BodyHashMismatch => "XAmzContentSHA256Mismatch",
+            Self::MissingContentLength => "MissingContentLength",
+            Self::TooLarge(_) => "EntityTooLarge",
+            Self::NoRoom(_) => "QuotaExceeded",
         }
+    }
+
+    pub fn of_body(error: axum::Error, usual: Self) -> Self {
+        let first: &(dyn Error + 'static) = &error;
+        successors(Some(first), |error| Error::source(*error))
+            .find_map(|error| error.downcast_ref::<Self>().cloned())
+            .unwrap_or(usual)
     }
 
     fn status(&self) -> StatusCode {
         match self {
             Self::NoSuchBucket | Self::NoSuchKey | Self::NoSuchUpload => StatusCode::NOT_FOUND,
             Self::NameInUse(_) | Self::BucketAlreadyOwnedByYou => StatusCode::CONFLICT,
-            Self::AccessDenied => StatusCode::FORBIDDEN,
+            Self::AccessDenied
+            | Self::InvalidAccessKeyId
+            | Self::SignatureDoesNotMatch
+            | Self::UnsignedHeaders
+            | Self::RequestTimeTooSkewed
+            | Self::LinkEnded(_)
+            | Self::NoRoom(_) => StatusCode::FORBIDDEN,
+            Self::MissingContentLength => StatusCode::LENGTH_REQUIRED,
+            Self::DriveAway => StatusCode::SERVICE_UNAVAILABLE,
             Self::InvalidArgument(_)
             | Self::InvalidRequest(_)
             | Self::BadDigest
@@ -79,6 +129,9 @@ impl S3Error {
             | Self::MalformedXml
             | Self::InvalidPart
             | Self::InvalidPartOrder
+            | Self::BadAuthorization
+            | Self::BodyHashMismatch
+            | Self::TooLarge(_)
             | Self::MetadataTooLarge => StatusCode::BAD_REQUEST,
             Self::NotImplemented => StatusCode::NOT_IMPLEMENTED,
             Self::InternalError(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -105,6 +158,10 @@ impl From<BrowseError> for S3Error {
             }
             BrowseError::BadPath | BrowseError::OutsideDrive => Self::NoSuchKey,
             BrowseError::ReadOnly => Self::AccessDenied,
+            error @ BrowseError::TooLarge { .. } => Self::TooLarge(error.to_string()),
+            BrowseError::NoRoom { used, limit } => Self::NoRoom(format!(
+                "This app has no room left: {used} of {limit} are used."
+            )),
             BrowseError::BadName => Self::InvalidArgument(String::from(
                 "This key holds a name that cannot be used on a drive.",
             )),

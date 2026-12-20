@@ -9,10 +9,11 @@ use sluice_s3::AwsFiles;
 use sluice_volumes::Volume;
 
 use crate::{
-    ArchivePlace, ArchiveRoutes, BlockingWork, BrowseError, BucketBoard, BucketRoutes,
+    AppBoard, ArchivePlace, ArchiveRoutes, BlockingWork, BrowseError, BucketBoard, BucketRoutes,
     ContainerLibrary, DriveCatalog, DriveFolder, DriveKey, DriveView, FolderEvents, FolderQuery,
-    FolderReader, FolderView, JobBoard, MirrorHost, MirrorView, PeopleDrive, PeopleReport,
-    PeopleSetup, PlaceList, Places, ShareMark, SpaceBook, SpaceRule, Spot, Visitor, VolumeSource,
+    FolderReader, FolderView, JobBoard, MirrorHost, MirrorView, PeopleDrive, PeopleLimits,
+    PeopleReport, PeopleSetup, PlaceList, Places, ShareMark, SpaceBook, SpaceRule, Spot, Visitor,
+    VolumeSource,
 };
 
 pub struct ServerState {
@@ -23,6 +24,7 @@ pub struct ServerState {
     mirrors: Arc<OnceLock<Arc<MirrorHost>>>,
     archives: Arc<ContainerLibrary>,
     space: Arc<SpaceBook>,
+    apps: AppBoard,
 }
 
 impl ServerState {
@@ -35,7 +37,16 @@ impl ServerState {
             mirrors: Arc::new(OnceLock::new()),
             archives: Arc::new(ContainerLibrary::default()),
             space: Arc::default(),
+            apps: AppBoard::default(),
         }
+    }
+
+    pub fn with_apps(self, apps: AppBoard) -> Self {
+        Self { apps, ..self }
+    }
+
+    pub fn apps(&self) -> &AppBoard {
+        &self.apps
     }
 
     pub fn with_mirrors(self, mirrors: MirrorHost) -> Self {
@@ -128,7 +139,11 @@ impl ServerState {
     }
 
     pub fn space_rule(&self) -> SpaceRule {
-        SpaceRule::new(self.catalog.limits(), Arc::clone(&self.space))
+        self.space_rule_of(self.catalog.limits())
+    }
+
+    pub fn space_rule_of(&self, limits: PeopleLimits) -> SpaceRule {
+        SpaceRule::new(limits, Arc::clone(&self.space))
     }
 
     pub fn people_report(&self) -> PeopleReport {

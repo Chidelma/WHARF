@@ -211,12 +211,8 @@ async fn the_shared_drive_is_saved() {
     fixture.share("read-only").await;
     let drive = fixture.saved().shared_drives[0].clone();
     assert_eq!(
-        (drive.path, drive.bucket, drive.access),
-        (
-            fixture.drive.path().to_path_buf(),
-            String::from("my-photos"),
-            DriveAccess::ReadOnly
-        )
+        (drive.path, drive.access),
+        (fixture.drive.path().to_path_buf(), DriveAccess::ReadOnly)
     );
 }
 
@@ -230,8 +226,7 @@ async fn other_settings_are_kept() {
 #[tokio::test]
 async fn drives_added_to_the_file_by_hand_are_kept() {
     let fixture = Fixture::new();
-    let text =
-        r#"{"shared_drives":[{"path":"/Volumes/Other","bucket":"other","access":"read-only"}]}"#;
+    let text = r#"{"shared_drives":[{"path":"/Volumes/Other","access":"read-only"}]}"#;
     fs::write(fixture.config_path(), text).unwrap();
     fixture.share("read-only").await;
     assert_eq!(fixture.saved().shared_drives.len(), 2);
@@ -249,14 +244,6 @@ async fn sharing_again_changes_the_access_and_keeps_one_entry() {
         .map(|drive| drive.access)
         .collect();
     assert_eq!(accesses, vec![DriveAccess::ReadWrite]);
-}
-
-#[tokio::test]
-async fn sharing_again_keeps_the_bucket_name() {
-    let fixture = Fixture::new();
-    fixture.share("read-only").await;
-    fixture.share("read-write").await;
-    assert_eq!(fixture.saved().shared_drives[0].bucket, "my-photos");
 }
 
 #[tokio::test]

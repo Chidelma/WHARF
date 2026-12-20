@@ -1,72 +1,30 @@
+mod app_server;
+
 use std::fs;
 use std::path::Path;
-use std::sync::Arc;
 
-use axum::body::Body;
-use axum::http::{HeaderMap, Method, Request, StatusCode};
-use http_body_util::BodyExt;
-use sluice_server::{
-    AwsChunkedReader, DriveAccess, DriveCatalog, NetworkFolders, S3App, ServerConfig, ServerState,
-    SharedDrive, VolumeSource,
-};
-use tempfile::TempDir;
-use tower::ServiceExt;
-
-struct Answer {
-    status: StatusCode,
-    headers: HeaderMap,
-    body: String,
-}
+use app_server::{Answer, AppServer};
+use axum::http::{Method, StatusCode};
+use sluice_server::{AwsChunkedReader, DriveAccess};
 
 struct Drives {
-    writable: TempDir,
-    read_only: TempDir,
+    writable: AppServer,
+    read_only: AppServer,
 }
 
 const HELLO_MD5: &str = "\"5d41402abc4b2a76b9719d911017c592\"";
 
 fn drives() -> Drives {
-    let writable = TempDir::new().unwrap();
+    let writable = AppServer::new("work", DriveAccess::ReadWrite);
     fs::create_dir(writable.path().join("Photos")).unwrap();
     fs::write(writable.path().join("Photos/sun.jpg"), "sun").unwrap();
     fs::write(writable.path().join("notes.txt"), "old notes").unwrap();
-    let read_only = TempDir::new().unwrap();
+    let read_only = AppServer::new("kept", DriveAccess::ReadOnly);
     fs::write(read_only.path().join("kept.txt"), "kept").unwrap();
     Drives {
         writable,
         read_only,
     }
-}
-
-fn router(drives: &Drives) -> axum::Router {
-    let config = ServerConfig {
-        listen: None,
-        s3_listen: None,
-        hosts: Vec::new(),
-        admin_from: Vec::new(),
-        people_from: None,
-        people: sluice_server::PeopleSetup::default(),
-        connected_buckets: Vec::new(),
-        shared_drives: vec![
-            SharedDrive {
-                path: drives.writable.path().to_path_buf(),
-                bucket: String::from("work"),
-                access: DriveAccess::ReadWrite,
-            },
-            SharedDrive {
-                path: drives.read_only.path().to_path_buf(),
-                bucket: String::from("kept"),
-                access: DriveAccess::ReadOnly,
-            },
-        ],
-    };
-    let state = ServerState::new(
-        DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()])),
-        VolumeSource::fixed(Vec::new()),
-    );
-    S3App::router("127.0.0.1:9000".parse().unwrap(), &[], Arc::new(state)).layer(axum::Extension(
-        axum::extract::ConnectInfo(std::net::SocketAddr::from(([127, 0, 0, 1], 50000))),
-    ))
 }
 
 async fn send(
@@ -76,25 +34,11 @@ async fn send(
     headers: &[(&str, &str)],
     body: &[u8],
 ) -> Answer {
-    let mut request = Request::builder()
-        .method(method)
-        .uri(address)
-        .header("host", "localhost:9000");
-    for (name, value) in headers {
-        request = request.header(*name, *value);
-    }
-    let response = router(drives)
-        .oneshot(request.body(Body::from(body.to_vec())).unwrap())
-        .await
-        .unwrap();
-    let status = response.status();
-    let headers = response.headers().clone();
-    let body = response.into_body().collect().await.unwrap().to_bytes();
-    Answer {
-        status,
-        headers,
-        body: String::from_utf8_lossy(&body).to_string(),
-    }
+    let server = match address.starts_with("/kept") {
+        true => &drives.read_only,
+        false => &drives.writable,
+    };
+    server.send(method, address, headers, body).await
 }
 
 async fn put(drives: &Drives, address: &str, body: &[u8]) -> Answer {
@@ -119,13 +63,6 @@ fn work_files(root: &Path) -> Vec<String> {
         .collect();
     found.sort();
     found
-}
-
-fn trash_count(root: &Path) -> usize {
-    fs::read_to_string(root.join(".sluice-trash/items.jsonl"))
-        .unwrap_or_default()
-        .lines()
-        .count()
 }
 
 async fn start_upload(drives: &Drives, key: &str) -> String {
@@ -203,14 +140,14 @@ async fn put_makes_missing_folders() {
 }
 
 #[tokio::test]
-async fn put_over_a_file_moves_the_old_file_to_the_trash() {
+async fn put_over_a_file_replaces_it() {
     let drives = drives();
     put(&drives, "/work/notes.txt", b"new notes").await;
     assert_eq!(
         fs::read_to_string(drives.writable.path().join("notes.txt")).unwrap(),
         "new notes"
     );
-    assert_eq!(trash_count(drives.writable.path()), 1);
+    assert!(!drives.writable.path().join(".sluice-trash").exists());
 }
 
 #[tokio::test]
@@ -307,12 +244,12 @@ async fn put_into_own_folders_is_refused() {
 }
 
 #[tokio::test]
-async fn delete_object_moves_it_to_the_trash() {
+async fn delete_object_removes_the_file() {
     let drives = drives();
     let answer = send(&drives, Method::DELETE, "/work/notes.txt", &[], b"").await;
     assert_eq!(answer.status, StatusCode::NO_CONTENT);
     assert!(!drives.writable.path().join("notes.txt").exists());
-    assert_eq!(trash_count(drives.writable.path()), 1);
+    assert!(!drives.writable.path().join(".sluice-trash").exists());
 }
 
 #[tokio::test]
@@ -338,7 +275,7 @@ async fn delete_objects_reports_each_key() {
         values(&answer.body, "Key"),
         vec!["notes.txt", "Photos/sun.jpg"]
     );
-    assert_eq!(trash_count(drives.writable.path()), 2);
+    assert!(!drives.writable.path().join("Photos").exists());
 }
 
 #[tokio::test]
@@ -393,14 +330,11 @@ async fn copy_object_copies_content_and_metadata() {
 }
 
 #[tokio::test]
-async fn copy_object_from_a_read_only_drive_works() {
+async fn copy_object_from_another_bucket_is_denied() {
     let drives = drives();
     let headers = [("x-amz-copy-source", "kept/kept.txt")];
-    send(&drives, Method::PUT, "/work/from-kept.txt", &headers, b"").await;
-    assert_eq!(
-        fs::read_to_string(drives.writable.path().join("from-kept.txt")).unwrap(),
-        "kept"
-    );
+    let answer = send(&drives, Method::PUT, "/work/from-kept.txt", &headers, b"").await;
+    assert_eq!(answer.code(), "AccessDenied");
 }
 
 #[tokio::test]
@@ -632,7 +566,7 @@ async fn uploads_in_progress_are_hidden_from_lists() {
 }
 
 #[tokio::test]
-async fn put_bucket_for_a_shared_drive_is_already_owned() {
+async fn put_bucket_for_the_own_bucket_is_already_owned() {
     let drives = drives();
     let answer = put(&drives, "/work", b"").await;
     assert_eq!(
@@ -650,7 +584,7 @@ async fn put_bucket_for_a_new_name_is_denied() {
 
 #[test]
 fn chunked_reader_skips_chunk_signatures() {
-    let mut reader = AwsChunkedReader::new();
+    let mut reader = AwsChunkedReader::new(None);
     let mut out = Vec::new();
     reader
         .push(
@@ -664,7 +598,7 @@ fn chunked_reader_skips_chunk_signatures() {
 
 #[test]
 fn chunked_reader_accepts_input_split_anywhere() {
-    let mut reader = AwsChunkedReader::new();
+    let mut reader = AwsChunkedReader::new(None);
     let mut out = Vec::new();
     let whole = b"5\r\nhello\r\n0\r\n\r\n";
     whole
@@ -676,14 +610,14 @@ fn chunked_reader_accepts_input_split_anywhere() {
 
 #[test]
 fn chunked_reader_refuses_a_bad_size() {
-    let mut reader = AwsChunkedReader::new();
+    let mut reader = AwsChunkedReader::new(None);
     let mut out = Vec::new();
     assert!(reader.push(b"zz\r\n", &mut out).is_err());
 }
 
 #[test]
 fn chunked_reader_without_end_is_incomplete() {
-    let mut reader = AwsChunkedReader::new();
+    let mut reader = AwsChunkedReader::new(None);
     let mut out = Vec::new();
     reader.push(b"5\r\nhello\r\n", &mut out).unwrap();
     assert!(reader.finish().is_err());
@@ -727,4 +661,62 @@ async fn multipart_upload_leaves_no_part_files() {
         .unwrap()
         .count();
     assert_eq!(left, 0);
+}
+
+#[tokio::test]
+async fn put_keeps_the_headers_for_the_content() {
+    let drives = drives();
+    let headers = [
+        ("content-type", "application/x-report"),
+        ("cache-control", "max-age=60"),
+        ("content-disposition", "attachment"),
+        ("content-encoding", "aws-chunked, gzip"),
+        ("x-amz-content-sha256", "STREAMING-UNSIGNED-PAYLOAD-TRAILER"),
+        ("x-amz-decoded-content-length", "0"),
+    ];
+    send(&drives, Method::PUT, "/work/r.txt", &headers, b"0\r\n\r\n").await;
+    let head = send(&drives, Method::HEAD, "/work/r.txt", &[], b"").await;
+    assert_eq!(head.headers["content-type"], "application/x-report");
+    assert_eq!(head.headers["cache-control"], "max-age=60");
+    assert_eq!(head.headers["content-disposition"], "attachment");
+    assert_eq!(head.headers["content-encoding"], "gzip");
+}
+
+#[tokio::test]
+async fn get_can_ask_for_another_content_type() {
+    let drives = drives();
+    let address = "/work/notes.txt?response-content-type=text%2Fcsv";
+    let answer = send(&drives, Method::GET, address, &[], b"").await;
+    assert_eq!(answer.headers["content-type"], "text/csv");
+}
+
+#[tokio::test]
+async fn a_put_with_a_condition_is_not_implemented() {
+    let drives = drives();
+    let headers = [("if-none-match", "*")];
+    let answer = send(&drives, Method::PUT, "/work/notes.txt", &headers, b"x").await;
+    assert_eq!(answer.status, StatusCode::NOT_IMPLEMENTED);
+}
+
+#[tokio::test]
+async fn an_old_unfinished_upload_goes_when_a_new_one_starts() {
+    let drives = drives();
+    let id = start_upload(&drives, "old.bin").await;
+    let folder = drives.writable.path().join(".sluice/multipart");
+    let info = folder.join(&id).join("upload.json");
+    let mut old: serde_json::Value = serde_json::from_slice(&fs::read(&info).unwrap()).unwrap();
+    old["started"] = serde_json::json!(1);
+    fs::write(&info, old.to_string()).unwrap();
+    start_upload(&drives, "new.bin").await;
+    assert!(!folder.join(&id).exists());
+    assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+}
+
+#[tokio::test]
+async fn a_folder_goes_with_its_last_object() {
+    let drives = drives();
+    put(&drives, "/work/a/b/c.txt", b"deep").await;
+    send(&drives, Method::DELETE, "/work/a/b/c.txt", &[], b"").await;
+    assert!(!drives.writable.path().join("a").exists());
+    assert!(drives.writable.path().join("Photos/sun.jpg").exists());
 }
