@@ -243,4 +243,27 @@ export default class UploadServiceTest {
     upload.dismissNotice(null)
     Assert.equals('', upload.notice)
   }
+
+  /** @param {(UploadState | void)[]} later */
+  refusing(later) {
+    const upload = this.service(later)
+    const { checkUpload } = this.serverClient
+    const refusal = Object.assign(new Error('refused'), { status: 404, body: { message: 'the server is not connected to this network drive now' } })
+    const answers = [() => Promise.reject(refusal), checkUpload]
+    this.serverClient.checkUpload = (drive, body) => /** @type {typeof checkUpload} */ (answers.shift())(drive, body)
+    return upload
+  }
+
+  async testARefusedUploadSaysWhy() {
+    const upload = this.refusing([])
+    await upload.dropped(UploadServiceTest.DROPPED)
+    Assert.equals('beach.jpg was not uploaded. The server is not connected to this network drive now.', upload.notice)
+  }
+
+  async testTheNextUploadStartsAfterARefusedOne() {
+    const upload = this.refusing([UploadServiceTest.FREE])
+    await upload.dropped(UploadServiceTest.DROPPED)
+    await upload.dropped(UploadServiceTest.SECOND)
+    Assert.equals(1, this.callsStarting('upload f2').length)
+  }
 }

@@ -302,7 +302,7 @@ async fn an_unknown_drive_cannot_be_shared() {
         answer,
         (
             StatusCode::NOT_FOUND,
-            json!({ "message": "this is not a network drive that is connected to the server now" })
+            json!({ "message": "the server is not connected to this network drive now" })
         )
     );
 }

@@ -102,10 +102,11 @@ export class UploadUtils {
 
   /**
    * @param {string} name
+   * @param {string} refusal
    * @returns {string}
    */
-  static uncheckedText(name) {
-    return `${name} was not uploaded. Drop it on a folder of a drive you can change.`
+  static uncheckedText(name, refusal) {
+    return `${name} was not uploaded. ${refusal || 'Drop it on a folder of a drive you can change.'}`
   }
 
   /**

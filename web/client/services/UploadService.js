@@ -1,3 +1,4 @@
+import { ReplyUtils } from '/shared/utils/ReplyUtils.js'
 import { UploadUtils } from '/shared/utils/UploadUtils.js'
 
 @Service
@@ -26,6 +27,7 @@ export default class UploadService {
   _place = null
   _remembered = ''
   _rule = ''
+  _refusal = ''
   _tries = 0
 
   /** @param {Event | null} event */
@@ -128,8 +130,13 @@ export default class UploadService {
 
   async _check() {
     const task = /** @type {UploadTask} */ (this._current)
-    const state = await this.serverClient.checkUpload(task.drive, UploadUtils.startOf(task))
+    /** @type {UploadState | void} */
+    let state
+    const reply = await ReplyUtils.of(async () => {
+      state = await this.serverClient.checkUpload(task.drive, UploadUtils.startOf(task))
+    })
     const step = UploadUtils.stepOf(state, this._remembered)
+    this._refusal = reply.message
     this._tries = 0
     await this._steps()[step.action](step.rule)
   }
@@ -137,7 +144,7 @@ export default class UploadService {
   /** @returns {Record<UploadStep['action'], (rule: string) => Promise<void> | void>} */
   _steps() {
     return {
-      fail: () => this._fail(UploadUtils.uncheckedText(this._task().name)),
+      fail: () => this._fail(UploadUtils.uncheckedText(this._task().name, this._refusal)),
       ask: () => this._ask(),
       send: (rule) => this._send(rule),
     }
