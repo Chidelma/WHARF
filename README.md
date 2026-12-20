@@ -166,6 +166,9 @@ password open the same files on any device and on any network or VPN.
   files on the drive. **Close for people** takes the drive out of the list and
   deletes nothing. Until a drive is open, the sign-in page says that new
   accounts cannot be made yet.
+- When you remove a person, their folders in `Vaults` stay. Move or delete those
+  folders on every drive, also on drives that are closed or not connected,
+  before somebody else uses the same name.
 - When a drive is not connected, it leaves the list, and Sluice writes nothing
   to another disk.
 - Anyone who can reach the page can make an account, so keep Sluice on your own
@@ -213,6 +216,12 @@ with your name and what they may do.
   drives treat them so.
 - The server checks the right at every action. Who shares what is in
   `shares.json` next to `server.json`; back it up too.
+
+### Moving between drives
+
+When you move something to another drive, Sluice copies it and puts the
+original in the Trash of the first drive. Empty that Trash when you need the
+room.
 
 ### Limits
 

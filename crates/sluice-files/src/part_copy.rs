@@ -1,4 +1,4 @@
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
 use crate::{CopySource, FileError, TransferProgress};
@@ -16,14 +16,26 @@ impl PartCopy {
         folder: &Path,
         progress: &TransferProgress,
     ) -> Result<Self, FileError> {
-        let id = uuid::Uuid::new_v4().simple();
-        let part = Self {
-            path: folder.join(format!(".{id}{}", Self::ENDING)),
-        };
+        let part = Self::new(folder);
         reader
             .copy_into(source, &part.path, progress)
             .inspect_err(|_| part.remove())?;
         Ok(part)
+    }
+
+    pub fn can_rename(from: &Path, to: &Path) -> bool {
+        let (probe, moved) = (Self::new(from), Self::new(to));
+        let renamed =
+            File::create_new(&probe.path).and_then(|_| fs::rename(&probe.path, &moved.path));
+        [&probe, &moved].into_iter().for_each(Self::remove);
+        renamed.is_ok()
+    }
+
+    fn new(folder: &Path) -> Self {
+        let id = uuid::Uuid::new_v4().simple();
+        Self {
+            path: folder.join(format!(".{id}{}", Self::ENDING)),
+        }
     }
 
     pub fn place(&self, target: &Path) -> Result<(), FileError> {

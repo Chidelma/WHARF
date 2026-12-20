@@ -31,10 +31,13 @@ impl SpaceBook {
         Ok(SpaceHold::new(Arc::clone(self), vault, bytes))
     }
 
-    pub fn release(&self, vault: &Path, held: u64, used: u64) {
-        if let Some(space) = self.locked().get_mut(vault) {
-            space.held = space.held.saturating_sub(held);
-            space.used += used;
+    pub fn release(&self, hold: &SpaceHold) {
+        if let Some(space) = self.locked().get_mut(&hold.vault) {
+            space.held = space.held.saturating_sub(hold.bytes);
+            space.used += hold.bytes;
+            space.counted_at = space
+                .counted_at
+                .filter(|time| hold.kept && *time <= hold.started);
         }
     }
 
@@ -45,8 +48,14 @@ impl SpaceBook {
     fn fresh(&self, vault: &Path) -> Option<u64> {
         self.locked()
             .get(vault)
-            .filter(|space| space.counted_at.elapsed() < Self::COUNT_AGAIN_AFTER)
+            .filter(|space| Self::is_fresh(space))
             .map(|space| space.used)
+    }
+
+    fn is_fresh(space: &SpaceUse) -> bool {
+        space
+            .counted_at
+            .is_some_and(|time| time.elapsed() < Self::COUNT_AGAIN_AFTER)
     }
 
     fn count(&self, vault: &Path) -> u64 {
@@ -56,7 +65,7 @@ impl SpaceBook {
         let space = SpaceUse {
             used,
             held,
-            counted_at: Instant::now(),
+            counted_at: Some(Instant::now()),
         };
         vaults.insert(vault.to_path_buf(), space);
         used

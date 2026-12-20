@@ -4,5 +4,5 @@ use std::time::Instant;
 pub struct SpaceUse {
     pub used: u64,
     pub held: u64,
-    pub counted_at: Instant,
+    pub counted_at: Option<Instant>,
 }

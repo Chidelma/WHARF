@@ -232,3 +232,10 @@ fn a_whole_vault_that_is_gone_ends_every_share_in_it() {
     book.gone(&place(""));
     assert!(book.shares.is_empty());
 }
+
+#[test]
+fn a_greek_name_in_capital_letters_ends_the_share_too() {
+    let mut book = shared("\u{3bf}\u{3b4}\u{3bf}\u{3c2}");
+    book.gone(&place("\u{39f}\u{394}\u{39f}\u{3a3}"));
+    assert!(book.shares.is_empty());
+}

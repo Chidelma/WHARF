@@ -125,9 +125,9 @@ impl FileRoutes {
         Self::check_own_vault(&spot)?;
         let rule = state.space_rule();
         BlockingWork::run(move || {
-            FileChanges::empty_trash(&spot.root)?;
+            let emptied = FileChanges::empty_trash(&spot.root);
             rule.count_again(&spot);
-            Ok(())
+            emptied.map(drop)
         })
         .await?;
         Ok(StatusCode::NO_CONTENT)

@@ -2,13 +2,12 @@ use std::path::PathBuf;
 
 use sluice_files::{DriveRoot, FileError, TransferAction, TransferRunner, TransferStep};
 
-use crate::{BrowseError, Clock, Job, ShareKeeper, SpaceHold, SpaceRule, Spot, Transfer};
+use crate::{BrowseError, Clock, Job, ShareKeeper, SpaceHold, Spot, Transfer};
 
 pub struct TransferWork {
     pub origins: Vec<Spot>,
     pub target: Spot,
     pub keeper: ShareKeeper,
-    pub rule: SpaceRule,
     pub held: Option<SpaceHold>,
     pub transfer: Transfer,
 }
@@ -17,19 +16,20 @@ impl TransferWork {
     pub fn run(mut self, job: &Job) {
         let held = self.held.take();
         let result = self.transfer_all(job);
-        self.settle(held, result.is_ok());
+        let kept = held.filter(|_| result.is_ok());
+        kept.into_iter().for_each(SpaceHold::keep);
         job.finish(result);
     }
 
     fn transfer_all(&self, job: &Job) -> Result<usize, FileError> {
         let plan = &self.transfer.plan;
-        let root = DriveRoot::open(&self.target.root)?;
         let runner = TransferRunner {
-            root: &root,
+            root: &DriveRoot::open(&self.target.root)?,
             source: self.transfer.source.as_ref(),
             progress: &job.progress,
             now: Clock::now_seconds(),
             from_share: self.origins.iter().any(Spot::is_shared),
+            make_way: &|step| self.end_old_share(step).map_err(Self::not_saved),
         };
         runner.start(plan);
         plan.steps
@@ -43,7 +43,6 @@ impl TransferWork {
         runner: &TransferRunner<'_>,
         step: &TransferStep,
     ) -> Result<(), FileError> {
-        self.end_old_share(step).map_err(Self::not_saved)?;
         runner.run_step(self.transfer.action, step, &self.transfer.plan.folder)?;
         self.keep_share(step).map_err(Self::not_saved)
     }
@@ -52,25 +51,10 @@ impl TransferWork {
         FileError::Io(error.to_string())
     }
 
-    fn settle(&self, held: Option<SpaceHold>, done: bool) {
-        match done {
-            true => held.into_iter().for_each(SpaceHold::keep),
-            false => {
-                drop(held);
-                self.rule.count_again(&self.target);
-            }
-        }
-    }
-
     fn end_old_share(&self, step: &TransferStep) -> Result<(), BrowseError> {
-        let target = self.target_of(step);
-        let stays = target.symlink_metadata().is_ok() && !step.replaces;
-        match stays || self.origin_of(step).as_ref() == Some(&target) {
-            true => Ok(()),
-            false => self
-                .keeper
-                .make_way(self.origin_of(step).as_deref(), &target),
-        }
+        let origin = self.origin_of(step);
+        self.keeper
+            .make_way(origin.as_deref(), &self.target_of(step))
     }
 
     fn keep_share(&self, step: &TransferStep) -> Result<(), BrowseError> {

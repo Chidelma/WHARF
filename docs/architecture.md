@@ -237,14 +237,17 @@ that ends too early is better than a private file that is shared by accident.
 
 `TransferRunner` never writes over an item without a copy in the Trash. It
 looks at the target again right before it places the item, and stops with a
-clash when something new is there. An item that leaves a shared folder is
-copied, and the original goes to the Trash of its owner.
+clash when something new is there. An item that leaves a shared folder, or
+that moves to another drive, is copied, and the original goes to the Trash
+where it was. So nothing is lost that somebody adds during a long copy.
 
 `SpaceRule` checks the limits before an upload or a copy starts, and refuses
 with `413` (file too large) or `507` (no room). `SpaceBook` counts the owner's
 folder, Trash included, and remembers the total for at most 5 minutes, only in
 memory. It holds the room of each running upload, so two uploads at the same
-time cannot pass the limit together.
+time cannot pass the limit together. After an upload that failed, it counts
+again. An upload goes on as its own task, so it is also counted when the
+browser goes away.
 
 A sparse bundle per person was looked at and not used:
 only macOS can write one, one damaged part can lose every file of a person,

@@ -50,7 +50,11 @@ impl SharePlace {
     }
 
     fn plain(path: &str) -> String {
-        path.nfd().flat_map(char::to_lowercase).nfd().collect()
+        path.nfd()
+            .flat_map(char::to_uppercase)
+            .flat_map(char::to_lowercase)
+            .nfd()
+            .collect()
     }
 
     fn rest<'a>(folder: &str, path: &'a str) -> Option<&'a str> {

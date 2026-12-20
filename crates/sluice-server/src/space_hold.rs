@@ -1,13 +1,15 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
 use crate::SpaceBook;
 
 pub struct SpaceHold {
     book: Arc<SpaceBook>,
-    vault: PathBuf,
-    bytes: u64,
-    used: u64,
+    pub vault: PathBuf,
+    pub bytes: u64,
+    pub kept: bool,
+    pub started: Instant,
 }
 
 impl SpaceHold {
@@ -16,17 +18,18 @@ impl SpaceHold {
             book,
             vault: vault.to_path_buf(),
             bytes,
-            used: 0,
+            kept: false,
+            started: Instant::now(),
         }
     }
 
     pub fn keep(mut self) {
-        self.used = self.bytes;
+        self.kept = true;
     }
 }
 
 impl Drop for SpaceHold {
     fn drop(&mut self) {
-        self.book.release(&self.vault, self.bytes, self.used);
+        self.book.release(self);
     }
 }

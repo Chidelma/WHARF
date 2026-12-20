@@ -912,3 +912,37 @@ async fn a_vaults_folder_that_is_gone_ends_all_shares_on_its_drive() {
     keeper.gone(&fixture.file("")).unwrap();
     assert!(catalog.people().shares().book().shares.is_empty());
 }
+
+#[tokio::test]
+async fn an_upload_is_counted_also_when_the_sender_goes_away() {
+    let fixture = Fixture::with_limits(None, Some(1000));
+    let ada = fixture.join("Ada").await;
+    let text = "x".repeat(900);
+    let sending = fixture.upload(&ada, "mine", "", "big.bin", &text, "ask");
+    tokio::time::timeout(Duration::ZERO, sending).await.ok();
+    fixture.settled("Ada").await;
+    let (status, _) = fixture
+        .upload(&ada, "mine", "", "big.bin", &text, "skip")
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, space) = fixture.get(&ada, &fixture.mine("space")).await;
+    assert_eq!(space["used_bytes"], 900);
+}
+
+#[tokio::test]
+async fn the_clean_up_of_the_trash_removes_old_unfinished_uploads() {
+    let fixture = Fixture::new();
+    let ada = fixture.join("Ada").await;
+    let part = "Ada/Docs/.0123456789abcdef0123456789abcdef.sluice-upload";
+    fixture.write(part, "half");
+    let old = std::time::SystemTime::now() - Duration::from_secs(200_000);
+    let file = fs::File::options()
+        .write(true)
+        .open(fixture.file(part))
+        .unwrap();
+    file.set_modified(old).unwrap();
+    let path = fixture.mine("trash");
+    let (status, _) = fixture.ask(&ada, "DELETE", &path, Body::empty()).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert!(!fixture.file(part).exists());
+}

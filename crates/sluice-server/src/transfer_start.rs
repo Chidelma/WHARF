@@ -28,7 +28,6 @@ impl TransferStart {
             origins: self.origins,
             target: self.target,
             keeper: self.keeper,
-            rule: self.rule,
             transfer,
         })
     }

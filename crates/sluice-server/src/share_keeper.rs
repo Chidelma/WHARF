@@ -19,10 +19,12 @@ impl ShareKeeper {
 
     pub fn make_way(&self, from: Option<&Path>, to: &Path) -> Result<(), BrowseError> {
         let from = from.and_then(|from| self.place_of(from));
+        let drives = self.drives_under(to);
         let to = self.place_of(to);
         self.change(|book| {
             to.iter()
                 .for_each(|place| book.make_way(from.as_ref(), place));
+            drives.iter().for_each(|drive| book.close_drive(drive));
         })
     }
 

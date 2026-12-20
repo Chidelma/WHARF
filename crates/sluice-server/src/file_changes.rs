@@ -64,7 +64,7 @@ impl FileChanges {
     pub fn empty_trash(root: &Path) -> Result<usize, BrowseError> {
         let drive = DriveRoot::open(root)?;
         let count = TrashBin::open(&drive).clear()?;
-        UnfinishedWork::remove_old(drive.real(), SystemTime::now())?;
+        UnfinishedWork::remove_old(drive.real(), SystemTime::now());
         Ok(count)
     }
 

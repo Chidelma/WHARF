@@ -41,6 +41,7 @@ fn run(root: &DriveRoot, action: TransferAction, plan: &TransferPlan) -> Transfe
         progress: &progress,
         now: NOW,
         from_share: false,
+        make_way: &|_| Ok(()),
     };
     runner.run(action, plan).unwrap();
     progress
@@ -164,6 +165,7 @@ fn cancelled_copy_stops() {
         progress: &progress,
         now: NOW,
         from_share: false,
+        make_way: &|_| Ok(()),
     };
     assert!(matches!(
         runner.run(TransferAction::Copy, &plan),
@@ -183,6 +185,7 @@ fn cancelled_copy_leaves_nothing_behind() {
         progress: &progress,
         now: NOW,
         from_share: false,
+        make_way: &|_| Ok(()),
     };
     runner.run(TransferAction::Copy, &plan).ok();
     assert_eq!(
@@ -244,6 +247,7 @@ fn run_after_a_new_file_came(action: TransferAction) -> (TempDir, Result<usize, 
         progress: &TransferProgress::default(),
         now: NOW,
         from_share: false,
+        make_way: &|_| Ok(()),
     };
     let result = runner.run(action, &plan);
     (folder, result)
@@ -278,4 +282,50 @@ fn the_largest_file_in_a_folder_is_found() {
     let (folder, _root) = drive();
     let photos = folder.path().join("Photos");
     assert_eq!(DiskSource.largest_of(&photos), 4);
+}
+
+#[test]
+fn an_item_that_leaves_its_owner_goes_to_the_trash_of_the_owner() {
+    let (_owner, from) = drive();
+    let (_other, to) = drive();
+    let sources = vec![from.item("Photos/beach.jpg").unwrap()];
+    let plan = TransferPlan::make(sources, to.folder("").unwrap(), ClashRule::Ask).unwrap();
+    let runner = TransferRunner {
+        root: &to,
+        source: &DiskSource,
+        progress: &TransferProgress::default(),
+        now: NOW,
+        from_share: true,
+        make_way: &|_| Ok(()),
+    };
+    runner.run(TransferAction::Move, &plan).unwrap();
+    assert_eq!(TrashBin::open(&from).list()[0].path, "Photos/beach.jpg");
+}
+
+#[test]
+fn a_cancelled_copy_does_not_touch_the_old_item_or_its_share() {
+    let (folder, root) = drive();
+    let plan = plan(&root, &["Photos/beach.jpg"], "Backup", ClashRule::Replace).unwrap();
+    let progress = TransferProgress::default();
+    progress.cancel();
+    let runner = TransferRunner {
+        root: &root,
+        source: &DiskSource,
+        progress: &progress,
+        now: NOW,
+        from_share: false,
+        make_way: &|_| panic!("the share must stay"),
+    };
+    assert!(runner.run(TransferAction::Copy, &plan).is_err());
+    let old = folder.path().join("Backup/beach.jpg");
+    assert_eq!(fs::read_to_string(old).unwrap(), "old");
+}
+
+#[test]
+fn a_move_leaves_no_work_files() {
+    let (folder, root) = drive();
+    let plan = plan(&root, &["Photos/2026"], "Backup", ClashRule::Ask).unwrap();
+    run(&root, TransferAction::Move, &plan);
+    let left = fs::read_dir(folder.path().join("Photos")).unwrap().count();
+    assert_eq!(left, 1);
 }

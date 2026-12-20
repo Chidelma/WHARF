@@ -1,5 +1,4 @@
 use std::fs;
-use std::io::ErrorKind;
 use std::path::Path;
 
 use crate::{
@@ -13,6 +12,7 @@ pub struct TransferRunner<'a> {
     pub progress: &'a TransferProgress,
     pub now: u64,
     pub from_share: bool,
+    pub make_way: &'a dyn Fn(&TransferStep) -> Result<(), FileError>,
 }
 
 impl TransferRunner<'_> {
@@ -39,11 +39,15 @@ impl TransferRunner<'_> {
         step: &TransferStep,
         folder: &Path,
     ) -> Result<(), FileError> {
-        match (action, self.leaves_owner(step)) {
+        match (action, self.must_copy(step, folder)) {
             (TransferAction::Copy, _) => self.copy_step(step, folder),
             (TransferAction::Move, true) => self.copy_then_trash(step, folder),
             (TransferAction::Move, false) => self.move_step(step, folder),
         }
+    }
+
+    fn must_copy(&self, step: &TransferStep, folder: &Path) -> bool {
+        self.leaves_owner(step) || !PartCopy::can_rename(&step.source.parent, folder)
     }
 
     fn leaves_owner(&self, step: &TransferStep) -> bool {
@@ -66,17 +70,24 @@ impl TransferRunner<'_> {
 
     fn make_room(&self, step: &TransferStep, folder: &Path) -> Result<(), FileError> {
         let target = folder.join(&step.name);
-        let free = step.source.full() == target || target.symlink_metadata().is_err();
-        match (free, step.replaces) {
-            (true, _) => Ok(()),
-            (false, true) => self.trash_existing(&target),
-            (false, false) => Err(FileError::Clash {
+        match step.source.full() == target {
+            true => Ok(()),
+            false => self.clear(step, &target),
+        }
+    }
+
+    fn clear(&self, step: &TransferStep, target: &Path) -> Result<(), FileError> {
+        match (target.symlink_metadata().is_ok(), step.replaces) {
+            (false, _) => (self.make_way)(step),
+            (true, true) => self.trash_existing(step, target),
+            (true, false) => Err(FileError::Clash {
                 names: vec![step.name.clone()],
             }),
         }
     }
 
-    fn trash_existing(&self, target: &Path) -> Result<(), FileError> {
+    fn trash_existing(&self, step: &TransferStep, target: &Path) -> Result<(), FileError> {
+        (self.make_way)(step)?;
         let existing = self.root.item(&self.root.relative_of(target))?;
         TrashBin::open(self.root).put(&existing, self.now)?;
         Ok(())
@@ -85,33 +96,8 @@ impl TransferRunner<'_> {
     fn move_step(&self, step: &TransferStep, folder: &Path) -> Result<(), FileError> {
         self.make_room(step, folder)?;
         let size = self.source.size_of(&step.source.full());
-        let renamed = fs::rename(step.source.full(), folder.join(&step.name));
-        self.after_rename(renamed, step, folder, size)
-    }
-
-    fn after_rename(
-        &self,
-        renamed: std::io::Result<()>,
-        step: &TransferStep,
-        folder: &Path,
-        size: u64,
-    ) -> Result<(), FileError> {
-        match renamed {
-            Ok(()) => self.count_moved(size),
-            Err(error) if error.kind() == ErrorKind::CrossesDevices => {
-                self.copy_then_remove(step, folder)
-            }
-            Err(error) => Err(error.into()),
-        }
-    }
-
-    fn count_moved(&self, size: u64) -> Result<(), FileError> {
+        fs::rename(step.source.full(), folder.join(&step.name))?;
         self.progress.add_done(size);
         Ok(())
-    }
-
-    fn copy_then_remove(&self, step: &TransferStep, folder: &Path) -> Result<(), FileError> {
-        self.copy_step(step, folder)?;
-        Ok(PartCopy::remove_item(&step.source.full())?)
     }
 }
