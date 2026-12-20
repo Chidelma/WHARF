@@ -7,7 +7,7 @@ pub enum CliError {
     #[error("{0}")]
     BadInput(String),
     #[error(
-        "{0}. Give an admin key with --admin-key-file or SLUICE_KEY. A person makes admin keys in Settings"
+        "{0}. Give the file admin.key that is next to server.json with --admin-key-file, or set SLUICE_KEY_FILE"
     )]
     NoAccess(String),
     #[error("{0}")]

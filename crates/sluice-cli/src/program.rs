@@ -38,7 +38,7 @@ impl Program {
     fn read(file: &Path) -> Result<String, CliError> {
         fs::read_to_string(file).map_err(|error| {
             CliError::BadInput(format!(
-                "the admin key file {} cannot be read: {error}",
+                "the file {} cannot be read: {error}. Run the command as the user that runs Sluice",
                 file.display()
             ))
         })
