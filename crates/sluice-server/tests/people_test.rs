@@ -382,6 +382,62 @@ async fn the_server_itself_is_admin_without_signing_in() {
 }
 
 #[tokio::test]
+async fn an_admin_on_the_server_who_signs_in_also_sees_their_files() {
+    let fixture = Fixture::new();
+    let cookie = fixture.join("Ada").await;
+    let call = Call::new(SERVER, "GET", "/api/drives").header("cookie", &cookie);
+    let answer = fixture.send(call).await;
+    assert_eq!(names(&answer.body), ["My files", "Shared", "Photos"]);
+}
+
+#[tokio::test]
+async fn signing_in_on_the_server_does_not_give_admin_rights_to_the_name() {
+    let fixture = Fixture::new();
+    let cookie = fixture.join("Ada").await;
+    let call = Call::new(SERVER, "GET", "/api/session").header("cookie", &cookie);
+    let here = fixture.send(call).await;
+    let away = fixture.get(&cookie, "/api/session").await;
+    assert_eq!(
+        (&here.body["admin"], &away.body["admin"]),
+        (&json!(true), &json!(false))
+    );
+}
+
+#[tokio::test]
+async fn a_made_up_cookie_on_the_server_gives_no_name() {
+    let call = Call::new(SERVER, "GET", "/api/session").header("cookie", "sluice_session=abc");
+    let answer = Fixture::new().send(call).await;
+    assert_eq!(
+        (&answer.body["admin"], &answer.body["name"]),
+        (&json!(true), &json!(""))
+    );
+}
+
+#[tokio::test]
+async fn an_admin_without_a_name_signs_in_before_the_account_page() {
+    let answer = Fixture::new()
+        .send(Call::new(SERVER, "GET", "/account"))
+        .await;
+    assert_eq!(answer.place(), "/signin");
+}
+
+#[tokio::test]
+async fn an_admin_without_a_name_can_open_the_sign_in_page() {
+    let answer = Fixture::new()
+        .send(Call::new(SERVER, "GET", "/signin"))
+        .await;
+    assert!(!answer.headers.contains_key("location"));
+}
+
+#[tokio::test]
+async fn an_admin_with_a_name_does_not_see_the_sign_in_page() {
+    let fixture = Fixture::new();
+    let cookie = fixture.join("Ada").await;
+    let call = Call::new(SERVER, "GET", "/signin").header("cookie", &cookie);
+    assert_eq!(fixture.send(call).await.place(), "/");
+}
+
+#[tokio::test]
 async fn a_request_through_a_proxy_on_the_server_is_a_stranger() {
     let call = Call::new(SERVER, "GET", "/api/drives").header("x-forwarded-for", "100.64.0.9");
     assert_eq!(
@@ -537,14 +593,6 @@ async fn a_person_is_sent_away_from_the_settings_page() {
     let fixture = Fixture::new();
     let cookie = fixture.join("Ada").await;
     assert_eq!(fixture.get(&cookie, "/settings/").await.place(), "/");
-}
-
-#[tokio::test]
-async fn an_admin_is_sent_home_from_the_sign_in_page() {
-    let answer = Fixture::new()
-        .send(Call::new(SERVER, "GET", "/signin"))
-        .await;
-    assert_eq!(answer.place(), "/");
 }
 
 #[tokio::test]

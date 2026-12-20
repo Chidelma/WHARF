@@ -40,7 +40,7 @@ impl AccessRule {
         match visitor {
             Visitor::Refused { .. } | Visitor::Nobody => Self::page_for_nobody(page),
             Visitor::Person { .. } => Self::page_for_person(page),
-            Visitor::Admin { .. } => Self::home_when(page == Self::SIGN_IN),
+            Visitor::Admin { name } => Self::page_for_admin(name.is_some(), page),
         }
     }
 
@@ -52,6 +52,14 @@ impl AccessRule {
 
     fn page_for_person(page: &str) -> Option<&'static str> {
         Self::home_when([Self::SIGN_IN, Self::SETTINGS].contains(&page))
+    }
+
+    fn page_for_admin(named: bool, page: &str) -> Option<&'static str> {
+        let (closed, open) = match named {
+            true => (Self::SIGN_IN, Self::HOME),
+            false => (Self::ACCOUNT, Self::SIGN_IN),
+        };
+        (page == closed).then_some(open)
     }
 
     fn home_when(leave: bool) -> Option<&'static str> {

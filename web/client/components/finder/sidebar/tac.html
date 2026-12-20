@@ -15,6 +15,9 @@
   </div>
   <nav aria-label="Places">
     <ul class="finder-nav">
+      <logic :if="drive.canSignIn">
+        <li><a class="finder-nav-row" href="/signin" title="Sign in to see your own files"><w-svg-icon path="M2 6a2 2 0 0 1 2-2h5.2l2 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"></w-svg-icon>My files<span class="finder-nav-note">Sign in</span></a></li>
+      </logic>
       <loop :for="row of drive.homes">
         <li><button type="button" class="finder-nav-row" :data-place="row.id" :aria-current="browse.driveId === row.id ? 'true' : 'false'" on:click="browse.openDrive(row.id, row.name, row.writable)"><w-svg-icon :path="row.id === 'vault-shared' ? 'M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05A4.22 4.22 0 0 1 17 16.5V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z' : 'M2 6a2 2 0 0 1 2-2h5.2l2 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z'"></w-svg-icon>{row.name}</button></li>
       </loop>

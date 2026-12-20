@@ -11,7 +11,9 @@ impl HealthReport {
     pub async fn answer() -> Json<HealthReport> {
         Json(HealthReport {
             status: String::from("ok"),
-            version: String::from(env!("CARGO_PKG_VERSION")),
+            version: String::from(
+                option_env!("SLUICE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")),
+            ),
         })
     }
 }

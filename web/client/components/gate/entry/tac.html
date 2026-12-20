@@ -43,3 +43,6 @@
     <p class="gate-other">{signIn.closed}</p>
   </logic>
 </logic>
+<logic :if="signIn.admin">
+  <p class="gate-other">You manage this server, so you see all drives. Sign in to see your own files too. <a class="gate-link" href="/">Back to the drives</a></p>
+</logic>

@@ -12,6 +12,8 @@
   folder that everyone can read and change. Both look like drives in the page
   and are normal folders at the top of one drive. Files can be copied and
   moved between them, and between two drives.
+- Admins have **My files** too: an admin on the server itself signs in from
+  the sidebar, sees their own files, and keeps all the drives.
 - A new sidebar, like the cloud drives have: **New**, **My files**,
   **Shared**, **Recent**, **Trash** and the storage. Admins see the drives and
   the buckets below it.

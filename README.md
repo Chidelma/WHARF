@@ -167,6 +167,11 @@ password open the same vault on any device and on any network or VPN.
   network or VPN. There is no size limit for a vault.
 - A name has 1 to 32 characters, and a password 8 to 128. Five wrong passwords for
   one name from one address mean a wait of one minute.
+- A browser on the server itself, or at an address in `admin_from`, is an
+  admin without signing in, so Sluice does not know the name. Press **My
+  files** in the sidebar (or the round person button) and sign in or make a
+  vault. You then see your own files and still see all the drives. Signing in
+  there does not make the name an admin on other devices.
 - The round person button opens the account page, to change the password or
   to sign out. A new password signs out every other device.
 - In **Settings** an admin can make a person an admin, give them a new

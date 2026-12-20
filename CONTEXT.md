@@ -26,6 +26,8 @@
   with the **Share this drive** button. The web page opens it, and S3 apps reach it as one bucket.
 - **Admin**: a browser on the server itself, at an address in `admin_from`, or
   signed in with an admin account. Admins see every place and change settings.
+  An admin by address has no name until they sign in; signing in adds their
+  vault and changes nobody's rights.
 - **Person**: someone with an account who is not an admin.
 - **Vault**: the folder that belongs to one person. They see it as **My
   files**.

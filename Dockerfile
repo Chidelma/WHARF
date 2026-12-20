@@ -25,6 +25,7 @@ COPY web ./
 RUN kwyckr bundle --target web
 
 FROM rust:${RUST_VERSION}-${DEBIAN_RELEASE} AS build
+ARG SLUICE_VERSION=0.0.0
 WORKDIR /source
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates

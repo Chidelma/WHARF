@@ -4,7 +4,7 @@
       <h2>Recent</h2>
       <button type="button" class="finder-link" on:click="recent.close()">Close</button>
     </div>
-    <p class="finder-panel-note">{drive.visitor === 'admin' ? 'The newest shared files.' : 'The newest files in My files and Shared.'}</p>
+    <p class="finder-panel-note">{drive.canSignIn ? 'The newest shared files.' : 'The newest files in My files and Shared.'}</p>
     <logic :if="recent.rows.length === 0">
       <p class="finder-panel-empty">{recent.loading ? 'One moment…' : 'No files yet.'}</p>
     </logic>

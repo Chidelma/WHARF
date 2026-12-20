@@ -4,6 +4,7 @@ import { SizeUtils } from '/shared/utils/SizeUtils.js'
 @Service
 export default class DriveService {
   static _HOME = 'home'
+  static _MINE = 'mine'
   static _KINDS = ['internal', 'external', 'network']
   static _KIND_NAMES = { internal: 'Internal', external: 'External', network: 'Network' }
   static _UNKNOWN_SPACE = 'Space unknown'
@@ -27,6 +28,7 @@ export default class DriveService {
   homes = []
   /** @type {DriveRow[]} */
   storage = []
+  canSignIn = false
   /** @type {DriveView[]} */
   _drives = []
   /** @type {MirrorRow[]} */
@@ -170,6 +172,7 @@ export default class DriveService {
   #build() {
     this.rows = this._drives.map((drive) => this.#rowOf(drive))
     this.homes = this.rows.filter((row) => row.home)
+    this.canSignIn = this.homes.length > 0 && !this._drives.some(DriveService._isMine)
     this.storage = this.homes.slice(0, 1).filter((row) => row.totalBytes > 0)
     this.groups = DriveService._KINDS.map((kind) => this.#groupOf(kind)).filter(DriveService._filled)
   }
@@ -188,6 +191,14 @@ export default class DriveService {
    */
   #groupOf(kind) {
     return { title: DriveService._KIND_NAMES[kind], rows: this.rows.filter((row) => row.kind === kind) }
+  }
+
+  /**
+   * @param {DriveView} drive
+   * @returns {boolean}
+   */
+  static _isMine(drive) {
+    return drive.place === DriveService._MINE
   }
 
   /**

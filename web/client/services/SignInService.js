@@ -15,6 +15,7 @@ export default class SignInService {
   documentTitle
   joining = false
   vaultsReady = false
+  admin = false
   closed = ''
   busy = false
   notice = ''
@@ -27,6 +28,7 @@ export default class SignInService {
     const session = await this.sessionClient.getSession()
     this.vaultsReady = this._readyOf(session)
     this.closed = this._problemOf(session)
+    this.admin = this._adminOf(session)
   }
 
   /**
@@ -88,6 +90,14 @@ export default class SignInService {
    */
   _readyOf(session) {
     return session?.vaults_ready === true
+  }
+
+  /**
+   * @param {SessionView | void} session
+   * @returns {boolean}
+   */
+  _adminOf(session) {
+    return session?.admin === true
   }
 
   /**

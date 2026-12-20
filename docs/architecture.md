@@ -185,7 +185,7 @@ Each layer depends only on the layers below it.
 | Volumes | `crates/sluice-volumes` | Rust | Lists the drives of the computer with their kind and free space. |
 | Server | `crates/sluice-server` | Rust (axum) | The web API, the S3 API for shared drives, connected buckets, copies between drives and buckets, and mirrors (it runs the service in `server-mirrors/`). |
 | Web page | `web/` | KWYCKR, DuVay web components | The Finder-style page in the browser. |
-| Container | `Dockerfile`, `deploy/k3s/` | Docker, K3s | The image runs `sluice-server` as the user `sluice` (10001) with `SLUICE_IN_CONTAINER=1`, which lets it listen on `0.0.0.0`; `deploy/k3s/sluice.yaml` is an example for one node. The build has four stages: KWYCKR at a pinned commit from GitHub, the web page, the server, and a slim runtime. `release.yml` builds amd64 and arm64 on native runners, pushes each by digest, joins them as `ghcr.io/chidelma/sluice:<version>` and `:latest`, and only then makes the GitHub release; `ci.yml` builds and starts both on release pull requests. SIGTERM or Ctrl-C trips a `StopSignal` that stops both listeners. |
+| Container | `Dockerfile`, `deploy/k3s/` | Docker, K3s | The image runs `sluice-server` as the user `sluice` (10001) with `SLUICE_IN_CONTAINER=1`, which lets it listen on `0.0.0.0`; the build argument `SLUICE_VERSION` is the version that the page shows; `deploy/k3s/sluice.yaml` is an example for one node. The build has four stages: KWYCKR at a pinned commit from GitHub, the web page, the server, and a slim runtime. `release.yml` builds amd64 and arm64 on native runners, pushes each by digest, joins them as `ghcr.io/chidelma/sluice:<version>` and `:latest`, and only then makes the GitHub release; `ci.yml` builds and starts both on release pull requests. SIGTERM or Ctrl-C trips a `StopSignal` that stops both listeners. |
 
 Credentials are never stored by Sluice. Each connected bucket and each mirror
 names an AWS profile, and `AwsFiles` (in `sluice-s3`) reads the server's AWS
@@ -212,7 +212,10 @@ address), or one whose address is in `admin_from` in `server.json`
 server, so `admin_from` is how the owner keeps settings to their own
 computers (owner's choice, 2026-12-19). An admin account may do the same from
 any address. Everyone else is a person with a vault, or sees only the sign-in
-page (W22, see "Who sees what" in `docs/web-plan.md`).
+page (W22, see "Who sees what" in `docs/web-plan.md`). An admin by address
+has no name until they sign in on the sign-in page; `Caller` then keeps the
+admin rights from the address and takes the name, and so the vault, from the
+session (W25).
 
 A proxy in front of Sluice can name the person (`people_from`, `PeopleSource`,
 W24). The name comes from one header, only from a listed proxy address, and

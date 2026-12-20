@@ -16,6 +16,7 @@ permissions:
 env:
   RUST_VERSION: 1.97.1
   NEXTEST_VERSION: 0.9.150
+  IMAGE_VERSION: 0.0.0-ci
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -79,6 +80,7 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           build-args: |
+            SLUICE_VERSION=${{ env.IMAGE_VERSION }}
             SLUICE_REVISION=${{ github.sha }}
           load: true
           tags: sluice:ci
@@ -87,7 +89,7 @@ jobs:
       - name: The image starts and answers
         run: |
           docker run -d --name sluice-ci -p 127.0.0.1:8080:8080 sluice:ci
-          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -H 'Host: localhost' http://127.0.0.1:8080/api/health
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -H 'Host: localhost' http://127.0.0.1:8080/api/health | grep -F "\"version\":\"$IMAGE_VERSION\""
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: localhost' http://127.0.0.1:8080/)" = 200
           test "$(docker exec sluice-ci id -u)" = 10001
           docker rm -f sluice-ci

@@ -298,6 +298,20 @@ export default class DriveServiceTest {
     Assert.equals('My files,Shared 0 1', `${homes.map((row) => row.name).join()} ${groups.length} ${storage.length}`)
   }
 
+  async testAnAdminWithoutANameCanSignIn() {
+    Assert.equals(true, (await this.greeted([{ ...DriveServiceTest.COMMON, vault: false }, DriveServiceTest.PHOTOS])).canSignIn)
+  }
+
+  async testAnAdminWithANameHasTheirFiles() {
+    const drives = [DriveServiceTest.VAULT, DriveServiceTest.COMMON].map((drive) => ({ ...drive, vault: false }))
+    const { canSignIn, visitor } = await this.greeted(drives)
+    Assert.equals('false admin', `${canSignIn} ${visitor}`)
+  }
+
+  async testNobodySignsInBeforeTheVaultsAreSetUp() {
+    Assert.equals(false, (await this.greeted([DriveServiceTest.PHOTOS])).canSignIn)
+  }
+
   async testTheSharedFilesCannotBeMirrored() {
     const { rows } = await this.greeted([DriveServiceTest.COMMON])
     Assert.equals('true false', `${rows[0].home} ${rows[0].canMirror}`)

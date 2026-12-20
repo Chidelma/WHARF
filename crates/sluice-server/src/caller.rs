@@ -33,7 +33,7 @@ impl Caller {
     ) -> Visitor {
         let name = Self::network_name(state.catalog(), headers, extensions);
         match Self::address_admin(state.catalog(), headers, extensions) {
-            Some(admin) => admin,
+            Some(_) => Self::admin_here(state, headers),
             None => Self::person(state, headers, name).await,
         }
     }
@@ -47,6 +47,12 @@ impl Caller {
             .filter(|_| !Self::came_through_proxy(catalog, headers))
             .filter(|address| catalog.may_change_settings(*address))
             .map(|_| Visitor::Admin { name: None })
+    }
+
+    fn admin_here(state: &ServerState, headers: &HeaderMap) -> Visitor {
+        let person = Self::signed_in(state, headers);
+        let name = person.and_then(|person| person.name().map(String::from));
+        Visitor::Admin { name }
     }
 
     async fn person(state: &ServerState, headers: &HeaderMap, name: Option<String>) -> Visitor {

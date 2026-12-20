@@ -96,4 +96,16 @@ export default class SignInServiceTest {
     await page.initialize()
     Assert.equals('This visit has no name.', page.closed)
   }
+
+  async testAPersonIsNotSentToTheDrives() {
+    Assert.equals(false, (await this.page(() => undefined)).admin)
+  }
+
+  async testAnAdminCanGoBackToTheDrives() {
+    await this.page(() => undefined)
+    this.sessionClient.getSession = async () => ({ name: '', admin: true, vaults_ready: true, network: false, problem: '' })
+    const page = this.construct(SignInService)
+    await page.initialize()
+    Assert.equals(true, page.admin)
+  }
 }
