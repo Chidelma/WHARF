@@ -33,10 +33,10 @@ Docker or K3s, behind your VPN or on your private network.
 
 ### People
 
-- A list of network drives, the same for everyone. On each drive, every person
-  has **My files**, which other people cannot open, and **Shared**, with what
-  others share. **Recent** shows the newest files in both. People see nothing
-  else of the drive, and no buckets.
+- On each network drive that an admin opens, every person has **My files**,
+  which other people cannot open, and **Shared**, with what others share.
+  **Recent** shows the newest files in both. People see nothing else of the
+  drive, and no buckets.
 - Share a file or a folder with everyone on the drive or with chosen people, as
   **Can view** or **Can edit**. The item stays in the owner's My files, and
   what others delete goes to the owner's Trash.

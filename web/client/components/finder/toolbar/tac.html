@@ -70,30 +70,24 @@
         </logic>
       </div>
       <div class="finder-menu-wrap" on:click.outside="view.closeMenu('view')" on:keydown.escape="view.closeMenu('view')">
-        <button type="button" class="finder-cmd" aria-label="View options" aria-haspopup="menu" :aria-expanded="view.menu === 'view' ? 'true' : 'false'" on:click="view.toggleMenu('view')"><w-svg-icon path="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"></w-svg-icon><span class="finder-cmd-label">View</span><w-svg-icon class="finder-cmd-more" path="M7 10l5 5 5-5z"></w-svg-icon></button>
+        <button type="button" class="finder-cmd" aria-label="View options" aria-haspopup="menu" :aria-expanded="view.menu === 'view' ? 'true' : 'false'" on:click="view.toggleMenu('view')"><w-svg-icon :path="view.icon"></w-svg-icon><span class="finder-cmd-label">View</span><w-svg-icon class="finder-cmd-more" path="M7 10l5 5 5-5z"></w-svg-icon></button>
         <logic :if="view.menu === 'view'">
           <div class="finder-menu" role="menu" aria-label="View options">
-            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'icons' && view.iconSize === 'huge' ? 'true' : 'false'" on:click="view.showIcons('huge')">Extra large icons</button>
-            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'icons' && view.iconSize === 'large' ? 'true' : 'false'" on:click="view.showIcons('large')">Large icons</button>
-            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'icons' && view.iconSize === 'medium' ? 'true' : 'false'" on:click="view.showIcons('medium')">Medium icons</button>
-            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'icons' && view.iconSize === 'small' ? 'true' : 'false'" on:click="view.showIcons('small')">Small icons</button>
-            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'list' ? 'true' : 'false'" on:click="view.showMode('list')">List</button>
-            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'details' ? 'true' : 'false'" on:click="view.showMode('details')">Details</button>
-            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'tiles' ? 'true' : 'false'" on:click="view.showMode('tiles')">Tiles</button>
-            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'content' ? 'true' : 'false'" on:click="view.showMode('content')">Content</button>
-            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'columns' ? 'true' : 'false'" on:click="view.showMode('columns')">Columns</button>
-            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'gallery' ? 'true' : 'false'" on:click="view.showMode('gallery')">Gallery</button>
+            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'icons' && view.iconSize === 'huge' ? 'true' : 'false'" on:click="view.showIcons('huge')"><w-svg-icon :path="view.icons.icons"></w-svg-icon>Extra large icons</button>
+            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'icons' && view.iconSize === 'large' ? 'true' : 'false'" on:click="view.showIcons('large')"><w-svg-icon :path="view.icons.icons"></w-svg-icon>Large icons</button>
+            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'icons' && view.iconSize === 'medium' ? 'true' : 'false'" on:click="view.showIcons('medium')"><w-svg-icon :path="view.icons.icons"></w-svg-icon>Medium icons</button>
+            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'icons' && view.iconSize === 'small' ? 'true' : 'false'" on:click="view.showIcons('small')"><w-svg-icon :path="view.icons.icons"></w-svg-icon>Small icons</button>
+            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'list' ? 'true' : 'false'" on:click="view.showMode('list')"><w-svg-icon :path="view.icons.list"></w-svg-icon>List</button>
+            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'details' ? 'true' : 'false'" on:click="view.showMode('details')"><w-svg-icon :path="view.icons.details"></w-svg-icon>Details</button>
+            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'tiles' ? 'true' : 'false'" on:click="view.showMode('tiles')"><w-svg-icon :path="view.icons.tiles"></w-svg-icon>Tiles</button>
+            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'content' ? 'true' : 'false'" on:click="view.showMode('content')"><w-svg-icon :path="view.icons.content"></w-svg-icon>Content</button>
+            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'columns' ? 'true' : 'false'" on:click="view.showMode('columns')"><w-svg-icon :path="view.icons.columns"></w-svg-icon>Columns</button>
+            <button type="button" class="finder-menu-item" role="menuitemradio" :aria-checked="view.mode === 'gallery' ? 'true' : 'false'" on:click="view.showMode('gallery')"><w-svg-icon :path="view.icons.gallery"></w-svg-icon>Gallery</button>
             <hr class="finder-menu-line" />
             <button type="button" class="finder-menu-item" role="menuitemcheckbox" :aria-checked="view.showHidden ? 'true' : 'false'" on:click="view.toggleHidden()">Hidden items</button>
             <button type="button" class="finder-menu-item" role="menuitemcheckbox" :aria-checked="view.showPane ? 'true' : 'false'" on:click="view.togglePane()">Details pane</button>
           </div>
         </logic>
-      </div>
-      <div class="finder-switch" role="group" aria-label="View">
-        <button type="button" class="finder-cmd" aria-label="Icons" :aria-pressed="view.mode === 'icons' ? 'true' : 'false'" on:click="view.showIcons(view.iconSize)"><w-svg-icon path="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"></w-svg-icon></button>
-        <button type="button" class="finder-cmd" aria-label="Details" :aria-pressed="view.mode === 'details' ? 'true' : 'false'" on:click="view.showMode('details')"><w-svg-icon path="M3 4h18v3H3zm0 6.5h18v3H3zM3 17h18v3H3z"></w-svg-icon></button>
-        <button type="button" class="finder-cmd" aria-label="Columns" :aria-pressed="view.mode === 'columns' ? 'true' : 'false'" on:click="view.showMode('columns')"><w-svg-icon path="M3 3h5v18H3zm6.5 0h5v18h-5zM16 3h5v18h-5z"></w-svg-icon></button>
-        <button type="button" class="finder-cmd" aria-label="Gallery" :aria-pressed="view.mode === 'gallery' ? 'true' : 'false'" on:click="view.showMode('gallery')"><w-svg-icon path="M3 3h18v12H3zm0 14h5v4H3zm6.5 0h5v4h-5zM16 17h5v4h-5z"></w-svg-icon></button>
       </div>
       <span class="finder-spacer"></span>
       <button type="button" class="finder-cmd" aria-label="Details pane" :aria-pressed="view.showPane ? 'true' : 'false'" on:click="view.togglePane()"><w-svg-icon path="M3 4h18v16H3zm2 2v12h9V6zm11 0v12h3V6z"></w-svg-icon></button>

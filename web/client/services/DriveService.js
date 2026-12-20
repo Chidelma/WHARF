@@ -23,6 +23,9 @@ export default class DriveService {
   current = ''
   /** @type {DriveRow[]} */
   homes = []
+  /** @type {DriveGroup[]} */
+  groups = []
+  hereTitle = ''
   /** @type {DriveRow[]} */
   whole = []
   /** @type {StorageRow[]} */
@@ -167,7 +170,15 @@ export default class DriveService {
 
   /** @returns {DriveRow[]} */
   #rowsHere() {
-    return this.rows.filter((row) => row.drive === this.current)
+    return this.#rowsOn(this.current)
+  }
+
+  /**
+   * @param {string} drive
+   * @returns {DriveRow[]}
+   */
+  #rowsOn(drive) {
+    return this.rows.filter((row) => row.drive === drive)
   }
 
   async #loadSpace() {
@@ -235,6 +246,8 @@ export default class DriveService {
     this.choices = this.#choicesOf()
     this.current = this.#keyNow()
     this.homes = this.#rowsHere().filter((row) => row.place !== '')
+    this.groups = this.#groupsOf()
+    this.hereTitle = this.#hereTitleOf()
     this.whole = this.#rowsHere().filter((row) => row.place === '')
     this.canSignIn = this.#mayJoin()
     this.storage = this.#storageOf()
@@ -249,6 +262,30 @@ export default class DriveService {
   #keyNow() {
     const now = this.choices.find((choice) => choice.id === this.current)
     return [now, ...this.choices].find(Boolean)?.id ?? ''
+  }
+
+  /** @returns {DriveGroup[]} */
+  #groupsOf() {
+    const groups = { admin: () => [{ id: this.current, title: '', rows: this.homes }], person: () => this.#everyGroup() }
+    return groups[this.#visitorOf()]()
+  }
+
+  /** @returns {string} */
+  #hereTitleOf() {
+    return this.groups.filter((group) => group.id === this.current).map((group) => group.title).join('')
+  }
+
+  /** @returns {DriveGroup[]} */
+  #everyGroup() {
+    return this.choices.map((choice) => ({ id: choice.id, title: this.#titleOf(choice), rows: this.#rowsOn(choice.id) }))
+  }
+
+  /**
+   * @param {DriveChoice} choice
+   * @returns {string}
+   */
+  #titleOf(choice) {
+    return this.choices.length > 1 ? choice.name : ''
   }
 
   /** @returns {DriveChoice[]} */

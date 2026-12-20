@@ -109,11 +109,12 @@ harmful web pages in a VPN user's browser:
 
 Finder and File Explorer together, built from DuVay components:
 
-- Sidebar: New, the list of network drives, then My files, Shared, All files
-  (admins), Recent and Trash of the chosen drive, then Buckets (admins) and the
-  storage.
-- Toolbar: back, forward, path bar (breadcrumbs; click to type a path), view
-  switch (every Finder and File Explorer view), search, new folder, upload.
+- Sidebar: My files, Shared, Recent and Trash, and the storage. With
+  more than one open drive, each drive is a heading with its own My files and
+  Shared. Admins choose the drive in a list instead, and also see All files and
+  Buckets.
+- Toolbar: back, forward, path bar (breadcrumbs; click to type a path), one
+  View menu (every Finder and File Explorer view), search, new folder, upload.
 - Main area: virtual table (list), icon grid, columns (split panels), tabs.
 - Details panel: preview, size, dates, kind.
 - Status bar: item count, selection, free space.

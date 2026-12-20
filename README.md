@@ -163,7 +163,9 @@ password open the same files on any device and on any network or VPN.
 - To open a drive, go to **Settings** (the gear at the top right) and press
   **Open for people…** next to the drive. Sluice makes a folder `Vaults` at the
   top of that drive, with one folder per person in it, and may then change
-  files on the drive. **Close for people** takes the drive out of the list and
+  files on the drive. People see **My files** and **Shared** at once. With more
+  than one open drive, each drive is a heading in the sidebar with its own
+  **My files** and **Shared**. **Close for people** hides the drive again and
   deletes nothing. Until a drive is open, the sign-in page says that new
   accounts cannot be made yet.
 - When you remove a person, their folders in `Vaults` stay. Move or delete those

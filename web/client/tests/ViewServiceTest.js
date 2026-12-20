@@ -36,6 +36,12 @@ export default class ViewServiceTest {
     Assert.equals(true, view.isGrid)
   }
 
+  async testTheMenuButtonShowsTheIconOfTheView() {
+    const view = this.view()
+    view.showMode(null, 'gallery')
+    Assert.equals(view.icons.gallery, view.icon)
+  }
+
   async testColumnsDoNotUseTheGrid() {
     const view = this.view()
     view.showMode(null, 'columns')

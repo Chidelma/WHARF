@@ -12,6 +12,7 @@
 .finder-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .finder-commands { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem; padding: 0.25rem 0.75rem 0.375rem; }
 .finder-cmd { position: relative; display: inline-flex; align-items: center; gap: 0.375rem; min-width: 40px; min-height: 40px; padding: 0 0.5rem; justify-content: center; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 0.8125rem; cursor: pointer; }
+.finder-cmd svg, .finder-menu-item svg { display: block; }
 .finder-cmd .w-svg-icon { font-size: 1.15rem; }
 .finder-cmd .finder-cmd-more { font-size: 0.9rem; opacity: 0.7; }
 .finder-cmd:hover:not(:disabled) { background: var(--w-hover); }
@@ -20,11 +21,7 @@
 .finder-cmd:focus-visible { outline: 2px solid var(--w-primary); outline-offset: 1px; }
 .finder-cmd-divider { width: 1px; height: 1.5rem; margin: 0 0.25rem; background: var(--w-border); }
 .finder-spacer { flex: 1; }
-.finder-switch { display: inline-flex; margin-inline-start: 0.25rem; border: 1px solid var(--w-border); border-radius: 9px; }
 .finder-account { text-decoration: none; }
-.finder-switch .finder-cmd { border: 0; border-radius: 0; }
-.finder-switch .finder-cmd:first-child { border-radius: 8px 0 0 8px; }
-.finder-switch .finder-cmd:last-child { border-radius: 0 8px 8px 0; }
 .finder-badge { min-width: 1.1rem; padding: 0 0.3rem; border-radius: 999px; background: var(--w-primary); color: var(--w-on-primary); font-size: 0.6875rem; line-height: 1.1rem; }
 .finder-menu-wrap { position: relative; }
 .finder-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; display: flex; flex-direction: column; box-sizing: border-box; min-width: 13rem; max-width: calc(100vw - 2rem); padding: 0.25rem; border: 1px solid var(--w-border); border-radius: 10px; background: var(--w-surface); box-shadow: 0 10px 30px rgb(0 0 0 / 30%); }
@@ -33,6 +30,7 @@
 .finder-menu-item:hover, .finder-menu-item:focus-visible { background: var(--w-hover); outline: none; }
 .finder-menu-item[aria-checked="true"] { position: relative; font-weight: 600; }
 .finder-menu-item[aria-checked="true"]::before { content: "✓"; position: absolute; left: 0.6rem; }
+.finder-menu-item .w-svg-icon { flex: none; font-size: 1.05rem; opacity: 0.75; }
 .finder-menu-line { width: 100%; margin: 0.25rem 0; border: 0; border-top: 1px solid var(--w-border); }
 @media (max-width: 63.99rem) { .finder-cmd-label { display: none; } }
 @media (max-width: 47.99rem) { .finder-path { order: 1; flex: 1 1 100%; } .finder-search { flex: 1 1 4rem; min-width: 4rem; } .finder-spacer { display: none; } }

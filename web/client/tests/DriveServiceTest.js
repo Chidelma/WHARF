@@ -343,4 +343,27 @@ export default class DriveServiceTest {
     const { rows } = await this.greeted([DriveServiceTest.COMMON])
     Assert.equals('shared false', `${rows[0].place} ${rows[0].canMirror}`)
   }
+
+  async testAPersonSeesEveryDriveUnderItsName() {
+    const { groups } = await this.person()
+    Assert.equals('Photos 2,Music 1', groups.map((group) => `${group.title} ${group.rows.length}`).join())
+  }
+
+  async testOneDriveNeedsNoName() {
+    const { groups } = await this.greeted([DriveServiceTest.VAULT, DriveServiceTest.COMMON])
+    Assert.equals(' 2', groups.map((group) => `${group.title} ${group.rows.length}`).join())
+  }
+
+  async testAnAdminSeesThePlacesOfTheChosenDriveOnly() {
+    const mine = { ...DriveServiceTest.VAULT, vault: false }
+    const other = { ...mine, id: 'mine-c3', drive: 'c3', drive_name: 'Music' }
+    const { groups } = await this.greeted([mine, other])
+    Assert.equals('a1 ', groups.map((group) => `${group.id} ${group.title}`).join())
+  }
+
+  async testRecentAndTrashNameTheOpenDrive() {
+    const service = await this.person()
+    await service.placeShown(this.shown('mine-c3'))
+    Assert.equals('Music', service.hereTitle)
+  }
 }

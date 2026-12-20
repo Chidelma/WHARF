@@ -3,6 +3,16 @@ export default class ViewService {
   static _CLOSED = ''
   static _ICONS = 'icons'
   static _GRID_MODES = ['icons', 'list', 'tiles', 'content']
+  /** @type {Record<ViewChoice['mode'], string>} */
+  static _MODE_ICONS = {
+    icons: 'M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z',
+    list: 'M3 4h3v3H3zm5 0h13v3H8zm-5 6.5h3v3H3zm5 0h13v3H8zM3 17h3v3H3zm5 0h13v3H8z',
+    details: 'M3 4h18v3H3zm0 6.5h18v3H3zM3 17h18v3H3z',
+    tiles: 'M3 4h7v7H3zm9 1h9v2h-9zm0 3h6v2h-6zm-9 5h7v7H3zm9 1h9v2h-9zm0 3h6v2h-6z',
+    content: 'M3 4h5v7H3zm7 0h11v2H10zm0 4h8v2h-8zm-7 5h5v7H3zm7 0h11v2H10zm0 4h8v2h-8z',
+    columns: 'M3 3h5v18H3zm6.5 0h5v18h-5zM16 3h5v18h-5z',
+    gallery: 'M3 3h18v12H3zm0 14h5v4H3zm6.5 0h5v4h-5zM16 17h5v4h-5z',
+  }
   static _SORT_KEYS = ['name', 'modified', 'kind', 'size']
   static _LEAST_WIDTH = 48
   static _MOST_WIDTH = 1200
@@ -23,6 +33,8 @@ export default class ViewService {
   serverText = ''
   /** @type {ViewChoice['mode']} */
   mode = 'details'
+  icons = ViewService._MODE_ICONS
+  icon = ViewService._MODE_ICONS.details
   iconSize = 'medium'
   /** @type {ViewChoice['sortKey']} */
   sortKey = 'name'
@@ -328,6 +340,7 @@ export default class ViewService {
 
   _changed() {
     this.menu = ViewService._CLOSED
+    this.icon = this.icons[this.mode]
     this.isGrid = ViewService._GRID_MODES.includes(this.mode)
     this.sortState = ViewService._statesOf(this.sortKey, this.sortUp)
     /** @type {ViewChoice} */
