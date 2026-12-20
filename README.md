@@ -18,8 +18,10 @@ controlled, visible channel between your files and your buckets.
 ## Status
 
 Sluice is a web server, `sluice-server`. The web page, the S3 API, connected
-buckets and mirrors are built. No release has been published yet. It runs in
-a container, on Docker or K3s (see **Running in a container**). The plan and
+buckets and mirrors are built. It runs in a container, on Docker or K3s (see
+**Running in a container**). Each release is on the
+[Releases](https://github.com/Chidelma/SLUICE/releases) page, and
+[CHANGELOG.md](CHANGELOG.md) says what is in it. The plan and
 its slices are in [docs/web-plan.md](docs/web-plan.md); the parts are
 described in [docs/architecture.md](docs/architecture.md).
 

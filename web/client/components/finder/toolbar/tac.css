@@ -35,14 +35,14 @@
 .finder-menu-item[aria-checked="true"]::before { content: "✓"; position: absolute; left: 0.6rem; }
 .finder-menu-line { width: 100%; margin: 0.25rem 0; border: 0; border-top: 1px solid var(--w-border); }
 @media (max-width: 63.99rem) { .finder-cmd-label { display: none; } }
-@media (max-width: 47.99rem) { .finder-path { order: 1; flex: 1 1 100%; } .finder-search { flex: 1 1 8rem; } .finder-spacer { display: none; } }
+@media (max-width: 47.99rem) { .finder-path { order: 1; flex: 1 1 100%; } .finder-search { flex: 1 1 4rem; min-width: 4rem; } .finder-spacer { display: none; } }
 .w-svg-icon { width: 1em; height: 1em; fill: currentColor; fill-rule: evenodd; }
 .finder-places-button { display: none; }
 .finder-sidebar-button { display: inline-flex; }
 @media (max-width: 47.99rem) {
   .finder-places-button { display: inline-flex; }
   .finder-sidebar-button { display: none; }
-  .finder-bar { padding-inline: 0.5rem; }
+  .finder-bar { column-gap: 0.125rem; padding-inline: 0.5rem; }
   .finder-commands { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-inline: 0.5rem; }
   .finder-commands > * { flex: none; }
   .finder-menu { position: fixed; inset: auto 0 0 0; max-width: none; max-height: 70vh; overflow-y: auto; border-radius: 14px 14px 0 0; padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
