@@ -305,6 +305,16 @@ For Tailscale, on the computer that runs Sluice:
 tailscale serve --bg 8080
 ```
 
+This gives an `https://` address and needs HTTPS certificates to be on in
+Tailscale. A certificate puts the name of the computer in a public list. To
+keep the name out of it, use `tailscale serve --bg --http=80 8080` and open the
+`http://` address: Tailscale encrypts the traffic between the devices in both
+cases.
+
+To be an admin on your own devices, open the page through Tailscale once. Then
+open **Settings** on the server itself and choose **Make admin** next to your
+name.
+
 ## Connected buckets in the web page
 
 The web page also shows S3 buckets next to the drives. Sluice never asks for

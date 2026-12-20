@@ -25,7 +25,12 @@ impl VaultFolder {
     }
 
     pub fn open(drive: &Path, person: &str) -> Result<(), AccountError> {
-        match fs::create_dir(Self::of(drive, person)) {
+        Self::make(&Self::on_drive(drive))?;
+        Self::make(&Self::of(drive, person))
+    }
+
+    fn make(folder: &Path) -> Result<(), AccountError> {
+        match fs::create_dir(folder) {
             Err(error) if error.kind() != ErrorKind::AlreadyExists => Err(AccountError::NotSaved(
                 format!("the vault folder cannot be made: {error}"),
             )),

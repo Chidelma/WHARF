@@ -478,9 +478,11 @@ async fn nobody_can_join_before_the_vaults_are_set_up() {
 }
 
 #[tokio::test]
-async fn no_account_is_made_when_the_vaults_drive_is_away() {
+async fn no_account_is_made_when_the_folder_cannot_be_made() {
     let fixture = Fixture::new();
-    fs::remove_dir(fixture.drive.path().join("Vaults")).unwrap();
+    let vaults = fixture.drive.path().join("Vaults");
+    fs::remove_dir(&vaults).unwrap();
+    fs::write(&vaults, "not a folder").unwrap();
     let answer = fixture.enter(PHONE, "/api/people", "Ada", PASSWORD).await;
     let people = fixture.state.catalog().people().accounts().people();
     assert_eq!(

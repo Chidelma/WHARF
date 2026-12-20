@@ -329,3 +329,12 @@ fn an_empty_list_of_proxies_is_refused() {
     let refused = load(r#"{"header": "Remote-User", "proxies": []}"#);
     assert!(refused.unwrap_err().contains("proxies"));
 }
+
+#[tokio::test]
+async fn the_first_visit_makes_the_vaults_folder_of_a_drive_opened_by_hand() {
+    let fixture = Fixture::new();
+    fs::remove_dir(fixture.drive.path().join("Vaults")).unwrap();
+    let (status, _) = fixture.visit(PROXY, "/api/drives", &[ADA]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(fixture.drive.path().join("Vaults").join(ADA).is_dir());
+}
