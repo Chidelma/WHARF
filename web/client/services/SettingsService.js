@@ -5,8 +5,8 @@ export default class SettingsService {
   static _VAULTS = 'Vaults'
   static _WINDOWS_MARK = '\\'
   static _MARKS = ['/', SettingsService._WINDOWS_MARK]
-  static _NOBODY = /** @type {PersonView} */ ({ id: '', name: '', admin: false })
-  static _EMPTY = /** @type {PeopleReport} */ ({ vaults_folder: '', vaults_connected: false, people: [] })
+  static _NOBODY = /** @type {PersonView} */ ({ id: '', name: '', admin: false, network: false })
+  static _EMPTY = /** @type {PeopleReport} */ ({ vaults_folder: '', shared_folder: '', vaults_connected: false, people: [] })
 
   /** @type {PeopleClient} */
   @Needs
@@ -20,6 +20,7 @@ export default class SettingsService {
   ready = false
   busy = false
   vaultsFolder = ''
+  sharedFolder = ''
   vaultsConnected = false
   /** @type {PersonView[]} */
   people = []
@@ -142,8 +143,9 @@ export default class SettingsService {
 
   /** @param {PeopleReport | void} report */
   _show(report) {
-    const { vaults_folder, vaults_connected, people } = this._reportOf(report)
+    const { vaults_folder, shared_folder, vaults_connected, people } = this._reportOf(report)
     this.vaultsFolder = vaults_folder
+    this.sharedFolder = shared_folder
     this.vaultsConnected = vaults_connected
     this.people = people
   }

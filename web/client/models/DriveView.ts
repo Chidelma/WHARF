@@ -8,4 +8,5 @@ export interface DriveView {
   shared: boolean
   writable: boolean
   vault?: boolean
+  place?: 'mine' | 'shared'
 }

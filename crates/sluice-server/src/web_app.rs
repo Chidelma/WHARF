@@ -11,8 +11,8 @@ use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::{
     BucketRoutes, CrossRoutes, FileRoutes, HealthReport, HostRule, MirrorRoutes, PeopleRoutes,
-    PreviewRoutes, RequestGuard, SearchRoutes, ServerOptions, ServerState, SessionRoutes,
-    ShareRoutes, UploadRoutes, VisitorGuard, ZipRoutes,
+    PreviewRoutes, RecentRoutes, RequestGuard, SearchRoutes, ServerOptions, ServerState,
+    SessionRoutes, ShareRoutes, UploadRoutes, VisitorGuard, ZipRoutes,
 };
 
 pub struct WebApp;
@@ -44,6 +44,7 @@ impl WebApp {
             )
             .route("/api/people", post(SessionRoutes::join))
             .route("/api/drives", get(ServerState::drives))
+            .route("/api/recent", get(RecentRoutes::list))
             .route(
                 "/api/drives/{id}/share",
                 post(ShareRoutes::share).delete(ShareRoutes::stop),

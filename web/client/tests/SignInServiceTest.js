@@ -88,4 +88,12 @@ export default class SignInServiceTest {
     page.choose(null, true)
     Assert.equals('true {"name":"Ada","password":"","again":""}', `${page.joining} ${JSON.stringify(page.form)}`)
   }
+
+  async testTheServerSaysWhyAVaultCannotBeMade() {
+    await this.page(() => undefined)
+    this.sessionClient.getSession = async () => ({ name: '', admin: false, vaults_ready: false, network: false, problem: 'this visit has no name' })
+    const page = this.construct(SignInService)
+    await page.initialize()
+    Assert.equals('This visit has no name.', page.closed)
+  }
 }

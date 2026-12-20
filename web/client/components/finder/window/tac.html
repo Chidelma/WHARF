@@ -1,7 +1,5 @@
-<div :class="'finder ' + (shell.showPlaces ? 'finder-on-places' : 'finder-on-folder') + (shell.sidebarOpen && drive.visitor !== 'person' ? '' : ' finder-sidebar-off') + (drive.visitor === '' ? ' finder-who' : '') + (drive.showHelp ? ' finder-share-on' : '')" :style="view.widths.sidebar ? '--finder-sidebar-width: ' + view.widths.sidebar + 'px' : ''" data-tac-drop-zone="">
-  <logic :if="drive.visitor !== 'person'">
-    <finder-sidebar hydrate="load" />
-  </logic>
+<div :class="'finder ' + (shell.showPlaces ? 'finder-on-places' : 'finder-on-folder') + (shell.sidebarOpen ? '' : ' finder-sidebar-off') + (drive.visitor === '' ? ' finder-who' : '') + (drive.showHelp ? ' finder-share-on' : '')" :style="view.widths.sidebar ? '--finder-sidebar-width: ' + view.widths.sidebar + 'px' : ''" data-tac-drop-zone="">
+  <finder-sidebar hydrate="load" />
   <main class="finder-main">
     <finder-tabs hydrate="load" />
     <finder-toolbar hydrate="load" />
@@ -10,6 +8,7 @@
       <finder-browser hydrate="load" />
       <finder-details hydrate="load" />
       <finder-trash hydrate="load" />
+      <finder-recent hydrate="load" />
       <finder-jobs hydrate="load" />
     </div>
     <finder-status hydrate="load" />

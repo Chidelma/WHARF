@@ -16,6 +16,8 @@ pub enum ServerError {
         "\"{0}\" cannot be a bucket name: use 3 to 63 lower-case letters, digits, dots or hyphens, starting and ending with a letter or digit"
     )]
     BucketName(String),
+    #[error("the settings file is not valid: {0}")]
+    PeopleSource(&'static str),
     #[error("{0}")]
     Io(#[from] io::Error),
 }

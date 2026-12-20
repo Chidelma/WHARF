@@ -23,6 +23,12 @@ export default class ShellService {
     this.showPlaces = false
   }
 
+  /** @param {PanelOpened} opened */
+  @OnEvent
+  panelOpened(opened) {
+    this.showPlaces = false
+  }
+
   /** @param {Event | null} event */
   openPlaces(event) {
     this.showPlaces = true

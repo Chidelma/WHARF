@@ -12,7 +12,8 @@ export default class DriveServiceTest {
   static PHOTOS = { id: 'a1', name: 'Photos', kind: 'external', total_bytes: 2000000000000, free_bytes: 500000000000, shared: true }
   static HAVEN = { id: 'b2', name: 'HAVEN', kind: 'network', total_bytes: null, free_bytes: null, shared: false, path: '/Volumes/HAVEN' }
 
-  static VAULT = { id: 'vault-1', name: 'My vault', kind: 'internal', total_bytes: null, free_bytes: null, shared: true, writable: true, vault: true }
+  static VAULT = { id: 'vault-1', name: 'My files', kind: 'internal', total_bytes: 100, free_bytes: 25, shared: true, writable: true, vault: true, place: 'mine' }
+  static COMMON = { ...DriveServiceTest.VAULT, id: 'vault-shared', name: 'Shared', place: 'shared' }
 
   async rows() {
     this.serverClient = { getDrives: async () => [DriveServiceTest.PHOTOS, DriveServiceTest.HAVEN] }
@@ -67,13 +68,13 @@ export default class DriveServiceTest {
     Assert.equals('[{"admin":true}]', JSON.stringify(this.published))
   }
 
-  async testAPersonDoesNotSeeThePlaces() {
+  async testAPersonIsKnown() {
     Assert.equals('person', (await this.greeted([DriveServiceTest.VAULT])).visitor)
   }
 
   async testTheVaultOfAPersonOpens() {
     await this.greeted([DriveServiceTest.VAULT])
-    Assert.equals('[{"id":"vault-1","name":"My vault","shared":true,"writable":true}]', JSON.stringify(this.published))
+    Assert.equals('[{"id":"vault-1","name":"My files","shared":true,"writable":true}]', JSON.stringify(this.published))
   }
 
   async testNoAnswerMeansNoDrives() {
@@ -290,5 +291,15 @@ export default class DriveServiceTest {
     drives.mirrorMarks({ rows: [DriveServiceTest.MIRROR] })
     await drives.load()
     Assert.equals(true, drives.rows[0].mirrored)
+  }
+
+  async testAPersonSeesTheirFilesAndTheSharedFilesAsDrives() {
+    const { homes, groups, storage } = await this.greeted([DriveServiceTest.VAULT, DriveServiceTest.COMMON])
+    Assert.equals('My files,Shared 0 1', `${homes.map((row) => row.name).join()} ${groups.length} ${storage.length}`)
+  }
+
+  async testTheSharedFilesCannotBeMirrored() {
+    const { rows } = await this.greeted([DriveServiceTest.COMMON])
+    Assert.equals('true false', `${rows[0].home} ${rows[0].canMirror}`)
   }
 }

@@ -214,6 +214,21 @@ computers (owner's choice, 2026-12-19). An admin account may do the same from
 any address. Everyone else is a person with a vault, or sees only the sign-in
 page (W22, see "Who sees what" in `docs/web-plan.md`).
 
+A proxy in front of Sluice can name the person (`people_from`, `PeopleSource`,
+W24). The name comes from one header, only from a listed proxy address, and
+only when it is there once. `Caller` then finds or makes the account
+(`AccountStore::from_network`) and its vault. Sluice talks to no VPN: a header
+is what Tailscale Serve, Authelia, authentik and oauth2-proxy have in common.
+
+The vaults and the shared folder are normal folders, `Vaults` and `Shared`, at
+the top of one drive. A sparse bundle per person was looked at and not used:
+only macOS can write one, one damaged part can lose every file of a person,
+and it hides nothing from the owner of the server.
+
+`GET /api/recent` (`RecentWalk`) reads only the visitor's own places, never
+the drives. It stops after 5 seconds or 200,000 items and gives the 50 newest
+files. Nothing is indexed, so there is no database.
+
 ## Slices
 
 Slices 6 to 9, 16 to 18 and 20 to 22 below built the native apps (macOS,

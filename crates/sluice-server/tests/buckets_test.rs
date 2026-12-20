@@ -65,6 +65,8 @@ impl Fixture {
             s3_listen: None,
             hosts: Vec::new(),
             admin_from,
+            people_from: None,
+            shared_folder: None,
             vaults_folder: None,
             connected_buckets: Vec::new(),
             shared_drives: vec![SharedDrive {

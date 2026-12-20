@@ -14,7 +14,7 @@ impl VisitorGuard {
         mut request: Request,
         next: Next,
     ) -> Response {
-        let visitor = Caller::find(&state, request.headers(), request.extensions());
+        let visitor = Caller::find(&state, request.headers(), request.extensions()).await;
         let path = request.uri().path();
         let page = AccessRule::other_page(&visitor, path);
         let access = AccessRule::check(&visitor, path);

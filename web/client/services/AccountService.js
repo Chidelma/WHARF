@@ -14,6 +14,7 @@ export default class AccountService {
   @Needs
   documentTitle
   name = ''
+  network = false
   busy = false
   notice = ''
   saved = ''
@@ -23,7 +24,9 @@ export default class AccountService {
   @OnStart
   async initialize() {
     this.documentTitle.set("Your account - Sluice")
-    this.name = this._nameOf(await this.sessionClient.getSession())
+    const session = await this.sessionClient.getSession()
+    this.network = this._networkOf(session)
+    this.name = this._nameOf(session)
   }
 
   /**
@@ -87,6 +90,14 @@ export default class AccountService {
    */
   _nameOf(session) {
     return session?.name ?? ''
+  }
+
+  /**
+   * @param {SessionView | void} session
+   * @returns {boolean}
+   */
+  _networkOf(session) {
+    return session?.network === true
   }
 
   /** @returns {PasswordForm} */

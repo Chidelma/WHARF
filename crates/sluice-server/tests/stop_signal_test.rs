@@ -1,4 +1,4 @@
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -109,9 +109,12 @@ fn the_server_stops_cleanly_on_a_terminate_signal() {
         .args(["--web", folder.path().to_str().unwrap()])
         .args(["--config", config.to_str().unwrap()])
         .args(["--listen", "127.0.0.1:0", "--s3-listen", "127.0.0.1:0"])
+        .stderr(std::process::Stdio::piped())
         .spawn()
         .unwrap();
-    std::thread::sleep(Duration::from_millis(1500));
+    let mut messages = BufReader::new(child.stderr.take().unwrap()).lines();
+    assert!(messages.next().unwrap().unwrap().contains("open http://"));
+    assert!(messages.next().unwrap().unwrap().contains("S3 at"));
     let sent = std::process::Command::new("kill")
         .args(["-TERM", &child.id().to_string()])
         .status()

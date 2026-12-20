@@ -10,8 +10,9 @@ export default class ActionService {
   static _CLOSED = ''
   static _FOLDER_DIALOG = 'folder'
   static _COPY = 'copy'
+  static _TRASH = /** @type {'trash'} */ ('trash')
   static _MOVE = 'move'
-  static _ROUTES = { 'true-false': '_sendSame', 'false-true': '_sendAcross', 'false-false': '_sendNowhere' }
+  static _ROUTES = { 'true-0': '_sendSame', 'true-2': '_sendSame', 'false-0': '_sendBetween', 'false-1': '_sendAcross', 'false-2': '_sendNowhere' }
   static _DRIVE_HINT = "Replaced items go to the drive's Trash."
   static _BUCKET_HINT = 'Replaced items in a bucket are overwritten and cannot be restored.'
   static _HINTS = [ActionService._DRIVE_HINT, ActionService._BUCKET_HINT]
@@ -200,8 +201,16 @@ export default class ActionService {
    */
   async openTrash(event, drive) {
     this._aim(drive, '')
-    this.showTrash = true
+    /** @type {PanelOpened} */
+    const opened = { panel: ActionService._TRASH }
+    this.applicationEventPublisher.publishEvent(opened, false)
     await this._loadTrash()
+  }
+
+  /** @param {PanelOpened} opened */
+  @OnEvent
+  panelOpened(opened) {
+    this.showTrash = opened.panel === ActionService._TRASH
   }
 
   /** @param {Event | null} event */
@@ -358,7 +367,7 @@ export default class ActionService {
    * @param {string} folder
    */
   async _sendHeld(held, drive, folder) {
-    const route = ActionService._ROUTES[`${held.drive === drive}-${PlaceUtils.crosses(held.drive, drive)}`]
+    const route = ActionService._ROUTES[`${held.drive === drive}-${PlaceUtils.bucketsIn(held.drive, drive)}`]
     await this[route](held, drive, folder)
   }
 
@@ -369,6 +378,15 @@ export default class ActionService {
    */
   async _sendSame(held, drive, folder) {
     await this._transfer(drive, this._requestOf(held, folder))
+  }
+
+  /**
+   * @param {HeldItems} held
+   * @param {string} drive
+   * @param {string} folder
+   */
+  async _sendBetween(held, drive, folder) {
+    await this._transfer(drive, { ...this._requestOf(held, folder), from: held.drive })
   }
 
   async _sendNowhere() {}

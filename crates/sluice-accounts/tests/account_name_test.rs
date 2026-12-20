@@ -74,3 +74,29 @@ fn a_name_that_starts_like_a_device_is_allowed() {
 fn capital_letters_do_not_make_a_new_name() {
     assert!(AccountName::same("Ada", "aDA "));
 }
+
+#[test]
+fn the_network_may_send_a_mail_address() {
+    let name = AccountName::check_network("o'brien+home@example.com").unwrap();
+    assert_eq!(name, "o'brien+home@example.com");
+}
+
+#[test]
+fn a_person_cannot_choose_a_mail_address_as_a_name() {
+    assert_eq!(
+        AccountName::check("ada@example.com"),
+        Err(AccountError::BadName)
+    );
+}
+
+#[test]
+fn the_network_cannot_send_a_path() {
+    assert!(AccountName::check_network("../ada").is_err());
+    assert!(AccountName::check_network("home\\ada").is_err());
+    assert!(AccountName::check_network("..").is_err());
+}
+
+#[test]
+fn the_network_cannot_send_a_very_long_name() {
+    assert!(AccountName::check_network(&"a".repeat(121)).is_err());
+}

@@ -6,8 +6,8 @@ use axum::http::StatusCode;
 use axum::http::header::{HeaderName, InvalidHeaderValue, SET_COOKIE};
 
 use crate::{
-    BlockingWork, BrowseError, Caller, PasswordRequest, ServerState, SessionCookie, SessionView,
-    SignInRequest,
+    BlockingWork, BrowseError, Caller, PasswordRequest, PeopleBoard, ServerState, SessionCookie,
+    SessionView, SignInRequest, Visitor,
 };
 
 pub struct SessionRoutes;
@@ -18,11 +18,29 @@ type Answer = Result<(StatusCode, Cookie), BrowseError>;
 
 impl SessionRoutes {
     pub async fn view(State(state): Shared, caller: Caller) -> Json<SessionView> {
+        let name = caller.visitor.name().unwrap_or_default();
+        let people = state.catalog().people();
+        let joining = state.catalog().check_joining();
         Json(SessionView {
-            name: caller.visitor.name().unwrap_or_default().to_string(),
+            name: name.to_string(),
             admin: caller.visitor.is_admin(),
-            vaults_ready: state.catalog().people().folder().is_some(),
+            vaults_ready: Self::may_join(&people, &joining),
+            network: people.is_from_network(name),
+            problem: Self::problem_of(&caller.visitor, joining),
         })
+    }
+
+    fn may_join(people: &PeopleBoard, joining: &Result<(), BrowseError>) -> bool {
+        people.folder().is_some() && joining.is_ok()
+    }
+
+    fn problem_of(visitor: &Visitor, joining: Result<(), BrowseError>) -> String {
+        let closed = || joining.err().map(|error| error.to_string());
+        visitor
+            .reason()
+            .map(String::from)
+            .or_else(closed)
+            .unwrap_or_default()
     }
 
     pub async fn join(
@@ -30,6 +48,7 @@ impl SessionRoutes {
         caller: Caller,
         Json(request): Json<SignInRequest>,
     ) -> Answer {
+        state.catalog().check_joining()?;
         let people = state.catalog().people();
         let token =
             BlockingWork::run(move || people.join(&request.name, &request.password)).await?;

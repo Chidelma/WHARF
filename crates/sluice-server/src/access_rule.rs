@@ -1,4 +1,4 @@
-use crate::{BrowseError, Visitor};
+use crate::{BrowseError, VaultKey, Visitor};
 
 pub struct AccessRule;
 
@@ -10,7 +10,12 @@ impl AccessRule {
         "/api/session/password",
         "/api/people",
     ];
-    const OWN_LISTS: [&'static str; 3] = ["/api/drives", "/api/jobs", "/api/mirrors/watch"];
+    const OWN_LISTS: [&'static str; 4] = [
+        "/api/drives",
+        "/api/recent",
+        "/api/jobs",
+        "/api/mirrors/watch",
+    ];
     const JOBS: &'static str = "/api/jobs/";
     const DRIVES: &'static str = "/api/drives/";
     const SHARING: &'static str = "share";
@@ -26,14 +31,14 @@ impl AccessRule {
             _ if open => Ok(()),
             Visitor::Admin { .. } => Ok(()),
             Visitor::Person { vault, .. } => Self::check_person(vault, path),
-            Visitor::Nobody => Err(BrowseError::SignInNeeded),
+            Visitor::Refused { .. } | Visitor::Nobody => Err(BrowseError::SignInNeeded),
         }
     }
 
     pub fn other_page(visitor: &Visitor, path: &str) -> Option<&'static str> {
         let page = path.trim_end_matches(Self::INDEX).trim_end_matches('/');
         match visitor {
-            Visitor::Nobody => Self::page_for_nobody(page),
+            Visitor::Refused { .. } | Visitor::Nobody => Self::page_for_nobody(page),
             Visitor::Person { .. } => Self::page_for_person(page),
             Visitor::Admin { .. } => Self::home_when(page == Self::SIGN_IN),
         }
@@ -57,7 +62,7 @@ impl AccessRule {
         let allowed = [
             Self::OWN_LISTS.contains(&path),
             path.starts_with(Self::JOBS),
-            Self::is_in_vault(vault, path),
+            Self::is_at_home(vault, path),
         ];
         allowed
             .contains(&true)
@@ -65,9 +70,11 @@ impl AccessRule {
             .ok_or(BrowseError::NotLocal)
     }
 
-    fn is_in_vault(vault: &str, path: &str) -> bool {
+    fn is_at_home(vault: &str, path: &str) -> bool {
         path.strip_prefix(Self::DRIVES)
             .and_then(|rest| rest.split_once('/'))
-            .is_some_and(|(drive, action)| drive == vault && action != Self::SHARING)
+            .is_some_and(|(drive, action)| {
+                [vault, VaultKey::SHARED].contains(&drive) && action != Self::SHARING
+            })
     }
 }

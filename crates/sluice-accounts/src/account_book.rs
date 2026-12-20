@@ -49,9 +49,6 @@ impl AccountBook {
             .sessions
             .iter()
             .find(|session| session.token == token && session.ends_at > now)?;
-        self.account(&session.name).map(|account| SignedIn {
-            name: account.name.clone(),
-            admin: account.admin,
-        })
+        self.account(&session.name).map(Account::person)
     }
 }

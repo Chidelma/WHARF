@@ -6,9 +6,11 @@ shared drive to S3 apps as one bucket. It can also keep a copy of a drive in
 a bucket on any S3-compatible storage service that you choose and pay for
 yourself.
 
-The person who runs the server sees every drive. Everyone else signs in with
-a name and a password and sees only their own folder, their **vault**. Run
-Sluice behind your VPN or on your private network.
+The person who runs the server sees every drive. Everyone else sees two
+places: **My files**, a folder that is only theirs, and **Shared**, one folder
+for everyone. They sign in with a name and a password, or your VPN or sign-in
+service tells Sluice who they are. Run Sluice behind your VPN or on your
+private network.
 
 A sluice is a controlled channel between two bodies of water. Sluice is a
 controlled, visible channel between your files and your buckets.
@@ -24,9 +26,14 @@ described in [docs/architecture.md](docs/architecture.md).
 ## Using Sluice
 
 1. Start `sluice-server`.
-2. Open the address it prints in a browser. The sidebar lists every drive of
-   the server's computer under **Internal**, **External** and **Network**,
-   and the buckets under **Buckets**. Click a drive that is not shared and
+2. Open the address it prints in a browser. The sidebar starts with **New**
+   (new folder, upload files), then **My files**, **Shared**, **Recent** (the
+   newest files in My files and Shared) and **Trash** (of the place that is
+   open), with the storage at the bottom. My files is there for people with
+   an account; Shared and Recent appear once a drive is chosen in
+   **Settings**. Admins also see every drive of the server's computer under
+   **Internal**, **External** and **Network**, and the buckets under
+   **Buckets**. Click a drive that is not shared and
    press **Share this drive** to open it to the admins and to S3 apps
    (see **Building** below). Shared drives open like folders in
    Finder or File Explorer. Drag files in to upload them, and use the menus to copy, move,
@@ -94,7 +101,8 @@ the container:
   ],
   "hosts": ["sluice.home.example", "192.168.1.10"],
   "admin_from": ["192.168.1.20"],
-  "vaults_folder": "/drives/photos/Vaults"
+  "vaults_folder": "/drives/photos/Vaults",
+  "shared_folder": "/drives/photos/Shared"
 }
 ```
 
@@ -108,11 +116,13 @@ the container:
   whose browsers may change settings: share drives, connect and disconnect
   buckets, and start, pause, stop or restore mirrors. They see every shared
   drive without signing in, and only they may use the S3 port. Everyone else
-  signs in and sees only their vault. A browser on the server itself is
+  signs in and sees only My files and Shared. A browser on the server itself is
   always an admin. Sluice does not start when
   an entry is not an address or a network.
-- `vaults_folder` is the folder that holds the vaults. See **People and
-  vaults**.
+- `vaults_folder` is the folder that holds the vaults, and `shared_folder` the
+  folder that everyone shares. See **People and vaults**.
+- `people_from` lets your VPN or sign-in service name the people. See
+  **People from your network**.
 - Inside the container, Sluice listens on every address (`0.0.0.0`). Outside
   a container it still refuses a public address. Keep Sluice on your own
   network or VPN.
@@ -131,20 +141,28 @@ starts, so restarting the pod updates Sluice; put a version in place of
 
 A visitor who is not an admin gets a sign-in page. A new person chooses
 **Make your vault**, then a name and a password, and Sluice makes their vault:
-a folder with their name in `vaults_folder`. In the page they see that folder
-and nothing else: no sidebar, no drives, no buckets, no mirrors. The same name
-and password open the same vault on any device and on any network or VPN.
+a folder with their name in `vaults_folder`. In the page they see two places,
+which look like drives: **My files** (their vault) and **Shared** (one folder
+that everyone can read and change). They see no drives, no buckets and no
+mirrors. Files can be copied and moved between the two. The same name and
+password open the same vault on any device and on any network or VPN.
 
 - To turn vaults on, open **Settings** (the gear at the top right), choose a
   drive that is shared for reading and writing, and press **Save**. Sluice
-  makes a `Vaults` folder there. Until then, the sign-in page says that new
-  vaults cannot be made yet. You can also make a folder yourself and name it
-  in `server.json`: `"vaults_folder": "/Volumes/Data/Vaults"`.
+  makes the folders `Vaults` and `Shared` at the top of that drive. Until
+  then, the sign-in page says that new vaults cannot be made yet. You can also
+  make the folders yourself and name them in `server.json`:
+  `"vaults_folder": "/Volumes/Data/Vaults"` and
+  `"shared_folder": "/Volumes/Data/Shared"`. Without `shared_folder` there is
+  no Shared place.
+- Sluice does not take over a `Shared` folder that it did not make and that
+  has files in it, because everyone would see those files. Rename that folder,
+  or name it in `server.json` yourself.
 - When the drive of the vaults is not connected, Sluice makes no new vaults
   and writes nothing to another disk.
-- To move the vaults, copy the whole `Vaults` folder to the other drive, then
-  choose that drive in **Settings**. Sluice refuses while a vault is missing
-  there.
+- To move them, copy the whole `Vaults` and `Shared` folders to the other
+  drive, then choose that drive in **Settings**. Sluice refuses while a vault
+  or the shared files are missing there.
 - Anyone who can reach the page can make a vault, so keep Sluice on your own
   network or VPN. There is no size limit for a vault.
 - A name has 1 to 32 characters, and a password 8 to 128. Five wrong passwords for
@@ -168,6 +186,67 @@ itself, because it can come from anyone. It gets the sign-in page. To manage
 Sluice through the proxy, sign in with an admin account. To make the first
 one, open Sluice directly on the server, at an address in `admin_from`, or
 through `kubectl port-forward`, and use **Settings**.
+
+## People from your network
+
+With `people_from`, a person on your network opens the page and is in: no
+account to make, no password. On the first visit Sluice makes their vault.
+The same person gets the same vault on every device.
+
+Sluice does not ask the network itself. It stands behind a proxy that knows
+who the visitor is, and reads the name from one request header. So it works
+with any VPN or sign-in service that has such a proxy:
+
+| In front of Sluice | `header` |
+|---|---|
+| Tailscale Serve | `Tailscale-User-Login` |
+| Authelia | `Remote-User` |
+| authentik | `X-authentik-username` |
+| oauth2-proxy (`--set-xauthrequest`, with nginx `auth_request`) | `X-Auth-Request-Email` |
+
+Add it to `server.json` and start Sluice again:
+
+```json
+{
+  "hosts": ["files.example.ts.net"],
+  "people_from": {
+    "header": "Tailscale-User-Login",
+    "proxies": ["127.0.0.1"]
+  }
+}
+```
+
+- `proxies` lists the addresses or networks of the proxy. Sluice believes the
+  header only from there. A request from any other address that carries the
+  header gets no name and is never an admin.
+- Every program that can send requests from an address in `proxies` can name
+  any person. On Docker or K3s, list the one address of the proxy if you can:
+  a pod network such as `10.42.0.0/16` trusts every pod in it.
+- The proxy must remove this header from what the visitor sends and write its
+  own. Tailscale Serve does this by itself. With nginx, Caddy or Traefik it
+  is part of the setup of the sign-in service.
+- The proxy must keep the `Host` header and send `X-Forwarded-For`. Put the
+  name that people type in the browser in `hosts`.
+- Let people reach Sluice only through the proxy. Someone who opens it
+  directly has no name, and sees the sign-in page with the reason.
+- A VPN that knows only devices, such as plain WireGuard or OpenVPN, cannot
+  say who a person is. Put a sign-in service such as Authelia or authentik
+  behind it. People then sign in there once per device.
+- Tailscale sends no name for a device with a tag, or for visits through
+  Funnel.
+- With `people_from`, nobody can make an account on the page. Accounts with a
+  password that exist already keep working. If one has the same name as a
+  person from the network, Sluice does not join the two, and says so.
+- In **Settings** people from the network are in the same list. They can be
+  made admins. Removing one takes the account away, but the next visit makes
+  it again: to keep a person out, remove them from the network or the sign-in
+  service. Their files stay either way.
+
+For Tailscale, on the computer that runs Sluice:
+
+```sh
+tailscale serve --bg 8080
+```
 
 ## Connected buckets in the web page
 

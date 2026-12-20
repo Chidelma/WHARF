@@ -44,11 +44,24 @@ impl AccountStore {
                 name: name.clone(),
                 password,
                 admin: false,
+                network: false,
             });
             book.sessions.push(session);
             Ok(())
         })?;
         Ok(token)
+    }
+
+    pub fn from_network(
+        &self,
+        name: &str,
+        prepare: &dyn Fn(&str) -> Result<(), AccountError>,
+    ) -> Result<SignedIn, AccountError> {
+        let name = AccountName::check_network(name)?;
+        let person = self
+            .known(&name)
+            .map_or_else(|| self.add_from_network(&name, prepare), Ok)?;
+        Self::check_from_network(person)
     }
 
     pub fn sign_in(
@@ -93,6 +106,7 @@ impl AccountStore {
     pub fn set_password(&self, name: &str, password: &str) -> Result<(), AccountError> {
         let password = self.passwords.hash(password)?;
         self.save_with(|book| {
+            Self::check_has_password(book, name)?;
             book.change(name, &|account| account.password.clone_from(&password))?;
             book.end_sessions(name);
             Ok(())
@@ -112,14 +126,45 @@ impl AccountStore {
     }
 
     pub fn people(&self) -> Vec<SignedIn> {
-        self.locked()
-            .accounts
-            .iter()
-            .map(|account| SignedIn {
-                name: account.name.clone(),
-                admin: account.admin,
-            })
-            .collect()
+        self.locked().accounts.iter().map(Account::person).collect()
+    }
+
+    fn known(&self, name: &str) -> Option<SignedIn> {
+        self.locked().account(name).map(Account::person)
+    }
+
+    fn add_from_network(
+        &self,
+        name: &str,
+        prepare: &dyn Fn(&str) -> Result<(), AccountError>,
+    ) -> Result<SignedIn, AccountError> {
+        let added = self.save_with(|book| {
+            Self::check_free(book, name)?;
+            prepare(name)?;
+            book.accounts.push(Account {
+                name: name.to_string(),
+                password: String::new(),
+                admin: false,
+                network: true,
+            });
+            Ok(())
+        });
+        self.known(name)
+            .ok_or_else(|| added.err().unwrap_or(AccountError::NoSuchAccount))
+    }
+
+    fn check_from_network(person: SignedIn) -> Result<SignedIn, AccountError> {
+        match person.network {
+            true => Ok(person),
+            false => Err(AccountError::HasPassword(person.name)),
+        }
+    }
+
+    fn check_has_password(book: &AccountBook, name: &str) -> Result<(), AccountError> {
+        book.account(name)
+            .is_none_or(|account| !account.network)
+            .then_some(())
+            .ok_or(AccountError::NoPassword)
     }
 
     fn check_password(&self, name: &str, password: &str) -> Result<(), AccountError> {

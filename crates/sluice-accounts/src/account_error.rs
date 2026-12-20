@@ -14,6 +14,14 @@ pub enum AccountError {
     TooManyAttempts,
     #[error("there is no account with this name")]
     NoSuchAccount,
+    #[error("the network gave the name \"{0}\", and Sluice cannot use it for a folder")]
+    BadNetworkName(String),
+    #[error(
+        "the name {0} already belongs to a person with a password. Sign in with that password, or ask the person who runs this server to remove that person: the files stay, and the next visit from the network opens them"
+    )]
+    HasPassword(String),
+    #[error("the network signs this person in, so there is no password to change")]
+    NoPassword,
     #[error("the accounts cannot be saved: {0}")]
     NotSaved(String),
 }

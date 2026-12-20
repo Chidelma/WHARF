@@ -7,7 +7,7 @@ use sluice_volumes::Volume;
 
 use crate::{
     AdminNetwork, BrowseError, BucketNamer, ConfigFile, DriveAccess, DriveKey, DriveView,
-    PeopleBoard, ServerConfig, SharedDrive,
+    PeopleBoard, PeoplePlaces, PeopleSource, ServerConfig, SharedDrive,
 };
 
 pub struct DriveCatalog {
@@ -15,11 +15,11 @@ pub struct DriveCatalog {
     admin_from: Vec<AdminNetwork>,
     config: Option<PathBuf>,
     people: Arc<PeopleBoard>,
+    people_from: Option<PeopleSource>,
 }
 
 impl DriveCatalog {
     const NO_FILE: &'static str = "This server has no settings file to save shared drives in.";
-    const VAULTS: &'static str = "Vaults";
 
     pub fn new(config: ServerConfig) -> Self {
         Self {
@@ -27,6 +27,7 @@ impl DriveCatalog {
             admin_from: config.admin_from,
             config: None,
             people: Arc::new(PeopleBoard::default()),
+            people_from: config.people_from,
         }
     }
 
@@ -48,11 +49,22 @@ impl DriveCatalog {
         Arc::clone(&self.people)
     }
 
+    pub fn people_from(&self) -> Option<&PeopleSource> {
+        self.people_from.as_ref()
+    }
+
+    pub fn check_joining(&self) -> Result<(), BrowseError> {
+        match self.people_from {
+            Some(_) => Err(BrowseError::JoinThroughNetwork),
+            None => Ok(()),
+        }
+    }
+
     pub fn keep_vaults_on(&self, id: &str) -> Result<(), BrowseError> {
-        let folder = self.writable_root(id)?.join(Self::VAULTS);
+        let places = PeoplePlaces::on_drive(&self.writable_root(id)?);
         let path = self.config_path()?;
         self.people
-            .move_to(&folder, &|folder| ConfigFile::save_vaults(path, folder))
+            .move_to(&places, &|places| ConfigFile::save_vaults(path, places))
     }
 
     pub fn share(&self, volume: &Volume, access: DriveAccess) -> Result<(), BrowseError> {
@@ -176,7 +188,7 @@ impl DriveCatalog {
             .iter()
             .find(|drive| DriveKey::of(&drive.path) == id)
             .cloned()
-            .or_else(|| self.people.vault(id))
+            .or_else(|| self.people.home(id))
             .ok_or(BrowseError::NotShared)
     }
 
@@ -198,6 +210,7 @@ impl DriveCatalog {
             name: volume.name,
             kind: volume.kind,
             vault: false,
+            place: None,
         }
     }
 

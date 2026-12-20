@@ -10,6 +10,7 @@ export interface DriveRow {
   spaceText: string
   usedBytes: number
   totalBytes: number
+  home: boolean
   mirrored: boolean
   canMirror: boolean
   mirror: MirrorRow

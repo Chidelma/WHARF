@@ -4,7 +4,25 @@
     <img src="/shared/assets/icon.svg" alt="" aria-hidden="true" width="28" height="28" />
     <h1>Sluice</h1>
   </div>
+  <div class="finder-new" on:click.outside="view.closeMenu('new')" on:keydown.escape="view.closeMenu('new')">
+    <button type="button" class="finder-new-button" aria-haspopup="menu" :aria-expanded="view.menu === 'new' ? 'true' : 'false'" :disabled="!browse.writable" on:click="view.toggleMenu('new')"><w-svg-icon path="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"></w-svg-icon>New</button>
+    <logic :if="view.menu === 'new'">
+      <div class="finder-new-menu" role="menu" aria-label="New" on:click="view.closeMenu('new')">
+        <button type="button" class="finder-nav-row" role="menuitem" on:click="action.startNewFolder(browse.driveId, browse.path)"><w-svg-icon path="M2 6a2 2 0 0 1 2-2h5.2l2 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zm9 4v2.5H8.5v2H11V17h2v-2.5h2.5v-2H13V10z"></w-svg-icon>New folder</button>
+        <button type="button" class="finder-nav-row" role="menuitem" on:click="upload.choose()"><w-svg-icon path="M11 16V7.8L8.4 10.4 7 9l5-5 5 5-1.4 1.4L13 7.8V16zm-7 2h16v2H4z"></w-svg-icon>Upload files</button>
+      </div>
+    </logic>
+  </div>
   <nav aria-label="Places">
+    <ul class="finder-nav">
+      <loop :for="row of drive.homes">
+        <li><button type="button" class="finder-nav-row" :data-place="row.id" :aria-current="browse.driveId === row.id ? 'true' : 'false'" on:click="browse.openDrive(row.id, row.name, row.writable)"><w-svg-icon :path="row.id === 'vault-shared' ? 'M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05A4.22 4.22 0 0 1 17 16.5V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z' : 'M2 6a2 2 0 0 1 2-2h5.2l2 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z'"></w-svg-icon>{row.name}</button></li>
+      </loop>
+      <logic :if="drive.homes.length > 0">
+        <li><button type="button" class="finder-nav-row" :aria-pressed="recent.showing ? 'true' : 'false'" on:click="recent.open()"><w-svg-icon path="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 3v6l4.6 2.8 1-1.7-3.6-2.1V7z"></w-svg-icon>Recent</button></li>
+        <li><button type="button" class="finder-nav-row" :aria-pressed="action.showTrash ? 'true' : 'false'" :disabled="!browse.writable" on:click="action.openTrash(browse.driveId)"><w-svg-icon path="M9 2h6l1 2h4v2H4V4h4zM5 8h14l-1 12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zm4 3v8h2v-8zm4 0v8h2v-8z"></w-svg-icon>Trash</button></li>
+      </logic>
+    </ul>
     <logic :if="drive.groups.length > 0">
       <loop :for="group of drive.groups">
         <h2>{group.title}</h2>
@@ -54,10 +72,11 @@
         </ul>
       </loop>
     </logic>
-    <logic else>
+    <logic :if="drive.visitor === 'admin' && drive.groups.length === 0">
       <h2>Drives</h2>
       <p>No drives found yet.</p>
     </logic>
+    <logic :if="drive.visitor === 'admin'">
     <div class="finder-section-head">
       <h2>Buckets</h2>
       <logic :if="bucket.local">
@@ -100,10 +119,14 @@
       </ul>
       <button type="button" class="finder-chip" on:click="bucket.refresh()" :disabled="bucket.checking">{bucket.checking ? 'Checking…' : 'Check again'}</button>
     </logic>
+    </logic>
     <logic :if="mirror.notice !== '' && !mirror.starting && mirror.restoringId === ''">
       <p class="finder-error" role="alert">{mirror.notice}</p>
     </logic>
   </nav>
+  <loop :for="row of drive.storage">
+    <div class="finder-storage"><w-storage-meter label="Storage" :value="row.usedBytes" :max="row.totalBytes" :value-text="row.spaceText"></w-storage-meter></div>
+  </loop>
 </aside>
   <span class="finder-resize" role="separator" aria-orientation="vertical" tabindex="0" aria-valuemin="48" aria-valuemax="1200" aria-label="Resize the sidebar" :aria-valuenow="view.widths.sidebar || 0" on:pointerdown.prevent="view.grab('sidebar')" on:pointermove="view.drag()" on:pointerup="view.drop()" on:pointercancel="view.drop()" on:focus="view.nudge('sidebar', 0)" on:keydown.left.prevent="view.nudge('sidebar', -1)" on:keydown.right.prevent="view.nudge('sidebar', 1)" on:dblclick="view.resetWidths('sidebar')"></span>
 </div>

@@ -70,9 +70,7 @@ impl AdminNetwork {
     }
 
     fn problem(text: &str) -> String {
-        format!(
-            "\"{text}\" in \"admin_from\" is not an address or a network, such as 192.168.1.20 or 192.168.1.0/24"
-        )
+        format!("\"{text}\" is not an address or a network, such as 192.168.1.20 or 192.168.1.0/24")
     }
 }
 

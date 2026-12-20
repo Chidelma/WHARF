@@ -39,7 +39,7 @@ export class ReplyUtils {
     return {
       ok: false,
       status: ReplyUtils._statusOf(error),
-      message: ReplyUtils._sentence(ReplyUtils._messageOf(body)),
+      message: ReplyUtils.sentence(ReplyUtils._messageOf(body)),
       clashes: ReplyUtils._clashesOf(body),
     }
   }
@@ -80,7 +80,7 @@ export class ReplyUtils {
    * @param {string} text
    * @returns {string}
    */
-  static _sentence(text) {
+  static sentence(text) {
     return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`
   }
 }

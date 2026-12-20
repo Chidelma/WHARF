@@ -75,4 +75,12 @@ export default class AccountServiceTest {
     await page.signOut(null)
     Assert.equals(0, this.opened.length)
   }
+
+  async testAPersonFromTheNetworkHasNoPassword() {
+    await this.page(() => undefined)
+    this.sessionClient.getSession = async () => ({ name: 'ada', admin: false, vaults_ready: false, network: true, problem: '' })
+    const page = this.construct(AccountService)
+    await page.initialize()
+    Assert.equals('ada true', `${page.name} ${page.network}`)
+  }
 }

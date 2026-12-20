@@ -3,6 +3,7 @@ import { SizeUtils } from '/shared/utils/SizeUtils.js'
 
 @Service
 export default class DriveService {
+  static _HOME = 'home'
   static _KINDS = ['internal', 'external', 'network']
   static _KIND_NAMES = { internal: 'Internal', external: 'External', network: 'Network' }
   static _UNKNOWN_SPACE = 'Space unknown'
@@ -22,6 +23,10 @@ export default class DriveService {
   rows = []
   /** @type {DriveGroup[]} */
   groups = []
+  /** @type {DriveRow[]} */
+  homes = []
+  /** @type {DriveRow[]} */
+  storage = []
   /** @type {DriveView[]} */
   _drives = []
   /** @type {MirrorRow[]} */
@@ -164,6 +169,8 @@ export default class DriveService {
 
   #build() {
     this.rows = this._drives.map((drive) => this.#rowOf(drive))
+    this.homes = this.rows.filter((row) => row.home)
+    this.storage = this.homes.slice(0, 1).filter((row) => row.totalBytes > 0)
     this.groups = DriveService._KINDS.map((kind) => this.#groupOf(kind)).filter(DriveService._filled)
   }
 
@@ -205,7 +212,7 @@ export default class DriveService {
    * @returns {boolean}
    */
   static _canMirror(drive, mirror) {
-    return drive.shared && mirror.id === ''
+    return [drive.shared, !drive.place, mirror.id === ''].every(Boolean)
   }
 
   /**
@@ -228,7 +235,7 @@ export default class DriveService {
       id: drive.id,
       name: drive.name,
       label: this.#labelOf(drive.name, mirror),
-      kind: drive.kind,
+      kind: this.#kindOf(drive),
       path: drive.path,
       shared: drive.shared,
       writable: drive.writable,
@@ -236,10 +243,19 @@ export default class DriveService {
       spaceText: this.#spaceText(drive),
       usedBytes: total - this.#bytesOf(drive.free_bytes),
       totalBytes: total,
+      home: drive.place !== undefined,
       mirrored: mirror.id !== '',
       canMirror: DriveService._canMirror(drive, mirror),
       mirror,
     }
+  }
+
+  /**
+   * @param {DriveView} drive
+   * @returns {string}
+   */
+  #kindOf(drive) {
+    return drive.place ? DriveService._HOME : drive.kind
   }
 
   /**

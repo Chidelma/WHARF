@@ -115,6 +115,15 @@ export default class BrowseService {
 
   /**
    * @param {Event | null} event
+   * @param {RecentRow} file
+   */
+  async openRecent(event, file) {
+    await this.openDrive(null, file.drive, file.place, true)
+    await this.openFound(null, file.folder, file.name, false)
+  }
+
+  /**
+   * @param {Event | null} event
    * @param {string} name
    * @param {boolean} folder
    */

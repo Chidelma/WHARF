@@ -1,4 +1,5 @@
 use std::convert::Infallible;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -11,7 +12,7 @@ use sluice_files::{DriveRoot, TransferAction, TransferRunner, TrashRecord};
 
 use crate::{
     BlockingWork, BrowseError, Clock, FileChanges, Job, JobList, JobView, NameRequest, PathsAnswer,
-    PathsRequest, RestoreRequest, ServerState, Transfer, TransferRequest, VaultKey, Visitor,
+    PathsRequest, RestoreRequest, ServerState, Transfer, TransferRequest, Visitor,
 };
 
 pub struct FileRoutes;
@@ -79,16 +80,20 @@ impl FileRoutes {
 
     pub async fn transfer(
         State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
         Json(request): Json<TransferRequest>,
     ) -> Result<(StatusCode, Json<JobView>), BrowseError> {
+        let from = request.from.clone().unwrap_or_else(|| id.clone());
+        visitor.check_place(&from)?;
+        let origin = DriveRoot::open(&Self::origin_of(&state, &from, request.action)?)?;
         let root = DriveRoot::open(&state.catalog().writable_root(&id)?)?;
         let planned = root.clone();
         let library = state.archives();
         let title = Self::title_of(&request);
         let transfer =
-            BlockingWork::run(move || Transfer::plan(&planned, library, &request)).await?;
-        let job = state.jobs().start(VaultKey::owner(&id), title);
+            BlockingWork::run(move || Transfer::plan(&origin, &planned, library, &request)).await?;
+        let job = state.jobs().start(visitor.owner(), title);
         let view = job.view();
         tokio::task::spawn_blocking(move || Self::run(&root, &transfer, &job));
         Ok((StatusCode::ACCEPTED, Json(view)))
@@ -159,6 +164,17 @@ impl FileRoutes {
                 return jobs;
             }
             tokio::time::sleep(Self::JOBS_EVERY).await;
+        }
+    }
+
+    fn origin_of(
+        state: &ServerState,
+        from: &str,
+        action: TransferAction,
+    ) -> Result<PathBuf, BrowseError> {
+        match action {
+            TransferAction::Copy => state.catalog().shared_root(from),
+            TransferAction::Move => state.catalog().writable_root(from),
         }
     }
 

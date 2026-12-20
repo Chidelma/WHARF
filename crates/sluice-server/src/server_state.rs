@@ -10,7 +10,7 @@ use sluice_volumes::Volume;
 use crate::{
     ArchivePlace, ArchiveRoutes, BlockingWork, BrowseError, BucketBoard, BucketRoutes,
     ContainerLibrary, DriveCatalog, DriveFolder, DriveKey, DriveView, FolderEvents, FolderQuery,
-    FolderReader, FolderView, JobBoard, MirrorHost, MirrorView, PeopleBoard, Visitor, VolumeSource,
+    FolderReader, FolderView, JobBoard, MirrorHost, MirrorView, PlaceList, Visitor, VolumeSource,
 };
 
 pub struct ServerState {
@@ -131,18 +131,11 @@ impl ServerState {
         State(state): State<Arc<ServerState>>,
         Extension(visitor): Extension<Visitor>,
     ) -> Json<Vec<DriveView>> {
-        match visitor.vault() {
-            Some(vault) => Json(vec![PeopleBoard::vault_view(vault)]),
-            None => Self::all_drives(&state).await,
-        }
-    }
-
-    async fn all_drives(state: &ServerState) -> Json<Vec<DriveView>> {
         let source = state.volumes.clone();
         let volumes = tokio::task::spawn_blocking(move || source.read())
             .await
             .unwrap_or_default();
-        Json(state.catalog.views(volumes))
+        Json(PlaceList::of(&state.catalog, &visitor, volumes))
     }
 
     pub async fn items(

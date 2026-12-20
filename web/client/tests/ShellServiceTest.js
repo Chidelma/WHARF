@@ -33,6 +33,12 @@ export default class ShellServiceTest {
     Assert.equals(true, shell.showPlaces)
   }
 
+  async testOpeningAPanelShowsTheFolderPane() {
+    const shell = this.shell()
+    shell.panelOpened({ panel: 'recent' })
+    Assert.equals(false, shell.showPlaces)
+  }
+
   async testShareHelpShowsTheFolderPane() {
     const shell = this.shell()
     shell.shareHelp({ id: 'b2' })

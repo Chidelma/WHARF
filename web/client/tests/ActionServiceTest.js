@@ -149,11 +149,11 @@ export default class ActionServiceTest {
     Assert.equals(true, this.calls[0].includes('"action":"move"'))
   }
 
-  async testPasteOnAnotherDriveDoesNothing() {
+  async testPasteOnAnotherDriveNamesTheFirstDrive() {
     const action = this.action()
     action.copy(null, 'a1', ['notes.txt'])
     await action.paste(null, 'b2', 'Backup')
-    Assert.equals(0, this.calls.length)
+    Assert.equals('transfer ["b2",{"action":"copy","paths":["notes.txt"],"to":"Backup","clash":"ask","from":"a1"}]', this.calls[0])
   }
 
   async testPasteIntoABucketSendsACopy() {
@@ -354,9 +354,22 @@ export default class ActionServiceTest {
     Assert.equals('Photos', action.trashRows[0].fromText)
   }
 
+  async testTrashPanelOpens() {
+    const action = this.action()
+    action.panelOpened({ panel: 'trash' })
+    Assert.equals(true, action.showTrash)
+  }
+
+  async testRecentTakesThePlaceOfTheTrash() {
+    const action = this.action()
+    action.panelOpened({ panel: 'trash' })
+    action.panelOpened({ panel: 'recent' })
+    Assert.equals(false, action.showTrash)
+  }
+
   async testTrashPanelCloses() {
     const action = this.action()
-    await action.openTrash(null, 'a1')
+    action.panelOpened({ panel: 'trash' })
     action.closeTrash(null)
     Assert.equals(false, action.showTrash)
   }

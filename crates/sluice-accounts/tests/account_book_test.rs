@@ -6,6 +6,7 @@ fn book() -> AccountBook {
             name: String::from("Ada"),
             password: String::new(),
             admin: false,
+            network: false,
         }],
         sessions: vec![Session {
             token: String::from("abc"),

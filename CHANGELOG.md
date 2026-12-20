@@ -4,11 +4,22 @@
 
 ### Added
 
+- People from your network: with `people_from` in `server.json`, a proxy that
+  knows the visitor (Tailscale Serve, Authelia, authentik, oauth2-proxy) tells
+  Sluice the name. The first visit makes the person's folder, with no account
+  to make and no password.
+- **My files** and **Shared**: every person has a folder of their own and one
+  folder that everyone can read and change. Both look like drives in the page
+  and are normal folders at the top of one drive. Files can be copied and
+  moved between them, and between two drives.
+- A new sidebar, like the cloud drives have: **New**, **My files**,
+  **Shared**, **Recent**, **Trash** and the storage. Admins see the drives and
+  the buckets below it.
 - **Settings** (the gear at the top right, for admins): choose the drive that
   holds the vaults, and make a person an admin, give them a new password or
   remove them. Changes work at once, with no restart.
 - People and vaults: a visitor who is not an admin signs in with a name and a
-  password, and sees only their own folder, with no sidebar. A new person
+  password, and sees only their own files and the shared files. A new person
   makes their account and their vault on the first visit. The same name opens
   the same vault on any device. Choose a drive for the vaults in **Settings** to
   turn it on. Accounts are in `accounts.json`, with hashed passwords.

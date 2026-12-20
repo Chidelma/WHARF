@@ -56,6 +56,10 @@ pub enum BrowseError {
     SignInNeeded,
     #[error("new vaults cannot be made on this server yet, ask the person who runs it")]
     NoVaults,
+    #[error(
+        "this visit did not come with a name from the network. Open Sluice at the address that the person who runs the network gave you, and your vault is made by itself"
+    )]
+    JoinThroughNetwork,
     #[error("{0}")]
     Account(#[from] AccountError),
     #[error("{0}")]
@@ -90,7 +94,7 @@ impl BrowseError {
             | Self::IntoItself
             | Self::BadSetting(_) => StatusCode::BAD_REQUEST,
             Self::Unopened(_) => StatusCode::UNPROCESSABLE_ENTITY,
-            Self::NotLocal => StatusCode::FORBIDDEN,
+            Self::NotLocal | Self::JoinThroughNetwork => StatusCode::FORBIDDEN,
             Self::SignInNeeded => StatusCode::UNAUTHORIZED,
             Self::NoVaults => StatusCode::CONFLICT,
             Self::Account(error) => Self::account_status(error),
@@ -111,8 +115,12 @@ impl BrowseError {
 impl BrowseError {
     fn account_status(error: &AccountError) -> StatusCode {
         match error {
-            AccountError::BadName | AccountError::BadPassword => StatusCode::BAD_REQUEST,
-            AccountError::NameTaken => StatusCode::CONFLICT,
+            AccountError::BadName | AccountError::BadNetworkName(_) | AccountError::BadPassword => {
+                StatusCode::BAD_REQUEST
+            }
+            AccountError::NameTaken | AccountError::HasPassword(_) | AccountError::NoPassword => {
+                StatusCode::CONFLICT
+            }
             AccountError::WrongPassword => StatusCode::FORBIDDEN,
             AccountError::TooManyAttempts => StatusCode::TOO_MANY_REQUESTS,
             AccountError::NoSuchAccount => StatusCode::NOT_FOUND,

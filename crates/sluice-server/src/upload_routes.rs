@@ -1,15 +1,15 @@
 use std::path::Path as FilePath;
 use std::sync::Arc;
 
-use axum::Json;
 use axum::body::{Body, BodyDataStream, Bytes};
 use axum::extract::{Path, Query, State};
+use axum::{Extension, Json};
 use futures_util::StreamExt;
 use sluice_files::{ClashRule, DriveRoot, FileError, UploadFile, UploadStart};
 
 use crate::{
     BlockingWork, BrowseError, Clock, Job, PathsAnswer, ServerState, UploadQuery, UploadState,
-    VaultKey,
+    Visitor,
 };
 
 pub struct UploadRoutes;
@@ -34,6 +34,7 @@ impl UploadRoutes {
 
     pub async fn send(
         State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
         Query(query): Query<UploadQuery>,
         body: Body,
@@ -42,7 +43,7 @@ impl UploadRoutes {
         let (rule, offset) = (query.clash, query.offset);
         let title = format!("Uploading {}", query.name);
         let upload = Arc::new(BlockingWork::run(move || Self::upload(&root, query.start())).await?);
-        let job = state.jobs().start(VaultKey::owner(&id), title);
+        let job = state.jobs().start(visitor.owner(), title);
         job.progress.set_total(upload.size());
         job.progress.add_done(upload.offset());
         let received = Self::receive(&upload, &job, offset, body.into_data_stream()).await;

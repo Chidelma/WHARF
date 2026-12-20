@@ -1,0 +1,21 @@
+<logic :if="recent.showing">
+  <aside class="finder-panel" aria-label="Recent">
+    <div class="finder-panel-head">
+      <h2>Recent</h2>
+      <button type="button" class="finder-link" on:click="recent.close()">Close</button>
+    </div>
+    <p class="finder-panel-note">{drive.visitor === 'admin' ? 'The newest shared files.' : 'The newest files in My files and Shared.'}</p>
+    <logic :if="recent.rows.length === 0">
+      <p class="finder-panel-empty">{recent.loading ? 'One moment…' : 'No files yet.'}</p>
+    </logic>
+    <ul class="finder-panel-list">
+      <loop :for="file of recent.rows">
+        <li><button type="button" class="finder-recent-file" on:click="browse.openRecent(file)">
+          <span class="finder-recent-name">{file.name}</span>
+          <span class="finder-recent-where">{file.whereText}</span>
+          <span class="finder-recent-where">{file.changedText}</span>
+        </button></li>
+      </loop>
+    </ul>
+  </aside>
+</logic>

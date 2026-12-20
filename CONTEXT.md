@@ -27,7 +27,13 @@
 - **Admin**: a browser on the server itself, at an address in `admin_from`, or
   signed in with an admin account. Admins see every place and change settings.
 - **Person**: someone with an account who is not an admin.
-- **Vault**: the one folder that belongs to a person. It is all they can see.
+- **Vault**: the folder that belongs to one person. They see it as **My
+  files**.
+- **Shared**: the one folder that every person can read and change. With the
+  vault it is all that a person can see. Do not confuse it with a shared
+  drive, which only admins see.
+- **Person from the network**: a person whose name a trusted proxy sends in a
+  header (`people_from`). They have an account and a vault, but no password.
 - **Connected bucket**: a bucket on another S3 service that the server can
   open, copy to and from, and mirror to.
 - **Mirror**: what the web page calls a sync pair: one shared drive copied in
@@ -49,6 +55,8 @@
   (`~/.aws/credentials` or `AWS_SHARED_CREDENTIALS_FILE`); Sluice stores
   only profile names and never shows or logs a key.
 - A person never reads, changes or learns the name of anything outside their
-  vault. What has no rule is refused.
+  vault and Shared. What has no rule is refused.
+- The name header is believed only from an address in `proxies`, and a request
+  that carries it is never an admin because of its address.
 - Passwords and session codes are stored only as hashes and never logged.
 - An unknown record format is refused.

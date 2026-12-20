@@ -4,25 +4,23 @@ use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
 use sluice_accounts::{AccountError, AccountStore, SignedIn};
-use sluice_volumes::VolumeKind;
 
 use crate::{
-    BrowseError, DriveAccess, DriveView, PeopleReport, PersonView, SharedDrive, VaultKey, Visitor,
+    BrowseError, DriveAccess, PeoplePlaces, PeopleReport, PersonView, SharedDrive, SharedFolder,
+    VaultKey, Visitor,
 };
 
 #[derive(Default)]
 pub struct PeopleBoard {
     accounts: AccountStore,
-    folder: RwLock<Option<PathBuf>>,
+    places: RwLock<PeoplePlaces>,
 }
 
 impl PeopleBoard {
-    const VAULT_NAME: &'static str = "My vault";
-
-    pub fn new(accounts: AccountStore, folder: Option<PathBuf>) -> Self {
+    pub fn new(accounts: AccountStore, places: PeoplePlaces) -> Self {
         Self {
             accounts,
-            folder: RwLock::new(folder),
+            places: RwLock::new(places),
         }
     }
 
@@ -31,7 +29,11 @@ impl PeopleBoard {
     }
 
     pub fn folder(&self) -> Option<PathBuf> {
-        self.folder
+        self.places().vaults
+    }
+
+    pub fn places(&self) -> PeoplePlaces {
+        self.places
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
@@ -45,27 +47,45 @@ impl PeopleBoard {
             .map_err(BrowseError::from)
     }
 
+    pub fn network_visitor(&self, name: &str) -> Result<Visitor, BrowseError> {
+        let folder = self.folder().ok_or(BrowseError::NoVaults)?;
+        let person = self
+            .accounts
+            .from_network(name, &|name| Self::open_vault(&folder, name))?;
+        Ok(Self::visitor_of(person.name, person.admin))
+    }
+
+    pub fn is_from_network(&self, name: &str) -> bool {
+        self.person(&VaultKey::of(name))
+            .is_some_and(|person| person.network)
+    }
+
     pub fn visitor(&self, token: &str) -> Option<Visitor> {
         let person = self.accounts.signed_in(token)?;
         Some(Self::visitor_of(person.name, person.admin))
     }
 
-    pub fn vault(&self, id: &str) -> Option<SharedDrive> {
-        let folder = self.folder()?;
-        let person = self.person(id)?;
-        Some(SharedDrive {
-            path: folder.join(&person.name),
+    pub fn home(&self, id: &str) -> Option<SharedDrive> {
+        let path = match id {
+            VaultKey::SHARED => self.places().shared,
+            _ => self.vault(id),
+        };
+        path.map(|path| SharedDrive {
+            path,
             bucket: String::new(),
             access: DriveAccess::ReadWrite,
         })
     }
 
     pub fn report(&self) -> PeopleReport {
-        let folder = self.folder().unwrap_or_default();
+        let places = self.places();
+        let folder = places.vaults.unwrap_or_default();
+        let shared = places.shared.unwrap_or_default();
         let people = self.accounts.people();
         PeopleReport {
             vaults_connected: folder.is_dir(),
             vaults_folder: folder.display().to_string(),
+            shared_folder: shared.display().to_string(),
             people: people.into_iter().map(Self::person_view).collect(),
         }
     }
@@ -87,29 +107,24 @@ impl PeopleBoard {
 
     pub fn move_to(
         &self,
-        folder: &Path,
-        save: &dyn Fn(&Path) -> Result<(), BrowseError>,
+        next: &PeoplePlaces,
+        save: &dyn Fn(&PeoplePlaces) -> Result<(), BrowseError>,
     ) -> Result<(), BrowseError> {
-        self.check_everyone_there(folder)?;
-        Self::make_folder(folder)?;
-        save(folder)?;
-        let mut place = self.folder.write().unwrap_or_else(PoisonError::into_inner);
-        *place = Some(folder.to_path_buf());
+        let current = self.places().shared;
+        let vaults = next.vaults.as_deref().ok_or(BrowseError::NoVaults)?;
+        let shared = next.shared.as_deref().ok_or(BrowseError::NoVaults)?;
+        self.check_everyone_there(vaults)?;
+        SharedFolder::prepare(shared, current.as_deref())?;
+        Self::make_folder(vaults)?;
+        save(next)?;
+        let mut places = self.places.write().unwrap_or_else(PoisonError::into_inner);
+        places.clone_from(next);
         Ok(())
     }
 
-    pub fn vault_view(id: &str) -> DriveView {
-        DriveView {
-            id: id.to_string(),
-            name: String::from(Self::VAULT_NAME),
-            path: String::new(),
-            kind: VolumeKind::Internal,
-            total_bytes: None,
-            free_bytes: None,
-            shared: true,
-            writable: true,
-            vault: true,
-        }
+    fn vault(&self, id: &str) -> Option<PathBuf> {
+        let folder = self.folder()?;
+        self.person(id).map(|person| folder.join(person.name))
     }
 
     fn person(&self, id: &str) -> Option<SignedIn> {
@@ -129,6 +144,7 @@ impl PeopleBoard {
             id: VaultKey::of(&person.name),
             name: person.name,
             admin: person.admin,
+            network: person.network,
         }
     }
 
@@ -173,6 +189,13 @@ impl PeopleBoard {
             ErrorKind::AlreadyExists => AccountError::NameTaken,
             _ => AccountError::NotSaved(format!("the vault folder cannot be made: {error}")),
         })
+    }
+
+    fn open_vault(folder: &Path, name: &str) -> Result<(), AccountError> {
+        match Self::make_vault(folder, name) {
+            Err(AccountError::NameTaken) => Ok(()),
+            made => made,
+        }
     }
 
     fn undo(error: &AccountError, folder: &Path, name: &str) {

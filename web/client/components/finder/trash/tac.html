@@ -1,7 +1,7 @@
 <logic :if="action.showTrash">
   <aside class="finder-panel" aria-label="Trash">
     <div class="finder-panel-head">
-      <h2>Trash</h2>
+      <h2>Trash of {browse.driveName}</h2>
       <button type="button" class="finder-link" on:click="action.closeTrash()">Close</button>
     </div>
     <p class="finder-panel-note">Items stay here for 30 days.</p>

@@ -46,6 +46,7 @@ fn ada(admin: bool) -> Option<SignedIn> {
     Some(SignedIn {
         name: String::from("Ada"),
         admin,
+        network: false,
     })
 }
 
@@ -226,4 +227,53 @@ fn removing_an_unknown_person_is_an_error() {
         fixture.store.remove("Ada"),
         Err(AccountError::NoSuchAccount)
     );
+}
+
+fn visit(store: &AccountStore, name: &str) -> Result<SignedIn, AccountError> {
+    store.from_network(name, &|_| Ok(()))
+}
+
+#[test]
+fn the_first_visit_from_the_network_adds_the_person() {
+    let fixture = Fixture::new();
+    let person = visit(&fixture.store, "ada@example.com").unwrap();
+    assert_eq!(person.name, "ada@example.com");
+    assert!(person.network);
+    assert_eq!(fixture.reopened().people(), vec![person]);
+}
+
+#[test]
+fn the_second_visit_finds_the_same_person() {
+    let fixture = Fixture::new();
+    let first = visit(&fixture.store, "ada@example.com");
+    assert_eq!(visit(&fixture.store, " Ada@Example.com"), first);
+    assert_eq!(fixture.store.people().len(), 1);
+}
+
+#[test]
+fn the_network_cannot_open_an_account_with_a_password() {
+    let (fixture, _token) = Fixture::with_ada();
+    let refused = visit(&fixture.store, "ada").unwrap_err();
+    assert_eq!(refused, AccountError::HasPassword(String::from("Ada")));
+}
+
+#[test]
+fn a_person_from_the_network_has_no_password() {
+    let fixture = Fixture::new();
+    drop(visit(&fixture.store, "ada"));
+    let signed_in = fixture.store.sign_in("ada", "", HOME);
+    assert_eq!(signed_in.unwrap_err(), AccountError::WrongPassword);
+    let changed = fixture.store.set_password("ada", PASSWORD);
+    assert_eq!(changed.unwrap_err(), AccountError::NoPassword);
+}
+
+#[test]
+fn a_person_is_not_added_when_the_vault_cannot_be_made() {
+    let fixture = Fixture::new();
+    let broken = AccountError::NotSaved(String::from("full"));
+    let visit = fixture.store.from_network("ada", &|_| {
+        Err(AccountError::NotSaved(String::from("full")))
+    });
+    assert_eq!(visit.unwrap_err(), broken);
+    assert!(fixture.store.people().is_empty());
 }

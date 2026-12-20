@@ -4,6 +4,8 @@ pub struct AccountName;
 
 impl AccountName {
     const MOST_LETTERS: usize = 32;
+    const MOST_NETWORK_LETTERS: usize = 120;
+    const IN_ADDRESSES: [char; 3] = ['@', '+', '\''];
     const BETWEEN: [char; 4] = [' ', '.', '-', '_'];
     const DEVICE_NAMES: [&'static str; 4] = ["con", "prn", "aux", "nul"];
     const NUMBERED_DEVICES: [&'static str; 2] = ["com", "lpt"];
@@ -16,6 +18,13 @@ impl AccountName {
             .ok_or(AccountError::BadName)
     }
 
+    pub fn check_network(text: &str) -> Result<String, AccountError> {
+        let name = text.trim();
+        Self::fits_network(name)
+            .then(|| name.to_string())
+            .ok_or_else(|| AccountError::BadNetworkName(name.to_string()))
+    }
+
     pub fn same(first: &str, second: &str) -> bool {
         Self::key(first) == Self::key(second)
     }
@@ -25,9 +34,17 @@ impl AccountName {
     }
 
     fn fits(name: &str) -> bool {
+        name.chars().all(Self::allowed) && Self::is_folder_name(name, Self::MOST_LETTERS)
+    }
+
+    fn fits_network(name: &str) -> bool {
+        name.chars().all(Self::allowed_from_network)
+            && Self::is_folder_name(name, Self::MOST_NETWORK_LETTERS)
+    }
+
+    fn is_folder_name(name: &str, most: usize) -> bool {
         [
-            (1..=Self::MOST_LETTERS).contains(&name.chars().count()),
-            name.chars().all(Self::allowed),
+            (1..=most).contains(&name.chars().count()),
             name.starts_with(char::is_alphanumeric),
             name.ends_with(char::is_alphanumeric),
             !Self::is_device(name),
@@ -38,6 +55,10 @@ impl AccountName {
 
     fn allowed(letter: char) -> bool {
         letter.is_alphanumeric() || Self::BETWEEN.contains(&letter)
+    }
+
+    fn allowed_from_network(letter: char) -> bool {
+        Self::allowed(letter) || Self::IN_ADDRESSES.contains(&letter)
     }
 
     fn is_device(name: &str) -> bool {

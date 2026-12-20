@@ -170,6 +170,12 @@ export default class BrowseServiceTest {
     Assert.equals('notes.txt', browse.selected.name)
   }
 
+  async testOpenRecentFileSelectsItInItsPlace() {
+    const browse = await this.opened()
+    await browse.openRecent(null, { id: 'a1/notes.txt', drive: 'a1', place: 'Shared', folder: '', name: 'notes.txt', whereText: 'Shared', changedText: '' })
+    Assert.equals('Shared notes.txt', `${browse.driveName} ${browse.selected.name}`)
+  }
+
   async testOpenFoundFolderGoesInside() {
     const browse = await this.opened()
     await browse.openFound(null, '', 'Photos', true)

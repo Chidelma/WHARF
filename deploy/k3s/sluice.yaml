@@ -17,6 +17,9 @@ data:
       "hosts": ["sluice.home.example"],
       "admin_from": ["192.168.1.20"]
     }
+# To let a sign-in proxy name the people, add this to server.json. Put the
+# address of the proxy there: a whole pod network trusts every pod in it.
+#   "people_from": { "header": "Remote-User", "proxies": ["PROXY_ADDRESS"] }
 ---
 apiVersion: v1
 kind: Secret

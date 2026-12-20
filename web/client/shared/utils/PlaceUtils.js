@@ -10,10 +10,10 @@ export class PlaceUtils {
   /**
    * @param {string} from
    * @param {string} to
-   * @returns {boolean}
+   * @returns {number}
    */
-  static crosses(from, to) {
-    return PlaceUtils.isBucket(from) !== PlaceUtils.isBucket(to)
+  static bucketsIn(from, to) {
+    return [from, to].filter(PlaceUtils.isBucket).length
   }
 
   /**

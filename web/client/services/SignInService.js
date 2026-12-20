@@ -4,6 +4,7 @@ import { ReplyUtils } from '/shared/utils/ReplyUtils.js'
 @Service
 export default class SignInService {
   static _HOME = '/'
+  static _CLOSED = 'New vaults cannot be made yet. Ask the person who runs this server'
   static _DIFFERENT = 'The two passwords are not the same.'
 
   /** @type {SessionClient} */
@@ -14,6 +15,7 @@ export default class SignInService {
   documentTitle
   joining = false
   vaultsReady = false
+  closed = ''
   busy = false
   notice = ''
   /** @type {SignInForm} */
@@ -22,7 +24,9 @@ export default class SignInService {
   @OnStart
   async initialize() {
     this.documentTitle.set("Sign in - Sluice")
-    this.vaultsReady = this._readyOf(await this.sessionClient.getSession())
+    const session = await this.sessionClient.getSession()
+    this.vaultsReady = this._readyOf(session)
+    this.closed = this._problemOf(session)
   }
 
   /**
@@ -84,6 +88,14 @@ export default class SignInService {
    */
   _readyOf(session) {
     return session?.vaults_ready === true
+  }
+
+  /**
+   * @param {SessionView | void} session
+   * @returns {string}
+   */
+  _problemOf(session) {
+    return ReplyUtils.sentence(session?.problem || SignInService._CLOSED)
   }
 
   /** @returns {SignInForm} */

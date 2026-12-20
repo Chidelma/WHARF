@@ -1,7 +1,7 @@
 use std::env;
 use std::net::IpAddr;
 use std::net::SocketAddr;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -16,7 +16,8 @@ use tokio::signal;
 
 use crate::{
     AddressRule, BucketBoard, CommandLine, ConfigFile, DriveCatalog, MirrorHost, PeopleBoard,
-    S3App, ServerError, ServerOptions, ServerState, StopSignal, VolumeSource, WebApp,
+    PeoplePlaces, S3App, ServerConfig, ServerError, ServerOptions, ServerState, StopSignal,
+    VolumeSource, WebApp,
 };
 
 pub struct ServerProgram;
@@ -44,7 +45,7 @@ impl ServerProgram {
             config.connected_buckets.clone(),
             aws.clone(),
         );
-        let people = Self::open_people(&config_path, config.vaults_folder.clone())?;
+        let people = Self::open_people(&config_path, &config)?;
         let catalog = DriveCatalog::new(config)
             .with_file(config_path.clone())
             .with_people(people);
@@ -55,14 +56,15 @@ impl ServerProgram {
         runtime.block_on(Self::serve_web(options, state, stop))
     }
 
-    fn open_people(
-        config_path: &Path,
-        folder: Option<PathBuf>,
-    ) -> Result<PeopleBoard, ServerError> {
+    fn open_people(config_path: &Path, config: &ServerConfig) -> Result<PeopleBoard, ServerError> {
         let path = config_path.with_file_name(Self::ACCOUNTS);
         let accounts = AccountStore::open(path.clone())
             .map_err(|source| ServerError::ConfigRead { path, source })?;
-        Ok(PeopleBoard::new(accounts, folder))
+        let places = PeoplePlaces {
+            vaults: config.vaults_folder.clone(),
+            shared: config.shared_folder.clone(),
+        };
+        Ok(PeopleBoard::new(accounts, places))
     }
 
     fn check_address(address: IpAddr) -> Result<(), ServerError> {

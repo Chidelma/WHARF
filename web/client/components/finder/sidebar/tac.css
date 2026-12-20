@@ -1,12 +1,29 @@
 :scope { display: flex; flex: 1 1 220px; min-height: 0; max-height: 100vh; }
 .finder-sidebar-frame { position: relative; display: flex; flex: 1; min-width: 0; }
-.finder-sidebar { display: block; flex: 1; min-width: 0; box-sizing: border-box; padding: 1rem; background: var(--w-surface-container-low); border-right: 1px solid var(--w-border); overflow-y: auto; overscroll-behavior: contain; }
+.finder-sidebar { display: flex; flex-direction: column; flex: 1; min-width: 0; box-sizing: border-box; padding: 1rem; background: var(--w-surface-container-low); border-right: 1px solid var(--w-border); overflow-y: auto; overscroll-behavior: contain; }
 .finder-brand { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.25rem; }
 .finder-brand h1 { margin: 0; font-size: 1.125rem; }
 .finder-sidebar h2 { margin: 1rem 0 0.25rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--w-text-muted); }
 .finder-sidebar p { margin: 0; font-size: 0.875rem; color: var(--w-text-muted); }
 @media (min-width: 48rem) { .finder-sidebar-off :scope { display: none; } .finder-who :scope { visibility: hidden; } [style*="--finder-sidebar-width"] :scope { flex: 0 0 var(--finder-sidebar-width); } }
 @media (max-width: 47.99rem) { :scope { flex: none; max-height: none; } .finder-resize { display: none; } .finder-on-folder :scope { display: none; } .finder-sidebar { overflow-y: visible; border-right: 0; border-bottom: 1px solid var(--w-border); } }
+.finder-new { position: relative; margin-bottom: 0.75rem; }
+.finder-new-button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0 1.25rem 0 0.875rem; border: 1px solid var(--w-border); border-radius: 14px; background: var(--w-surface); box-shadow: 0 1px 3px rgb(0 0 0 / 18%); color: inherit; font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+.finder-new-button:hover:not(:disabled) { background: var(--w-hover); }
+.finder-new-button:disabled { opacity: 0.5; box-shadow: none; cursor: default; }
+.finder-new-button:focus-visible, .finder-nav-row:focus-visible { outline: 2px solid var(--w-primary); outline-offset: 2px; }
+.finder-new-menu { position: absolute; inset-block-start: calc(100% + 4px); inset-inline: 0; z-index: 20; padding: 0.25rem; border: 1px solid var(--w-border); border-radius: 10px; background: var(--w-surface); box-shadow: 0 10px 30px rgb(0 0 0 / 30%); }
+.finder-nav { display: grid; gap: 0.125rem; margin: 0; padding: 0; list-style: none; }
+.finder-nav-row { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 40px; box-sizing: border-box; padding: 0 0.75rem; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 0.9375rem; text-align: start; cursor: pointer; }
+.finder-nav-row:hover:not(:disabled) { background: var(--w-hover); }
+.finder-nav-row:disabled { opacity: 0.5; cursor: default; }
+.finder-nav-row[aria-current="true"] { background: var(--w-surface-container-high, var(--w-hover)); font-weight: 600; }
+.finder-nav-row[aria-pressed="true"] { background: var(--w-hover); }
+.finder-new-menu .finder-nav-row { border-radius: 6px; }
+.finder-new-button svg, .finder-nav-row svg { display: block; flex: none; width: 20px; height: 20px; fill: currentColor; fill-rule: evenodd; }
+.finder-storage { margin-top: auto; padding: 1.25rem 0.75rem 0; font-size: 0.8125rem; }
+@media (max-width: 47.99rem) { .finder-new { display: none; } }
+@media (pointer: coarse) { .finder-nav-row { min-height: 48px; } }
 .finder-drives { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.75rem; }
 .finder-drive { position: relative; display: flex; flex-direction: column; gap: 0.125rem; }
 .finder-drive [id^="w-storage-meter-label"] { font-weight: 600; font-size: 0.9375rem; overflow-wrap: anywhere; }

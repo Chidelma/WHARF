@@ -3,7 +3,10 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
-use crate::{BrowseError, BucketName, ConnectedBucket, ServerConfig, ServerError, SharedDrive};
+use crate::{
+    BrowseError, BucketName, ConnectedBucket, PeoplePlaces, PeopleSource, ServerConfig,
+    ServerError, SharedDrive,
+};
 
 pub struct ConfigFile;
 
@@ -25,6 +28,10 @@ impl ConfigFile {
             .shared_drives
             .iter()
             .try_for_each(|drive| BucketName::check(&drive.bucket))?;
+        config
+            .people_from
+            .as_ref()
+            .map_or(Ok(()), PeopleSource::check)?;
         Ok(config)
     }
 
@@ -32,9 +39,10 @@ impl ConfigFile {
         Self::change(path, |config| config.connected_buckets = buckets.to_vec())
     }
 
-    pub fn save_vaults(path: &Path, folder: &Path) -> Result<(), BrowseError> {
+    pub fn save_vaults(path: &Path, places: &PeoplePlaces) -> Result<(), BrowseError> {
         Self::change(path, |config| {
-            config.vaults_folder = Some(folder.to_path_buf());
+            config.vaults_folder.clone_from(&places.vaults);
+            config.shared_folder.clone_from(&places.shared);
         })
     }
 

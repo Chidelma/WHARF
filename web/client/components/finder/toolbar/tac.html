@@ -1,9 +1,7 @@
 <header class="finder-toolbar">
   <div class="finder-bar">
-    <logic :if="drive.visitor !== 'person'">
     <button type="button" class="finder-cmd finder-places-button" on:click="shell.openPlaces()"><w-svg-icon path="M3 4h18v16H3zm2 2v12h4V6zm6 0v12h8V6z"></w-svg-icon><span>Places</span></button>
     <button type="button" class="finder-cmd finder-sidebar-button" :aria-label="shell.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'" :title="shell.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'" aria-controls="finder-sidebar" :aria-expanded="shell.sidebarOpen ? 'true' : 'false'" on:click="shell.toggleSidebar()"><w-svg-icon path="M3 4h18v16H3zm2 2v12h4V6zm6 0v12h8V6z"></w-svg-icon></button>
-    </logic>
     <w-icon-btn icon="‹" aria-label="Back" :disabled="!browse.canGoBack" on:click="browse.back()"></w-icon-btn>
     <w-icon-btn icon="›" aria-label="Forward" :disabled="!browse.canGoForward" on:click="browse.forward()"></w-icon-btn>
     <nav class="finder-path" aria-label="Path">

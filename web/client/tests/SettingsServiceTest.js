@@ -1,7 +1,7 @@
 @Test(SettingsTestSetup, {"partition":"tests"})
 export default class SettingsServiceTest {
-  static ADA = { id: 'vault-1', name: 'Ada', admin: false }
-  static REPORT = { vaults_folder: '/Volumes/Music/Vaults', vaults_connected: true, people: [SettingsServiceTest.ADA] }
+  static ADA = { id: 'vault-1', name: 'Ada', admin: false, network: false }
+  static REPORT = { vaults_folder: '/Volumes/Music/Vaults', shared_folder: '/Volumes/Music/Shared', vaults_connected: true, people: [SettingsServiceTest.ADA] }
   static DRIVES = [
     { id: 'a', name: 'Films', path: '/Volumes/Films', shared: true, writable: false },
     { id: 'b', name: 'Photos', path: '/Volumes/Photos', shared: true, writable: true },
@@ -45,7 +45,7 @@ export default class SettingsServiceTest {
 
   async testShowsWhereTheVaultsAre() {
     const page = await this.page()
-    Assert.equals('/Volumes/Music/Vaults true', `${page.vaultsFolder} ${page.vaultsConnected}`)
+    Assert.equals('/Volumes/Music/Vaults /Volumes/Music/Shared true', `${page.vaultsFolder} ${page.sharedFolder} ${page.vaultsConnected}`)
   }
 
   async testOnlyWritableDrivesCanHoldTheVaults() {

@@ -76,7 +76,7 @@ Three kinds of visitor (`Visitor` in `sluice-server`):
 | Visitor | How | Sees |
 |---|---|---|
 | Admin | The server itself (loopback, not through a proxy), an address in `admin_from`, or an admin account | Every drive and bucket, and the settings |
-| Person | Signed in with a name and a password | Their own vault, no sidebar |
+| Person | Signed in with a name and a password, or named by the network's proxy (`people_from`) | My files (their own vault) and Shared |
 | Nobody | Anyone else | The sign-in page |
 
 `VisitorGuard` finds the visitor before each request, and `AccessRule` refuses
@@ -161,6 +161,7 @@ page files only.
 | W21 Virtual disks | Disk images and sparse bundles open like folders, read only (owner's request, 2026-12-19). Done: 12 image endings (dmg, iso, img, raw, cdr, sparseimage, sparsebundle, qcow2, vmdk, vdi, vhd, vhdx) with APFS, HFS+, NTFS, FAT, exFAT, ext4, ISO and UDF; several volumes show as folders; locked disks say so; a path that leads into the parts of a sparse bundle is refused for every change, and a whole bundle still copies, moves, renames and downloads as it is stored; search does not look inside. Not supported: disks that need a second file, old ADC-packed dmg files, ASIF, XFS, Btrfs, ZFS and LVM. |
 | W22 Accounts and vaults | The server itself and `admin_from` stay admin. Everyone else signs in with a name and a password of their own, on any device and any network; the first visit makes the account and its vault, one folder that is all they can see, without the sidebar (owner's request and "Vault made by itself", 2026-12-19). Done: crate `sluice-accounts` (Argon2id, sessions of 30 days, a wait after five wrong passwords); `vaults_folder` in `server.json`; pages `/signin` and `/account`; a person's jobs are their own; nothing about drives, buckets or mirrors reaches a person's page; a request through a proxy is never an admin. |
 | W23 Settings | A Settings view for the admin: where the vaults live, the people, the shared drives and buckets (owner's request, 2026-12-19). Done: page `/settings` with the vaults and the people; API `/api/settings`, admins only; the vaults move only when every vault is already in the new place. Sharing a drive stays on the main page, next to its warnings. The shared types of the page are TypeScript, so they add no bytes to the scripts. |
+| W24 People from the network, My files and Shared | A person on the network visits for the first time and their folder is there; a folder for personal items and one for shared items, kept at the top of a drive but shown like drives; a sidebar like Google Drive, OneDrive, Dropbox and iCloud (owner's requests, 2026-12-19 and 2026-12-20). Done: `people_from` in `server.json` (a header from a listed proxy, any VPN or sign-in service); **Settings** makes `Vaults` and `Shared` on the chosen drive; copy and move between two places; the sidebar has New, My files, Shared, Recent, Trash and the storage, and admins keep the drives and buckets below; `/api/recent`. Later, if asked for: a storage limit per person, sharing with chosen people, starred files, and opening a vault as a network drive. |
 
 Not in the first version: storage spread over several disks, object
 versions, policy files, `bucket.host` addresses, mounting new network

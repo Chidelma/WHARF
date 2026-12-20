@@ -3,7 +3,7 @@
   <h1>{signIn.joining ? 'Make your vault' : 'Sign in to Sluice'}</h1>
 </div>
 <logic :if="signIn.joining">
-  <p class="gate-note">A vault is your own folder on this server. Other people cannot open it. The person who runs the server can.</p>
+  <p class="gate-note">A vault is your own folder on this server. Other people cannot open it. The person who runs the server can. You also get a Shared folder that everyone can read and change.</p>
   <form class="gate-form" on:submit.prevent="signIn.join()">
     <label class="gate-field"><span>Name</span>
       <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required :value="signIn.form.name" on:input="signIn.typeField('name')" />
@@ -40,6 +40,6 @@
     <p class="gate-other">Are you new here? <button type="button" class="gate-link" on:click="signIn.choose(true)">Make your vault</button></p>
   </logic>
   <logic else>
-    <p class="gate-other">New vaults cannot be made yet. Ask the person who runs this server.</p>
+    <p class="gate-other">{signIn.closed}</p>
   </logic>
 </logic>

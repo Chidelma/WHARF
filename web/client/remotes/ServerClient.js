@@ -94,6 +94,10 @@ export default class ServerClient {
   @PostRequest("/api/drives/{drive}/transfer")
   async transfer(@PathVariable("drive") drive, @RequestBody body) {}
 
+  /** @returns {Promise<RecentFile[] | void>} */
+  @GetRequest("/api/recent")
+  async getRecent() {}
+
   /** @returns {Promise<BucketView[] | void>} */
   @GetRequest("/api/buckets")
   async getBuckets() {}
