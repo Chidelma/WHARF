@@ -232,17 +232,14 @@ room.
 
 ### Limits
 
-In **Settings** an admin sets the **largest file** and the **space per person
-on each drive**. An empty field means no limit.
+In **Settings** an admin sets the **largest file** that a person may upload.
+An empty field means no limit. A person sees how full the drive is.
 
-- Everything in a person's folder counts, also the files that others add to a
-  folder they share, uploads that were not finished, and the Trash. **Empty the
-  Trash…** makes room at once. It also removes unfinished uploads that are more
-  than a day old.
 - A new limit stops new files only. Files that are there already stay, also
-  when they are over the limit.
-- The limits do not count for admins in **All files** and for files that are
-  put on the drive in another way. Each app has its own limits (see **Apps**).
+  when they are bigger.
+- The limit does not count for admins in **All files** and for files that are
+  put on the drive in another way. Each app has its own limits (see **Apps and
+  security groups**).
 
 **Behind a proxy.** A request that comes through a proxy on the server, such
 as `tailscale serve`, nginx or a K3s ingress, is never taken for the server
@@ -438,27 +435,37 @@ Notes:
 - The mirror uses the bucket's AWS profile. Mirror state lives in
   `server-mirrors/` next to `server.json`.
 
-## Apps
+## Apps and security groups
 
 An app keeps its files on one of your network drives with any S3 SDK, as it
-would in a cloud bucket. Each app has its own key and its own folder. It never
-sees the files of people, of other apps or the rest of the drive. Without a
-key, the S3 port (9000) answers nothing.
+would in a cloud bucket. Each app has one **security group**, named after the
+app. The group holds the folder of the app, its key, the addresses it may come
+from and its limits. The app never sees the files of people, of other apps or
+the rest of the drive. Without a key, the S3 port (9000) answers nothing.
 
 To add an app:
 
-1. Open **Settings** as an admin and press **Add an app…** under **Apps**.
-2. Give it a name (3 to 32 small letters, numbers or dashes) and choose a
-   drive that Sluice can change. The drive does not have to be open for people.
-   Drives that are closed for people come first in the list.
-3. Copy the endpoint, the bucket, the access key and the secret key into the
+1. Open **Settings** as an admin and press **Add a security group…** under
+   **Security groups**.
+2. Give it the name of the app (3 to 32 small letters, numbers or dashes) and
+   choose a drive that Sluice can change. The drive does not have to be open
+   for people. Drives that are closed for people come first in the list.
+3. List the addresses that the app may come from, one on each line: an
+   address such as `192.168.1.20` or a network such as `10.42.0.0/16` (the pod
+   network of K3s). A request from any other address is refused, also with the
+   right key, and **Settings** shows the last refused address, so you can add
+   it. Without an address, every request is refused.
+4. Copy the endpoint, the bucket, the access key and the secret key into the
    app. The secret key is shown only once.
+
+Sluice uses the address that the connection comes from. A proxy header such as
+`X-Forwarded-For` does not change it.
 
 The files are in the folder `Apps/<name>` on that drive. The app sees the
 folder as one bucket with its own name. Admins see it under **Apps** in
-**All files**. In **Settings** an admin can also set the largest file and the
-space of an app, give it a new key (the old one stops at once), or remove it.
-Removing an app keeps its files.
+**All files**. In **Settings** an admin can also change the addresses, set the
+largest file and the space of an app, give it a new key (the old one stops at
+once), or remove the group. Removing a group keeps its files.
 
 In the SDK, set the endpoint, any region, and **path-style** addresses:
 
@@ -523,6 +530,48 @@ How a folder differs from a cloud bucket:
 - Writes with a condition (`If-Match`, `If-None-Match`) answer
   `NotImplemented`, and so do ACLs, versions, object lock, bucket settings and
   keys for encryption. Sluice keeps no tags: a tag request gets an empty list.
+
+## The command line
+
+The program `sluice` changes the same settings as the **Settings** page, for
+scripts and AI agents. It is in the container image next to `sluice-server`.
+
+```sh
+sluice drives share ATLAS
+sluice drives close ATLAS
+sluice groups create photo-app --drive ATLAS --allow 10.42.0.0/16 --space 50GB --key-file photo-app.env
+sluice groups list
+sluice limits --file-size 5GB
+sluice network set --header Tailscale-User-Login --from 127.0.0.1
+sluice show > settings.json
+sluice apply settings.json --keys ./keys
+```
+
+- Every command can run twice: the second run changes nothing. `--dry-run`
+  shows what would change. `--json` answers in JSON. `sluice --help` lists the
+  exit codes.
+- The key of a new group goes to the file of `--key-file` (only you can read
+  it), as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`,
+  `AWS_ENDPOINT_URL_S3` and `SLUICE_BUCKET`. Without the option it is shown
+  once.
+- `apply` reads a settings file with `drives`, `limits`, `network` and
+  `groups`, such as the one `show` prints. It never removes anything, and
+  `show` prints no secret.
+
+**Who may change Sluice.** When it starts, Sluice writes its own key into the
+file `admin.key` next to `server.json`, which only the user that runs Sluice
+can read. The command line sends this key:
+
+```sh
+sluice --admin-key-file /config/admin.key groups list
+```
+
+So whoever can log in to the computer as that user, or as root, can change
+Sluice, and nobody else needs a key. Programs in other containers and pods
+cannot read the file. In the container image `SLUICE_KEY_FILE` already names
+it, so `kubectl exec deploy/sluice -- sluice groups list` works. Without the
+key, the command line is an admin only where the web page is: on the server
+itself while there is no admin account, or from an address in `admin_from`.
 
 ## Principles
 

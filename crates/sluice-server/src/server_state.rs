@@ -5,16 +5,15 @@ use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 
-use sluice_accounts::KeyStore;
 use sluice_s3::AwsFiles;
 use sluice_volumes::Volume;
 
 use crate::{
     AppBoard, ArchivePlace, ArchiveRoutes, BlockingWork, BrowseError, BucketBoard, BucketRoutes,
     ContainerLibrary, DriveCatalog, DriveFolder, DriveKey, DriveView, FolderEvents, FolderQuery,
-    FolderReader, FolderView, JobBoard, MirrorHost, MirrorView, PeopleDrive, PeopleLimits,
-    PeopleReport, PeopleSetup, PlaceList, Places, ShareMark, SpaceBook, SpaceRule, Spot, VisitBook,
-    Visitor, VolumeSource,
+    FolderReader, FolderView, JobBoard, MachineKey, MirrorHost, MirrorView, PeopleDrive,
+    PeopleReport, PeopleSetup, PlaceList, Places, ShareMark, SpaceBook, SpaceLimits, SpaceRule,
+    Spot, VisitBook, Visitor, VolumeSource,
 };
 
 pub struct ServerState {
@@ -26,7 +25,7 @@ pub struct ServerState {
     archives: Arc<ContainerLibrary>,
     space: Arc<SpaceBook>,
     apps: AppBoard,
-    keys: KeyStore,
+    machine_key: MachineKey,
     visits: VisitBook,
 }
 
@@ -41,7 +40,7 @@ impl ServerState {
             archives: Arc::new(ContainerLibrary::default()),
             space: Arc::default(),
             apps: AppBoard::default(),
-            keys: KeyStore::default(),
+            machine_key: MachineKey::default(),
             visits: VisitBook::default(),
         }
     }
@@ -50,16 +49,19 @@ impl ServerState {
         Self { apps, ..self }
     }
 
-    pub fn with_keys(self, keys: KeyStore) -> Self {
-        Self { keys, ..self }
+    pub fn with_machine_key(self, machine_key: MachineKey) -> Self {
+        Self {
+            machine_key,
+            ..self
+        }
     }
 
     pub fn visits(&self) -> &VisitBook {
         &self.visits
     }
 
-    pub fn keys(&self) -> &KeyStore {
-        &self.keys
+    pub fn machine_key(&self) -> &MachineKey {
+        &self.machine_key
     }
 
     pub fn apps(&self) -> &AppBoard {
@@ -156,10 +158,13 @@ impl ServerState {
     }
 
     pub fn space_rule(&self) -> SpaceRule {
-        self.space_rule_of(self.catalog.limits())
+        self.space_rule_of(SpaceLimits {
+            file_bytes: self.catalog.limits().file_bytes,
+            space_bytes: None,
+        })
     }
 
-    pub fn space_rule_of(&self, limits: PeopleLimits) -> SpaceRule {
+    pub fn space_rule_of(&self, limits: SpaceLimits) -> SpaceRule {
         SpaceRule::new(limits, Arc::clone(&self.space))
     }
 

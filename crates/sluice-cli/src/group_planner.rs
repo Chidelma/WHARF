@@ -1,46 +1,158 @@
 use serde_json::json;
+use sluice_accounts::AppName;
 
-use crate::{AddressList, AppReport, CliError, Plan, Rule, ServerLink, Step, WantedGroup};
+use crate::{
+    AddressList, App, AppReport, CliError, Drive, DrivePlanner, LimitsArgs, Plan, ServerLink, Size,
+    Step, WantedGroup,
+};
 
 pub struct GroupPlanner<'a> {
     report: &'a AppReport,
+    drives: Vec<Drive>,
 }
 
 impl<'a> GroupPlanner<'a> {
+    pub const PATH: &'static str = "/api/settings/apps";
+    const NOBODY: &'static str = "no address yet, so every request is refused";
+
     pub fn new(report: &'a AppReport) -> Self {
-        Self { report }
+        Self {
+            report,
+            drives: report.drives.clone(),
+        }
+    }
+
+    pub fn expecting(self, drives: Vec<Drive>) -> Self {
+        Self { drives, ..self }
     }
 
     pub fn set(&self, wanted: &WantedGroup) -> Result<Plan, CliError> {
-        let port = wanted.port.unwrap_or(self.report.port);
-        let allowed = AddressList::checked(&wanted.allow)?;
-        let says = format!(
-            "Security group {}: allow {} to port {port}",
-            wanted.name,
-            allowed.join(", ")
-        );
-        let rules: Vec<Rule> = allowed
-            .into_iter()
-            .map(|from| Rule { from, port })
-            .collect();
-        let known = self.report.group(&wanted.name);
-        let same = known.is_some_and(|group| group.rules == rules);
-        Ok(Plan::when(!same, || {
-            Step::save(Self::path(&wanted.name), json!({ "rules": rules }), says)
-        }))
+        let allow = AddressList::checked(&wanted.allow)?;
+        match self.report.app(&wanted.name) {
+            Some(app) => self.change(app, wanted, allow),
+            None => self.add(wanted, allow),
+        }
+    }
+
+    pub fn set_limits(&self, name: &str, wanted: &LimitsArgs) -> Result<Plan, CliError> {
+        self.app(name).map(|app| Self::limits(app, wanted))
+    }
+
+    pub fn new_key(&self, name: &str) -> Result<Plan, CliError> {
+        let app = self.app(name)?;
+        Ok(Plan::of(Step::make_key(
+            Self::path(&app.name, "/key"),
+            json!({}),
+            format!("Make a new key for {name}. The old key stops working"),
+        )))
     }
 
     pub fn remove(&self, name: &str) -> Plan {
-        match self.report.group(name) {
+        match self.report.app(name) {
             Some(_) => Plan::of(Step::remove(
-                Self::path(name),
-                format!("Remove the security group {name}"),
+                Self::path(name, ""),
+                format!("Remove the security group {name}. Its files stay"),
             )),
             None => Plan::note(format!("There is no security group {name}.")),
         }
     }
 
-    fn path(name: &str) -> String {
-        format!("/api/settings/groups/{}", ServerLink::part(name))
+    fn add(&self, wanted: &WantedGroup, allow: Vec<String>) -> Result<Plan, CliError> {
+        let name =
+            AppName::check(&wanted.name).map_err(|error| CliError::BadInput(error.to_string()))?;
+        let drive = DrivePlanner::find(&self.drives, &wanted.drive)?;
+        let says = format!(
+            "Make the security group {name} on the drive {}: allow {}",
+            drive.name,
+            Self::shown(&allow)
+        );
+        let body = json!({ "name": name, "drive": drive.id, "allow": allow });
+        let fresh = App {
+            name,
+            drive: drive.id.clone(),
+            drive_name: drive.name.clone(),
+            allow,
+            refused: None,
+            file_bytes: None,
+            space_bytes: None,
+        };
+        let step = Step::make_key(String::from(Self::PATH), body, says);
+        Ok(Plan::of(step).and(Self::limits(&fresh, &Self::limits_of(wanted))))
+    }
+
+    fn change(
+        &self,
+        app: &App,
+        wanted: &WantedGroup,
+        allow: Vec<String>,
+    ) -> Result<Plan, CliError> {
+        self.check_drive(app, wanted)?;
+        Ok(Self::addresses(app, allow).and(Self::limits(app, &Self::limits_of(wanted))))
+    }
+
+    fn check_drive(&self, app: &App, wanted: &WantedGroup) -> Result<(), CliError> {
+        let found = DrivePlanner::find(&self.drives, &wanted.drive);
+        let same = found.is_ok_and(|drive| drive.id == app.drive);
+        (same || app.drive_name == wanted.drive)
+            .then_some(())
+            .ok_or_else(|| {
+                CliError::Refused(format!(
+                    "the security group {} is on the drive {}, and a group cannot move to another drive",
+                    app.name, app.drive_name
+                ))
+            })
+    }
+
+    fn limits_of(wanted: &WantedGroup) -> LimitsArgs {
+        LimitsArgs {
+            file_size: wanted.file_size,
+            space: wanted.space,
+        }
+    }
+
+    fn addresses(app: &App, allow: Vec<String>) -> Plan {
+        let mut now = app.allow.clone();
+        let mut next = allow;
+        now.sort();
+        next.sort();
+        next.dedup();
+        Plan::when(now != next, || {
+            let says = format!("Security group {}: allow {}", app.name, Self::shown(&next));
+            Step::save(
+                Self::path(&app.name, "/allow"),
+                json!({ "allow": next }),
+                says,
+            )
+        })
+    }
+
+    fn shown(allow: &[String]) -> String {
+        match allow.is_empty() {
+            true => String::from(Self::NOBODY),
+            false => allow.join(", "),
+        }
+    }
+
+    fn limits(app: &App, wanted: &LimitsArgs) -> Plan {
+        let file = wanted.file_size.unwrap_or(Size(app.file_bytes));
+        let space = wanted.space.unwrap_or(Size(app.space_bytes));
+        let same = (file.0, space.0) == (app.file_bytes, app.space_bytes);
+        Plan::when(!same, || {
+            Step::save(
+                Self::path(&app.name, "/limits"),
+                json!({ "file_bytes": file.0, "space_bytes": space.0 }),
+                format!("Limits of {}: largest file {file}, space {space}", app.name),
+            )
+        })
+    }
+
+    fn app(&self, name: &str) -> Result<&App, CliError> {
+        self.report
+            .app(name)
+            .ok_or_else(|| CliError::NotFound(format!("there is no security group \"{name}\"")))
+    }
+
+    fn path(name: &str, ending: &str) -> String {
+        format!("{}/{}{ending}", Self::PATH, ServerLink::part(name))
     }
 }

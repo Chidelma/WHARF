@@ -110,13 +110,6 @@ export default class ServerClient {
 
   /**
    * @param {string} drive
-   * @returns {Promise<SpaceView | void>}
-   */
-  @GetRequest("/api/drives/{drive}/space")
-  async getSpace(@PathVariable("drive") drive) {}
-
-  /**
-   * @param {string} drive
    * @param {string} path
    * @returns {Promise<SharingView | void>}
    */

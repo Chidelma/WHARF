@@ -41,8 +41,8 @@ Docker or K3s, behind your VPN or on your private network.
 - Share a file or a folder with everyone on the drive or with chosen people, as
   **Can view** or **Can edit**. The item stays in the owner's My files, and
   what others delete goes to the owner's Trash.
-- Two limits, set in **Settings**: the largest file, and the space per person
-  on each drive. The Trash of My files can be emptied to make room.
+- A limit for people, set in **Settings**: the largest file that a person may
+  upload.
 - A new person chooses a name and a password on the first visit, and uses them
   on every device.
 - Or your network names the person: with `people_from`, a proxy such as
@@ -54,16 +54,33 @@ Docker or K3s, behind your VPN or on your private network.
 - **Settings** opens and closes drives for people, sets the limits, makes a
   person an admin, gives a new password, or removes a person.
 
-### Apps
+### Apps and security groups
 
-- An admin adds an app in **Settings**. The app gets its own folder on the
-  chosen drive, which it sees as one S3 bucket, and its own key. It sees nothing
-  else.
-- Every request to the S3 port (9000) must be signed with the key of an app.
+- An admin adds a **security group** for each app in **Settings**. The app gets
+  its own folder on the chosen drive, which it sees as one S3 bucket, and its
+  own key. It sees nothing else.
+- The group lists the addresses that the app may come from. A request from
+  another address is refused, also with the right key, and **Settings** shows
+  the last refused address.
+- Every request to the S3 port (9000) must be signed with the key of the app.
   Signed links work for up to 7 days.
-- Each app has its own limits: the largest file and the space. An admin can give
-  it a new key or remove it; its files stay.
+- Each group has its own limits: the largest file and the space. An admin can
+  change its addresses, give it a new key or remove it; its files stay.
 - Checked with the AWS CLI, the AWS SDK for Rust and rclone.
+
+### Command line
+
+- The program `sluice` changes drives, people, limits, the network setting and
+  security groups, for scripts and AI agents. `show` prints all settings
+  without secrets, and `apply` sets what a settings file names. Every command
+  can run twice, and `--dry-run` shows what would change.
+- Sluice writes its own key into `admin.key` next to `server.json`, for the
+  user that runs Sluice only. Whoever can log in to the computer as that user
+  can change Sluice with the command line; programs in containers and pods
+  cannot.
+- The network setting (`people_from`) can be changed while Sluice runs, and
+  `sluice network show` lists the headers of the last visit through a proxy,
+  without their secrets.
 
 ### Buckets and mirrors
 

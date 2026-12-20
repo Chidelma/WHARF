@@ -242,13 +242,13 @@ clash when something new is there. An item that leaves a shared folder, or
 that moves to another drive, is copied, and the original goes to the Trash
 where it was. So nothing is lost that somebody adds during a long copy.
 
-`SpaceRule` checks the limits before an upload or a copy starts, and refuses
-with `413` (file too large) or `507` (no room). `SpaceBook` counts the owner's
-folder, Trash included, and remembers the total for at most 5 minutes, only in
+`SpaceRule` checks the limits (`SpaceLimits`) before an upload or a copy
+starts, and refuses with `413` (file too large) or `507` (no room). For people
+only the largest file counts. For apps the space counts too: `SpaceBook` counts
+the folder of the app and remembers the total for at most 5 minutes, only in
 memory. It holds the room of each running upload, so two uploads at the same
 time cannot pass the limit together. After an upload that failed, it counts
-again. An upload goes on as its own task, so it is also counted when the
-browser goes away.
+again.
 
 Apps (W28) reach only the S3 port. `AppGuard` runs before every S3 route: it
 reads the signature (`SignatureClaim`, from the header or from a signed link),
@@ -261,7 +261,19 @@ result is an `AppPlace`: the bucket name, the folder `Apps/<name>`, and the
 room of the app (`AppRoom`, the same `SpaceRule` as for people). The S3 routes
 know nothing else, so no route can reach the rest of the drive. The secret keys
 must be readable to check a signature, so `apps.json` holds them as text, in a
-file for the user of Sluice only (owner's choice, 2026-12-20).
+file for the user of Sluice only (owner's choice, 2026-12-20). Each app is one
+security group (W29, merged into one in W31): `App::admits` checks the address
+of the connection against the group's list before the signature is checked,
+and `AppBoard` keeps the last refused address of each app in memory.
+
+The command line `sluice` (W30, crate `sluice-cli`) talks to the same
+`/api/settings/...` routes as the web page. It plans every change first
+(`Plan`, `Step`), so a second run changes nothing and `--dry-run` only prints.
+`MachineKey` makes `admin.key` next to `server.json` once, with mode 0600, and
+keeps only the SHA-256 of the key; `Caller` makes a request with this key in
+`Authorization: Bearer` an admin. There are no other admin keys (owner's
+decision, 2026-12-20: whoever can use the computer as the user of Sluice may
+change Sluice).
 
 A sparse bundle per person was looked at and not used:
 only macOS can write one, one damaged part can lose every file of a person,

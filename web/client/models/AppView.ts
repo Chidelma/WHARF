@@ -5,7 +5,7 @@ export interface AppView {
   connected: boolean
   writable: boolean
   access_key: string
-  groups: string[]
+  allow: string[]
   refused?: AppRefusal | null
   file_bytes?: number | null
   space_bytes?: number | null

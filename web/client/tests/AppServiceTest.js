@@ -1,8 +1,7 @@
 @Test(AppTestSetup, {"partition":"tests"})
 export default class AppServiceTest {
-  static PHOTOS = { name: 'photos', drive_name: 'Files', connected: true, writable: true, access_key: 'SL1', groups: ['pods'], file_bytes: 2500000000 }
-  static GROUPS = [{ name: 'nas', rules: [{ from: '192.168.1.5/32', port: 9000 }, { from: 'fd00::1/128', port: 9000 }], apps: [] }, { name: 'pods', rules: [{ from: '10.42.0.0/16', port: 9000 }], apps: ['photos'] }]
-  static REPORT = { address: 'http://127.0.0.1:9000', port: 9000, groups: AppServiceTest.GROUPS, guarded: true, drives: [{ id: 'd1', name: 'Files' }], apps: [AppServiceTest.PHOTOS] }
+  static PHOTOS = { name: 'photos', drive_name: 'Files', connected: true, writable: true, access_key: 'SL1', allow: ['192.168.1.5/32', 'fd00::1/128', '10.42.0.0/16'], file_bytes: 2500000000 }
+  static REPORT = { address: 'http://127.0.0.1:9000', port: 9000, guarded: true, drives: [{ id: 'd1', name: 'Files' }], apps: [AppServiceTest.PHOTOS] }
   static KEY = { name: 'photos', access_key: 'SL2', secret_key: 'secret' }
 
   /** @type {AppClient} */
@@ -20,7 +19,7 @@ export default class AppServiceTest {
       this.calls.push(`${kind} ${JSON.stringify(args)}`)
       return answer ? answer() : usual
     }
-    this.appClient = { getReport: async () => report, add: call('add', AppServiceTest.KEY), renewKey: call('key', AppServiceTest.KEY), setLimits: call('limits', report), setGroups: call('groups', report), saveGroup: call('saveGroup', report), removeGroup: call('removeGroup', { ...report, groups: [] }), remove: call('remove', { ...report, apps: [] }) }
+    this.appClient = { getReport: async () => report, add: call('add', AppServiceTest.KEY), renewKey: call('key', AppServiceTest.KEY), setLimits: call('limits', report), setAllow: call('allow', report), remove: call('remove', { ...report, apps: [] }) }
     const page = this.construct(AppService)
     await page.initialize()
     return page
@@ -76,8 +75,9 @@ export default class AppServiceTest {
     const page = await this.page()
     page.ask(null, 'add', '')
     page.type({ target: { value: ' photos ' } }, 'name')
+    page.type({ target: { value: '10.0.0.1\n10.1.0.0/16, ' } }, 'addresses')
     await page.add(null)
-    Assert.equals('add [{"name":"photos","drive":"d1","groups":[]}] secret ', `${this.calls.join()} ${page.key.secret_key} ${page.question}`)
+    Assert.equals('add [{"name":"photos","drive":"d1","allow":["10.0.0.1","10.1.0.0/16"]}] secret ', `${this.calls.join()} ${page.key.secret_key} ${page.question}`)
   }
 
   async testHidesTheKey() {
@@ -137,24 +137,14 @@ export default class AppServiceTest {
     Assert.equals(' 0', `${page.question} ${this.calls.length}`)
   }
 
-  async testShowsTheGroups() {
-    const { groupRows } = await this.page()
-    Assert.equals('nas 192.168.1.5, fd00::1 no app pods 10.42.0.0/16 photos', groupRows.map((row) => `${row.name} ${row.addresses} ${row.apps}`).join(' '))
-  }
-
-  async testAGroupWithoutRulesAllowsNoAddress() {
-    const { groupRows } = await this.page(undefined, { ...AppServiceTest.REPORT, groups: [{ name: 'new', rules: [], apps: [] }] })
-    Assert.equals('no address', groupRows[0].addresses)
-  }
-
-  async testShowsTheGroupsOfAnApp() {
+  async testShowsTheAllowedAddresses() {
     const { rows } = await this.page()
-    Assert.equals('Security groups: pods ', `${rows[0].groups} ${rows[0].refused}`)
+    Assert.equals('Allows 192.168.1.5, fd00::1, 10.42.0.0/16 to port 9000 ', `${rows[0].addresses} ${rows[0].refused}`)
   }
 
-  async testAnAppWithoutAGroupIsRefused() {
-    const { rows } = await this.page(undefined, { ...AppServiceTest.REPORT, apps: [{ ...AppServiceTest.PHOTOS, groups: [] }] })
-    Assert.equals(true, rows[0].groups.includes('every request is refused'))
+  async testAGroupWithoutAnAddressIsRefused() {
+    const { rows } = await this.page(undefined, { ...AppServiceTest.REPORT, apps: [{ ...AppServiceTest.PHOTOS, allow: [] }] })
+    Assert.equals(true, rows[0].addresses.includes('every request is refused'))
   }
 
   async testShowsTheRefusedAddress() {
@@ -163,48 +153,22 @@ export default class AppServiceTest {
     Assert.equals(true, rows[0].refused.startsWith('Refused the address 10.1.2.3 at '))
   }
 
-  async testPicksAndDropsGroups() {
-    const page = await this.asked('groups')
-    const before = page.choices.map((choice) => choice.picked).join()
-    page.pick(null, 'nas')
-    page.pick(null, 'pods')
-    Assert.equals('false,true true,false', `${before} ${page.choices.map((choice) => choice.picked).join()}`)
+  async testTheAddressesStartWithTheOldOnes() {
+    const page = await this.asked('addresses')
+    Assert.equals('192.168.1.5\nfd00::1\n10.42.0.0/16', page.form.addresses)
   }
 
-  async testSavesTheGroupsOfAnApp() {
-    const page = await this.asked('groups')
-    page.pick(null, 'nas')
-    await page.saveGroups(null)
-    Assert.equals('groups ["photos",{"groups":["pods","nas"]}] The security groups of photos are saved.', `${this.calls.join()} ${page.saved}`)
+  async testSavesTheAddresses() {
+    const page = await this.asked('addresses')
+    page.type({ target: { value: ' 10.0.0.1\n10.1.0.0/16, ' } }, 'addresses')
+    await page.saveAddresses(null)
+    Assert.equals('allow ["photos",{"allow":["10.0.0.1","10.1.0.0/16"]}] The addresses of photos are saved.', `${this.calls.join()} ${page.saved}`)
   }
 
-  async testChangesAGroup() {
-    const page = await this.page()
-    page.askGroup(null, 'saveGroup', 'nas')
-    const before = page.group.addresses
-    page.typeGroup({ target: { value: ' 10.0.0.1\n10.1.0.0/16, ' } }, 'addresses')
-    await page.saveGroup(null)
-    Assert.equals('192.168.1.5\nfd00::1 saveGroup ["nas",{"rules":[{"from":"10.0.0.1"},{"from":"10.1.0.0/16"}]}] The security group nas is saved. ', `${before} ${this.calls.join()} ${page.groupSaved} ${page.saved}`)
-  }
-
-  async testANewGroupStartsEmpty() {
-    const page = await this.page()
-    page.askGroup(null, 'saveGroup', '')
-    Assert.equals('saveGroup  ', `${page.question} ${page.group.name} ${page.group.addresses}`)
-  }
-
-  async testRemovesAGroup() {
-    const page = await this.page()
-    page.askGroup(null, 'removeGroup', 'nas')
-    await page.removeGroup(null)
-    Assert.equals('removeGroup ["nas"] 0 The security group nas is removed.', `${this.calls.join()} ${page.groupRows.length} ${page.groupSaved}`)
-  }
-
-  async testARefusedGroupShowsTheReason() {
+  async testARefusedAddressShowsTheReason() {
     const page = await this.page(AppServiceTest.refusal)
-    page.askGroup(null, 'removeGroup', 'pods')
-    await page.removeGroup(null)
-    Assert.equals('removeGroup  ', `${page.question} ${page.groupSaved} ${page.saved}`)
-    Assert.equals(true, page.notice !== '')
+    page.ask(null, 'addresses', 'photos')
+    await page.saveAddresses(null)
+    Assert.equals('addresses  true', `${page.question} ${page.saved} ${page.notice !== ''}`)
   }
 }

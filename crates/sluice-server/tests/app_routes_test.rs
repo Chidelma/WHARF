@@ -231,62 +231,63 @@ async fn an_app_on_the_server_is_no_admin_once_there_is_one() {
 }
 
 #[tokio::test]
-async fn a_group_is_saved_and_attached() {
+async fn a_group_is_made_with_its_addresses() {
     let fixture = Fixture::new(DriveAccess::ReadWrite);
-    let rules =
-        json!({ "rules": [{ "from": "10.42.0.0/16" }, { "from": "192.168.1.5", "port": 9000 }] });
-    let (status, _) = fixture
-        .ask(SERVER, "POST", "/api/settings/groups/pods", rules)
-        .await;
+    let body = json!({
+        "name": "photos",
+        "drive": DriveKey::of(fixture.drive.path()),
+        "allow": ["10.42.0.0/16", "192.168.1.5"]
+    });
+    let (status, _) = fixture.ask(SERVER, "POST", APPS, body).await;
     assert_eq!(status, StatusCode::OK);
-    fixture.add("photos").await;
-    let path = format!("{APPS}/photos/groups");
-    let chosen = json!({ "groups": ["pods"] });
-    let (_, report) = fixture.ask(SERVER, "POST", &path, chosen).await;
+    let report = fixture.report().await;
     assert_eq!(report["port"], 9000);
-    assert_eq!(report["apps"][0]["groups"], json!(["pods"]));
-    assert_eq!(report["groups"][0]["apps"], json!(["photos"]));
     assert_eq!(
-        report["groups"][0]["rules"][1],
-        json!({ "from": "192.168.1.5/32", "port": 9000 })
+        report["apps"][0]["allow"],
+        json!(["10.42.0.0/16", "192.168.1.5/32"])
     );
 }
 
 #[tokio::test]
-async fn the_port_of_the_app_is_refused_with_the_reason() {
+async fn new_addresses_replace_the_old_ones() {
     let fixture = Fixture::new(DriveAccess::ReadWrite);
-    let rules = json!({ "rules": [{ "from": "10.42.0.0/16", "port": 3000 }] });
-    let path = "/api/settings/groups/pods";
-    let (status, answer) = fixture.ask(SERVER, "POST", path, rules).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert!(answer["message"].as_str().unwrap().contains("9000"));
-    assert_eq!(fixture.report().await["groups"], json!([]));
+    fixture.add("photos").await;
+    let path = format!("{APPS}/photos/allow");
+    let allow = json!({ "allow": ["192.168.1.0/24"] });
+    let (status, report) = fixture.ask(SERVER, "POST", &path, allow).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(report["apps"][0]["allow"], json!(["192.168.1.0/24"]));
 }
 
 #[tokio::test]
 async fn a_bad_address_is_refused_with_the_reason() {
     let fixture = Fixture::new(DriveAccess::ReadWrite);
-    let rules = json!({ "rules": [{ "from": "my-laptop" }] });
-    let path = "/api/settings/groups/pods";
-    let (status, answer) = fixture.ask(SERVER, "POST", path, rules).await;
+    fixture.add("photos").await;
+    let path = format!("{APPS}/photos/allow");
+    let allow = json!({ "allow": ["my-laptop"] });
+    let (status, answer) = fixture.ask(SERVER, "POST", &path, allow).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(answer["message"].as_str().unwrap().contains("my-laptop"));
+    assert_eq!(fixture.report().await["apps"][0]["allow"], json!([]));
 }
 
 #[tokio::test]
-async fn a_group_is_removed() {
+async fn a_bad_address_makes_no_group() {
     let fixture = Fixture::new(DriveAccess::ReadWrite);
-    let path = "/api/settings/groups/pods";
-    fixture.ask(SERVER, "POST", path, json!({})).await;
-    let (status, report) = fixture.ask(SERVER, "DELETE", path, Value::Null).await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(report["groups"], json!([]));
+    let body =
+        json!({ "name": "photos", "drive": DriveKey::of(fixture.drive.path()), "allow": ["nope"] });
+    let (status, _) = fixture.ask(SERVER, "POST", APPS, body).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(fixture.report().await["apps"], json!([]));
 }
 
 #[tokio::test]
-async fn others_cannot_change_a_group() {
+async fn others_cannot_change_the_addresses() {
     let fixture = Fixture::new(DriveAccess::ReadWrite);
-    let path = "/api/settings/groups/pods";
-    let (status, _) = fixture.ask(PHONE, "POST", path, json!({})).await;
+    fixture.add("photos").await;
+    let path = format!("{APPS}/photos/allow");
+    let (status, _) = fixture
+        .ask(PHONE, "POST", &path, json!({ "allow": [] }))
+        .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }

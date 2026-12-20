@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use crate::{
-    AppKey, AppPlanner, AppReport, CliError, KeyFile, KeyPlace, Outcome, Plan, ServerLink, Step,
+    AppKey, AppReport, CliError, GroupPlanner, KeyFile, KeyPlace, Outcome, Plan, ServerLink, Step,
     StepKind,
 };
 
@@ -73,7 +73,7 @@ impl<'a> Runner<'a> {
     }
 
     fn make_key(&self, step: &Step) -> Result<Value, CliError> {
-        let report: AppReport = self.link.get(AppPlanner::PATH)?;
+        let report: AppReport = self.link.get(GroupPlanner::PATH)?;
         let file = self
             .place
             .path_for(&Self::app_of(step))

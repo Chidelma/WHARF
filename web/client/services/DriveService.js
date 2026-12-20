@@ -32,8 +32,6 @@ export default class DriveService {
   storage = []
   trashId = ''
   trashName = ''
-  /** @type {SpaceView | void} */
-  _space = undefined
   canSignIn = false
   /** @type {DriveView[]} */
   _drives = []
@@ -76,12 +74,6 @@ export default class DriveService {
     this.#openOrExplain(this.#rowsHere()[0])
   }
 
-  /** @param {JobsSettled} settled */
-  @OnEvent
-  async settled(settled) {
-    await this.#loadSpace()
-  }
-
   /**
    * @param {Event | null} event
    * @param {string} id
@@ -120,11 +112,10 @@ export default class DriveService {
 
   /** @param {PlaceShown} shown */
   @OnEvent
-  async placeShown(shown) {
+  placeShown(shown) {
     this.showHelp = false
     const rows = this.rows.filter((row) => row.id === shown.place.drive)
     rows.forEach((row) => this.#follow(row))
-    await this.#loadSpace()
   }
 
   /** @returns {'admin' | 'person'} */
@@ -163,7 +154,6 @@ export default class DriveService {
 
   /** @param {string} drive */
   #choose(drive) {
-    this._space = [undefined, this._space][Number(drive === this.current)]
     this.current = drive
     this.#build()
   }
@@ -179,18 +169,6 @@ export default class DriveService {
    */
   #rowsOn(drive) {
     return this.rows.filter((row) => row.drive === drive)
-  }
-
-  async #loadSpace() {
-    await Promise.all(this.homes.filter(DriveService._isMine).map((row) => this.#askSpace(row.id)))
-    this.#build()
-  }
-
-  /** @param {string} id */
-  async #askSpace(id) {
-    await ReplyUtils.of(async () => {
-      this._space = await this.serverClient.getSpace(id)
-    })
   }
 
   #greetAdmin() {
@@ -296,19 +274,8 @@ export default class DriveService {
 
   /** @returns {StorageRow[]} */
   #storageOf() {
-    const own = this.#ownStorage(this._space)
     const whole = this.#rowsHere().map((row) => ({ usedBytes: row.usedBytes, totalBytes: row.totalBytes, text: row.spaceText }))
-    return [...own, ...whole].filter((row) => row.totalBytes > 0).slice(0, 1)
-  }
-
-  /**
-   * @param {SpaceView | void} space
-   * @returns {StorageRow[]}
-   */
-  #ownStorage(space) {
-    const limit = this.#bytesOf(space?.person_bytes)
-    const used = this.#bytesOf(space?.used_bytes)
-    return [{ usedBytes: Math.min(used, limit), totalBytes: limit, text: `${SizeUtils.of(used)} of ${SizeUtils.of(limit)} used` }]
+    return whole.filter((row) => row.totalBytes > 0).slice(0, 1)
   }
 
   /**

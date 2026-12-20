@@ -256,9 +256,8 @@ export default class DriveServiceTest {
 
   static MUSIC = { ...DriveServiceTest.VAULT, id: 'mine-c3', drive: 'c3', drive_name: 'Music' }
 
-  async person(space) {
+  async person() {
     const service = await this.greeted([DriveServiceTest.VAULT, DriveServiceTest.COMMON, DriveServiceTest.MUSIC])
-    this.serverClient.getSpace = async () => space
     service.serverClient = this.serverClient
     return service
   }
@@ -313,15 +312,8 @@ export default class DriveServiceTest {
     Assert.equals('a1', service.trashId)
   }
 
-  async testALimitShowsTheRoomThatIsUsed() {
-    const service = await this.person({ used_bytes: 2000000, person_bytes: 8000000, file_bytes: null })
-    await service.settled({ finished: 1 })
-    Assert.equals('2.0 MB of 8.0 MB used', service.storage[0].text)
-  }
-
-  async testWithoutALimitTheRoomOfTheDriveShows() {
-    const service = await this.person({ used_bytes: 2000000, person_bytes: null, file_bytes: null })
-    await service.settled({ finished: 1 })
+  async testThePlacesOfAPersonShowTheRoomOfTheDrive() {
+    const service = await this.person()
     Assert.equals('25 bytes free of 100 bytes', service.storage[0].text)
   }
 

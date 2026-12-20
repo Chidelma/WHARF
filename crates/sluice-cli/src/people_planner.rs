@@ -22,20 +22,18 @@ impl PeoplePlanner {
     pub fn limits(&self) -> WantedLimits {
         WantedLimits {
             file_size: Some(Size(self.report.limits.file_bytes)),
-            space: Some(Size(self.report.limits.person_bytes)),
         }
     }
 
     pub fn set_limits(&self, wanted: &WantedLimits) -> Plan {
         let now = self.limits();
         let file = wanted.file_size.or(now.file_size).unwrap_or(Size(None));
-        let space = wanted.space.or(now.space).unwrap_or(Size(None));
-        let same = Some(file) == now.file_size && Some(space) == now.space;
+        let same = Some(file) == now.file_size;
         Plan::when(!same, || {
             Step::save(
                 format!("{}/limits", Self::PATH),
-                json!({ "file_bytes": file.0, "person_bytes": space.0 }),
-                format!("Limits for every person: largest file {file}, space {space}"),
+                json!({ "file_bytes": file.0 }),
+                format!("Largest file for every person: {file}"),
             )
         })
     }

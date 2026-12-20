@@ -3,7 +3,7 @@ import { SizeUtils } from '/shared/utils/SizeUtils.js'
 
 @Service
 export default class SettingService {
-  static _LIMITS_SAVED = 'The limits are saved.'
+  static _LIMITS_SAVED = 'The limit is saved.'
   static _NOBODY = /** @type {PersonView} */ ({ id: '', name: '', admin: false, network: false })
   static _EMPTY = /** @type {PeopleReport} */ ({ drives: [], limits: {}, people: [] })
 
@@ -18,7 +18,7 @@ export default class SettingService {
   /** @type {PeopleDrive[]} */
   drives = []
   /** @type {LimitForm} */
-  limits = { file: '', person: '' }
+  limits = { file: '' }
   /** @type {PersonView[]} */
   people = []
   askedDrive = ''
@@ -72,7 +72,7 @@ export default class SettingService {
 
   /** @param {Event | null} event */
   async saveLimits(event) {
-    const limits = { file_bytes: SizeUtils.bytesOf(this.limits.file), person_bytes: SizeUtils.bytesOf(this.limits.person) }
+    const limits = { file_bytes: SizeUtils.bytesOf(this.limits.file) }
     const reply = await this._change(() => this.peopleClient.setLimits(limits))
     this.limitNotice = reply.message
     this.limitsSaved = ['', SettingService._LIMITS_SAVED][Number(reply.ok)]
@@ -166,7 +166,7 @@ export default class SettingService {
   _show(report) {
     const { drives, limits, people } = this._reportOf(report)
     this.drives = drives
-    this.limits = { file: SizeUtils.gigabytesOf(limits.file_bytes), person: SizeUtils.gigabytesOf(limits.person_bytes) }
+    this.limits = { file: SizeUtils.gigabytesOf(limits.file_bytes) }
     this.people = people
   }
 

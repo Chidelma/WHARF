@@ -5,11 +5,11 @@ use std::sync::Arc;
 
 use clap::Parser;
 use serde_json::{Value, json};
-use sluice_accounts::{AccountStore, AppStore, KeyScope, KeyStore, ShareStore};
+use sluice_accounts::{AccountStore, AppStore, ShareStore};
 use sluice_cli::{CliError, CommandLine, Outcome, Program};
 use sluice_server::{
-    AppBoard, DriveCatalog, NetworkFolders, PeopleBoard, ServerConfig, ServerOptions, ServerState,
-    VolumeSource, WebApp,
+    AppBoard, DriveCatalog, MachineKey, NetworkFolders, PeopleBoard, ServerConfig, ServerOptions,
+    ServerState, VolumeSource, WebApp,
 };
 use sluice_volumes::Volume;
 use tempfile::TempDir;
@@ -44,6 +44,7 @@ impl Server {
             .accounts()
             .create("Ada", "correct horse", &|_| Ok(()))
             .unwrap();
+        let machine_key = MachineKey::open(&file).unwrap();
         let folders = NetworkFolders::fixed(vec![atlas.clone()]);
         let catalog = DriveCatalog::new(ServerConfig::default(), folders)
             .with_file(file)
@@ -55,7 +56,7 @@ impl Server {
         };
         let apps = AppBoard::new(AppStore::default(), options.s3_listen);
         let state = ServerState::new(catalog, VolumeSource::fixed(vec![volume]))
-            .with_keys(KeyStore::default())
+            .with_machine_key(machine_key)
             .with_apps(apps);
         let state = Arc::new(state);
         let runtime = Runtime::new().unwrap();
@@ -103,10 +104,9 @@ impl Server {
 
     fn with_app(self) -> Self {
         self.run("drives share ATLAS");
-        self.run("groups create pods --allow 10.42.0.0/16");
         let file = self.file("photos.env");
         self.run(&format!(
-            "apps add photos --drive ATLAS --group pods --key-file {file}"
+            "groups create photos --drive ATLAS --allow 10.42.0.0/16 --key-file {file}"
         ));
         self
     }
@@ -133,11 +133,7 @@ fn a_drive_is_shared_opened_closed_and_stopped() {
 fn a_second_run_changes_nothing() {
     let server = Server::start().with_app();
     assert_eq!(server.says("drives share ATLAS"), "Nothing to change.");
-    assert_eq!(
-        server.says("groups create pods --allow 10.42.0.0/16 --port 9000"),
-        "Nothing to change."
-    );
-    let again = server.run("apps add photos --drive ATLAS --group pods");
+    let again = server.run("groups create photos --drive ATLAS --allow 10.42.0.0/16");
     assert_eq!(again.data["changes"], json!([]));
     assert!(again.lines[0].contains("keeps its key"));
 }
@@ -152,11 +148,13 @@ fn a_dry_run_changes_nothing() {
 }
 
 #[test]
-fn the_key_of_an_app_goes_to_the_file_and_is_not_printed() {
+fn the_key_of_a_group_goes_to_the_file_and_is_not_printed() {
     let server = Server::start();
     server.run("drives share ATLAS");
     let file = server.file("photos.env");
-    let made = server.run(&format!("apps add photos --drive ATLAS --key-file {file}"));
+    let made = server.run(&format!(
+        "groups create photos --drive ATLAS --allow 10.0.0.1 --key-file {file}"
+    ));
     let kept = fs::read_to_string(&file).unwrap();
     let secret = kept
         .lines()
@@ -179,15 +177,17 @@ fn only_the_owner_may_read_the_key_file() {
 }
 
 #[test]
-fn a_key_file_that_is_there_already_is_kept_and_no_app_is_made() {
+fn a_key_file_that_is_there_already_is_kept_and_no_group_is_made() {
     let server = Server::start();
     server.run("drives share ATLAS");
     let file = server.file("photos.env");
     fs::write(&file, "mine").unwrap();
-    let error = server.error(&format!("apps add photos --drive ATLAS --key-file {file}"));
+    let error = server.error(&format!(
+        "groups create photos --drive ATLAS --allow 10.0.0.1 --key-file {file}"
+    ));
     assert_eq!(error.exit_code(), 6);
     assert_eq!(fs::read_to_string(&file).unwrap(), "mine");
-    assert_eq!(server.says("apps list"), "none");
+    assert_eq!(server.says("groups list"), "none");
 }
 
 #[test]
@@ -195,7 +195,7 @@ fn a_new_key_replaces_the_file() {
     let server = Server::start().with_app();
     let file = server.file("photos.env");
     let before = fs::read_to_string(&file).unwrap();
-    server.run(&format!("apps new-key photos --key-file {file}"));
+    server.run(&format!("groups new-key photos --key-file {file}"));
     assert_ne!(fs::read_to_string(&file).unwrap(), before);
 }
 
@@ -203,50 +203,43 @@ fn a_new_key_replaces_the_file() {
 fn without_a_file_the_key_is_shown_once() {
     let server = Server::start();
     server.run("drives share ATLAS");
-    let made = server.run("apps add photos --drive ATLAS --space 5GB");
+    let made = server.run("groups create photos --drive ATLAS --allow 10.0.0.1 --space 5GB");
     assert!(made.lines.join(" ").contains("Secret key: "));
     assert_eq!(made.data["keys"][0]["app"], "photos");
-    assert!(server.says("apps list").contains("space 5GB"));
+    assert!(server.says("groups list").contains("space 5GB"));
 }
 
 #[test]
-fn an_app_gets_other_groups_and_limits_and_is_removed() {
+fn a_group_gets_other_addresses_and_limits_and_is_removed() {
     let server = Server::start().with_app();
-    server.run("apps limits photos --file-size 100MB");
-    server.run("apps groups photos");
-    let list = server.says("apps list");
+    server.run("groups limits photos --file-size 100MB");
+    server.run("groups create photos --drive ATLAS --allow 192.168.1.0/24");
+    let list = server.says("groups list");
     assert!(
-        list.contains("security groups none, largest file 100MB"),
+        list.contains("allows 192.168.1.0/24 to port 9000, largest file 100MB"),
         "{list}"
     );
-    server.run("groups remove pods");
-    server.run("apps remove photos");
-    assert_eq!(server.says("apps list"), "none");
-    assert_eq!(server.says("apps remove photos"), "There is no app photos.");
+    server.run("groups remove photos");
     assert_eq!(server.says("groups list"), "none");
+    assert_eq!(
+        server.says("groups remove photos"),
+        "There is no security group photos."
+    );
 }
 
 #[test]
-fn an_unknown_group_stops_before_anything_changes() {
-    let server = Server::start();
-    server.run("drives share ATLAS");
-    let error = server.error("apps add photos --drive ATLAS --group pods");
-    assert_eq!(error.exit_code(), 4);
-    assert!(error.to_string().contains("sluice groups create pods"));
+fn a_group_cannot_move_to_another_drive() {
+    let server = Server::start().with_app();
+    let error = server.error("groups create photos --drive HAVEN --allow 10.0.0.1");
+    assert_eq!(error.exit_code(), 1);
 }
 
 #[test]
 fn a_wrong_address_is_refused_before_it_is_sent() {
     let server = Server::start();
-    let error = server.error("groups create pods --allow my-laptop");
+    server.run("drives share ATLAS");
+    let error = server.error("groups create pods --drive ATLAS --allow my-laptop");
     assert_eq!((error.exit_code(), error.code()), (2, "bad-input"));
-}
-
-#[test]
-fn a_wrong_port_is_refused() {
-    let server = Server::start();
-    let error = server.error("groups create pods --allow 10.0.0.1 --port 80");
-    assert_eq!(error.exit_code(), 2);
 }
 
 #[test]
@@ -272,14 +265,12 @@ fn people_are_changed_by_name() {
 }
 
 #[test]
-fn limits_for_people_keep_what_is_not_named() {
+fn the_largest_file_for_people_is_set_and_taken_away() {
     let server = Server::start();
-    server.run("limits --file-size 5GB --space 100GB");
-    server.run("limits --space none");
-    assert_eq!(
-        server.run("limits").data,
-        json!({ "file_size": "5GB", "space": "none" })
-    );
+    server.run("limits --file-size 5GB");
+    assert_eq!(server.run("limits").data, json!({ "file_size": "5GB" }));
+    server.run("limits --file-size none");
+    assert_eq!(server.says("limits"), "Largest file: none");
 }
 
 #[test]
@@ -306,13 +297,12 @@ fn a_settings_file_sets_everything_and_a_second_run_changes_nothing() {
         "drives": [{ "name": "ATLAS", "open": false }],
         "limits": { "file_size": "2GB" },
         "network": { "header": "X-VPN-User", "from": ["10.8.0.1"] },
-        "groups": [{ "name": "pods", "allow": ["10.42.0.0/16"] }],
-        "apps": [{ "name": "photos", "drive": "ATLAS", "groups": ["pods"], "space": "50GB" }]
+        "groups": [{ "name": "photos", "drive": "ATLAS", "allow": ["10.42.0.0/16"], "space": "50GB" }]
     }));
     assert_eq!(server.error(&format!("apply {file}")).exit_code(), 2);
     assert!(server.says("drives list").contains("not shared"));
     let plan = server.run(&format!("--dry-run apply {file}"));
-    assert_eq!(plan.lines.len(), 6);
+    assert_eq!(plan.lines.len(), 5);
     let keys = server.folder.path().display().to_string();
     let made = server.run(&format!("apply {file} --keys {keys}"));
     assert!(made.failure.is_none());
@@ -339,22 +329,22 @@ fn a_wrong_word_in_the_settings_file_is_named() {
 }
 
 #[test]
-fn a_key_for_apps_works_for_apps_only() {
-    let server = Server::start().with_app();
-    let key = server.state.keys().add("robot", KeyScope::Apps, 0).unwrap();
-    let limits = server.with_key("apps limits photos --space 1GB", Some(key.clone()));
-    assert!(limits.is_ok());
-    let error = server.with_key("drives list", Some(key)).unwrap_err();
-    assert_eq!(error.exit_code(), 3);
-}
-
-#[test]
-fn the_admin_key_is_read_from_a_file() {
+fn a_wrong_admin_key_is_refused() {
     let server = Server::start();
-    let file = server.file("admin.key");
+    let file = server.file("wrong.key");
     fs::write(&file, "sluice_wrong\n").unwrap();
     let error = server.error(&format!("--admin-key-file {file} drives list"));
     assert_eq!((error.exit_code(), error.code()), (3, "no-access"));
+}
+
+#[test]
+fn the_key_that_sluice_wrote_works_when_people_have_an_admin() {
+    let server = Server::start();
+    server.run("people admin Ada");
+    assert_eq!(server.error("drives list").exit_code(), 3);
+    let file = server.file(MachineKey::FILE);
+    let list = server.with_key(&format!("--admin-key-file {file} drives list"), None);
+    assert!(list.is_ok());
 }
 
 #[test]

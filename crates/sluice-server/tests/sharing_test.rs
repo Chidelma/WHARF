@@ -35,10 +35,9 @@ impl Fixture {
         Self::with(PeopleLimits::default(), DriveAccess::ReadWrite)
     }
 
-    fn with_limits(file_bytes: Option<u64>, person_bytes: Option<u64>) -> Self {
+    fn with_file_limit(file_bytes: u64) -> Self {
         let limits = PeopleLimits {
-            file_bytes,
-            person_bytes,
+            file_bytes: Some(file_bytes),
         };
         Self::with(limits, DriveAccess::ReadWrite)
     }
@@ -625,7 +624,7 @@ async fn recent_shows_own_and_shared_files_of_one_drive() {
 
 #[tokio::test]
 async fn a_file_over_the_limit_is_refused_before_any_byte_is_kept() {
-    let fixture = Fixture::with_limits(Some(4), None);
+    let fixture = Fixture::with_file_limit(4);
     let ada = fixture.join("Ada").await;
     let (small, _) = fixture
         .upload(&ada, "mine", "", "small.txt", "1234", "ask")
@@ -642,96 +641,6 @@ async fn a_file_over_the_limit_is_refused_before_any_byte_is_kept() {
 }
 
 #[tokio::test]
-async fn a_full_vault_takes_no_more_files() {
-    let fixture = Fixture::with_limits(None, Some(10));
-    let ada = fixture.join("Ada").await;
-    let (first, _) = fixture
-        .upload(&ada, "mine", "", "a.txt", "12345678", "ask")
-        .await;
-    let (second, answer) = fixture
-        .upload(&ada, "mine", "", "b.txt", "123", "ask")
-        .await;
-    let (third, _) = fixture.upload(&ada, "mine", "", "c.txt", "12", "ask").await;
-    assert_eq!(
-        [first, second, third],
-        [
-            StatusCode::OK,
-            StatusCode::INSUFFICIENT_STORAGE,
-            StatusCode::OK
-        ]
-    );
-    assert!(message(&answer).contains("8 bytes of 10 bytes"));
-}
-
-#[tokio::test]
-async fn copies_count_too() {
-    let fixture = Fixture::with_limits(None, Some(10));
-    let ada = fixture.join("Ada").await;
-    fixture.write("Ada/a.txt", "12345678");
-    let copy = json!({ "action": "copy", "paths": ["a.txt"], "to": "", "clash": "keep_both" });
-    let (status, _) = fixture.post(&ada, &fixture.mine("transfer"), copy).await;
-    assert_eq!(status, StatusCode::INSUFFICIENT_STORAGE);
-}
-
-#[tokio::test]
-async fn moving_inside_a_full_vault_is_fine() {
-    let fixture = Fixture::with_limits(None, Some(8));
-    let ada = fixture.join("Ada").await;
-    fixture.write("Ada/a.txt", "12345678");
-    fs::create_dir(fixture.file("Ada/Box")).unwrap();
-    let body = json!({ "action": "move", "paths": ["a.txt"], "to": "Box" });
-    let (status, _) = fixture.post(&ada, &fixture.mine("transfer"), body).await;
-    assert_eq!(status, StatusCode::ACCEPTED);
-}
-
-#[tokio::test]
-async fn an_editor_cannot_fill_the_vault_of_the_owner_past_its_limit() {
-    let fixture = Fixture::with_limits(None, Some(10));
-    let ada = fixture.join("Ada").await;
-    let bea = fixture.join("Bea").await;
-    fixture.write("Ada/Box/a.txt", "12345678");
-    fixture.share(&ada, "Box", json!({ "Bea": "edit" })).await;
-    let (status, _) = fixture
-        .upload(&bea, "shared", "Box", "b.txt", "12345", "ask")
-        .await;
-    assert_eq!(status, StatusCode::INSUFFICIENT_STORAGE);
-}
-
-#[tokio::test]
-async fn emptying_the_trash_makes_room() {
-    let fixture = Fixture::with_limits(None, Some(10));
-    let ada = fixture.join("Ada").await;
-    fixture
-        .upload(&ada, "mine", "", "a.txt", "12345678", "ask")
-        .await;
-    let body = json!({ "paths": ["a.txt"] });
-    fixture.post(&ada, &fixture.mine("trash"), body).await;
-    let (full, _) = fixture
-        .upload(&ada, "mine", "", "b.txt", "1234567", "ask")
-        .await;
-    let path = fixture.mine("trash");
-    let (emptied, _) = fixture.ask(&ada, "DELETE", &path, Body::empty()).await;
-    let (_, trash) = fixture.get(&ada, &path).await;
-    let (fits, _) = fixture
-        .upload(&ada, "mine", "", "b.txt", "1234567", "ask")
-        .await;
-    assert_eq!(full, StatusCode::INSUFFICIENT_STORAGE);
-    assert_eq!((emptied, trash), (StatusCode::NO_CONTENT, json!([])));
-    assert_eq!(fits, StatusCode::OK);
-}
-
-#[tokio::test]
-async fn a_person_sees_how_much_room_is_left() {
-    let fixture = Fixture::with_limits(Some(5_000), Some(9_000));
-    let ada = fixture.join("Ada").await;
-    fixture.write("Ada/a.txt", "12345678");
-    let (_, space) = fixture.get(&ada, &fixture.mine("space")).await;
-    assert_eq!(space["person_bytes"], json!(9_000));
-    assert_eq!(space["file_bytes"], json!(5_000));
-    assert!(space["used_bytes"].as_u64().unwrap() >= 8);
-}
-
-#[tokio::test]
 async fn on_a_read_only_drive_nobody_can_change_anything() {
     let fixture = Fixture::with(PeopleLimits::default(), DriveAccess::ReadOnly);
     let ada = fixture.join("Ada").await;
@@ -740,11 +649,9 @@ async fn on_a_read_only_drive_nobody_can_change_anything() {
         .upload(&ada, "mine", "", "a.txt", "1234", "ask")
         .await;
     let (_, folder) = fixture.get(&ada, &fixture.mine("items?path=")).await;
-    let (space, _) = fixture.get(&ada, &fixture.mine("space")).await;
     assert_eq!(drives[0]["writable"], json!(false));
     assert_eq!(folder["read_only"], json!(true));
     assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(space, StatusCode::OK);
 }
 
 #[tokio::test]
@@ -839,21 +746,8 @@ async fn an_item_that_comes_back_does_not_take_over_an_old_share() {
 }
 
 #[tokio::test]
-async fn a_broken_upload_counts_as_used_room() {
-    let fixture = Fixture::with_limits(None, Some(1000));
-    let ada = fixture.join("Ada").await;
-    let hash = "0".repeat(64);
-    let path = fixture.mine(&format!(
-        "uploads?path=&name=big.bin&size=900&sha256={hash}&offset=0&clash=ask"
-    ));
-    fixture.ask(&ada, "PUT", &path, "x".repeat(899)).await;
-    let (_, space) = fixture.get(&ada, &fixture.mine("space")).await;
-    assert_eq!(space["used_bytes"], 899);
-}
-
-#[tokio::test]
 async fn a_copy_of_a_file_over_the_limit_is_refused() {
-    let fixture = Fixture::with_limits(Some(10), None);
+    let fixture = Fixture::with_file_limit(10);
     let ada = fixture.join("Ada").await;
     fixture.write("Ada/big.txt", "more than ten bytes");
     fs::create_dir(fixture.file("Ada/Docs")).unwrap();
@@ -884,41 +778,6 @@ async fn a_vaults_folder_that_is_gone_ends_all_shares_on_its_drive() {
     );
     keeper.gone(&fixture.file("")).unwrap();
     assert!(catalog.people().shares().book().shares.is_empty());
-}
-
-#[tokio::test]
-async fn an_upload_is_counted_also_when_the_sender_goes_away() {
-    let fixture = Fixture::with_limits(None, Some(1000));
-    let ada = fixture.join("Ada").await;
-    let (sender, receiver) = tokio::sync::mpsc::channel::<Result<String, std::io::Error>>(1);
-    let parts = futures_util::stream::unfold(receiver, async |mut receiver| {
-        receiver.recv().await.map(|part| (part, receiver))
-    });
-    let hash = hex::encode(Sha256::digest("x".repeat(900)));
-    let path = fixture.mine(&format!(
-        "uploads?path=&name=big.bin&size=900&sha256={hash}&offset=0&clash=ask"
-    ));
-    let mut sending = Box::pin(fixture.ask(&ada, "PUT", &path, Body::from_stream(parts)));
-    let started = async {
-        while fixture
-            .state
-            .jobs()
-            .views(Some(&VaultKey::of("Ada")))
-            .is_empty()
-        {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    };
-    tokio::select! {
-        _ = &mut sending => panic!("the upload must still wait for its bytes"),
-        () = started => {}
-    }
-    drop(sending);
-    sender.send(Ok("x".repeat(900))).await.unwrap();
-    drop(sender);
-    fixture.settled("Ada").await;
-    let (_, space) = fixture.get(&ada, &fixture.mine("space")).await;
-    assert_eq!(space["used_bytes"], 900);
 }
 
 #[tokio::test]

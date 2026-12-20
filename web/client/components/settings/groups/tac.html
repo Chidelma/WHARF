@@ -1,53 +1,120 @@
 <section class="settings-card" aria-labelledby="settings-groups-title">
   <h2 id="settings-groups-title">Security groups</h2>
-  <p class="settings-note">A security group is a list of addresses. An app may use Sluice only from an address in one of its groups, and only with its key.</p>
+  <p class="settings-note">Each security group is one app. The app keeps its files here with any S3 SDK, in its own folder and with its own key, and never sees the files of people or of other apps. It may come only from the addresses that its group allows. Admins see the folders in All files, under Apps.</p>
   <logic :if="app.ready">
-    <logic :if="app.groupSaved !== ''">
-      <p class="settings-saved" role="status">{app.groupSaved}</p>
+    <logic :if="!app.guarded">
+      <p class="settings-warning">Every program on this server can open this page as an admin now. To stop that, make an account an admin under People, and do not list 127.0.0.1 under admin_from.</p>
     </logic>
-    <logic :if="app.groupRows.length === 0">
+    <logic :if="app.saved !== ''">
+      <p class="settings-saved" role="status">{app.saved}</p>
+    </logic>
+    <logic :if="app.key.name !== ''">
+      <div class="settings-key" role="status">
+        <h3>The key of {app.key.name}</h3>
+        <p>Copy the secret key now. Sluice does not show it again.</p>
+        <dl>
+          <div><dt>Endpoint</dt><dd>{app.address}</dd></div>
+          <div><dt>Bucket</dt><dd>{app.key.name}</dd></div>
+          <div><dt>Access key</dt><dd>{app.key.access_key}</dd></div>
+          <div><dt>Secret key</dt><dd>{app.key.secret_key}</dd></div>
+        </dl>
+        <p class="settings-note">Use any region, for example us-east-1, and turn on path-style addresses in the SDK (often named forcePathStyle).</p>
+        <div class="settings-buttons"><button type="button" class="settings-button settings-main" on:click="app.hideKey()">I copied the key</button></div>
+      </div>
+    </logic>
+    <logic :if="app.rows.length === 0">
       <p>No security groups yet.</p>
     </logic>
     <ul class="settings-people">
-      <loop :for="row of app.groupRows">
+      <loop :for="row of app.rows">
         <li class="settings-person">
           <div class="settings-row">
-            <p class="settings-name"><strong>{row.name}</strong><span>Allows {row.addresses} to port {app.port}</span><span>Used by {row.apps}</span></p>
+            <p class="settings-name"><strong>{row.name}</strong><span>{row.state}</span><span>{row.addresses}</span><span>{row.limits}</span><logic :if="row.refused !== ''"><span class="settings-refused">{row.refused}</span></logic><span>Access key {row.accessKey}</span></p>
             <div class="settings-buttons">
-              <button type="button" class="settings-button" :aria-label="'Change: ' + row.name" :disabled="app.busy" on:click="app.askGroup('saveGroup', row.name)">Change</button>
-              <button type="button" class="settings-button" :aria-label="'Remove: ' + row.name" :disabled="app.busy" on:click="app.askGroup('removeGroup', row.name)">Remove</button>
+              <button type="button" class="settings-button" :aria-label="'Addresses: ' + row.name" :disabled="app.busy" on:click="app.ask('addresses', row.name)">Addresses</button>
+              <button type="button" class="settings-button" :aria-label="'Limits: ' + row.name" :disabled="app.busy" on:click="app.ask('limits', row.name)">Limits</button>
+              <button type="button" class="settings-button" :aria-label="'New key: ' + row.name" :disabled="app.busy" on:click="app.ask('key', row.name)">New key</button>
+              <button type="button" class="settings-button" :aria-label="'Remove: ' + row.name" :disabled="app.busy" on:click="app.ask('remove', row.name)">Remove</button>
             </div>
           </div>
-          <logic :if="app.question === 'removeGroup' && app.askedGroup === row.name">
-            <form class="settings-question" on:submit.prevent="app.removeGroup()">
-              <p>An app that uses {row.name} must get another group first.</p>
-              <div class="settings-buttons">
-                <button type="submit" class="settings-button settings-danger" :disabled="app.busy">Remove {row.name}</button>
-                <button type="button" class="settings-button" on:click="app.cancel()">Cancel</button>
-              </div>
-              <logic :if="app.notice !== ''">
-                <p class="settings-error" role="alert">{app.notice}</p>
-              </logic>
-            </form>
+          <logic :if="app.asked === row.name">
+            <logic :if="app.question === 'addresses'">
+              <form class="settings-question" on:submit.prevent="app.saveAddresses()">
+                <label class="settings-field"><span>Allowed addresses, one on each line</span>
+                  <textarea rows="4" autocapitalize="none" spellcheck="false" :value="app.form.addresses" on:input="app.type('addresses')"></textarea>
+                  <small>One address, such as 192.168.1.20, or a network, such as 10.42.0.0/16. They may use port {app.port} of this server. With no address, every request is refused.</small>
+                </label>
+                <div class="settings-buttons">
+                  <button type="submit" class="settings-button settings-main" :disabled="app.busy">Save the addresses</button>
+                  <button type="button" class="settings-button" on:click="app.cancel()">Cancel</button>
+                </div>
+              </form>
+            </logic>
+            <logic :if="app.question === 'limits'">
+              <form class="settings-question" on:submit.prevent="app.saveLimits()">
+                <label class="settings-field"><span>Largest file, in GB</span>
+                  <input type="number" inputmode="decimal" min="0" step="any" placeholder="No limit" :value="app.form.file" on:input="app.type('file')" />
+                </label>
+                <label class="settings-field"><span>Space for {row.name}, in GB</span>
+                  <input type="number" inputmode="decimal" min="0" step="any" placeholder="No limit" :value="app.form.space" on:input="app.type('space')" />
+                </label>
+                <div class="settings-buttons">
+                  <button type="submit" class="settings-button settings-main" :disabled="app.busy">Save the limits</button>
+                  <button type="button" class="settings-button" on:click="app.cancel()">Cancel</button>
+                </div>
+              </form>
+            </logic>
+            <logic :if="app.question === 'key'">
+              <form class="settings-question" on:submit.prevent="app.renewKey()">
+                <p>The old key of {row.name} stops working at once. The app needs the new key to open its files again.</p>
+                <div class="settings-buttons">
+                  <button type="submit" class="settings-button settings-main" :disabled="app.busy">Make a new key</button>
+                  <button type="button" class="settings-button" on:click="app.cancel()">Cancel</button>
+                </div>
+              </form>
+            </logic>
+            <logic :if="app.question === 'remove'">
+              <form class="settings-question" on:submit.prevent="app.remove()">
+                <p>The key of {row.name} stops working at once. Its files stay in the folder Apps/{row.name}. To make a group with this name again, move or rename that folder first.</p>
+                <div class="settings-buttons">
+                  <button type="submit" class="settings-button settings-danger" :disabled="app.busy">Remove {row.name}</button>
+                  <button type="button" class="settings-button" on:click="app.cancel()">Cancel</button>
+                </div>
+              </form>
+            </logic>
+            <logic :if="app.notice !== ''">
+              <p class="settings-error" role="alert">{app.notice}</p>
+            </logic>
           </logic>
         </li>
       </loop>
     </ul>
-    <logic :if="app.question !== 'saveGroup'">
-      <div class="settings-buttons"><button type="button" class="settings-button settings-main" :disabled="app.busy" on:click="app.askGroup('saveGroup', '')">Add a security group…</button></div>
+    <logic :if="app.drives.length === 0">
+      <p class="settings-note">To make a security group, first share a network drive that Sluice can change.</p>
     </logic>
-    <logic :if="app.question === 'saveGroup'">
-      <form class="settings-question" on:submit.prevent="app.saveGroup()">
-        <label class="settings-field"><span>Name of the security group</span>
-          <input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required :readonly="app.askedGroup !== ''" :value="app.group.name" on:input="app.typeGroup('name')" />
-          <small>Small letters, numbers and dashes, for example photo-servers.</small>
+    <logic :if="app.drives.length > 0 && app.question !== 'add'">
+      <div class="settings-buttons"><button type="button" class="settings-button settings-main" :disabled="app.busy" on:click="app.ask('add', '')">Add a security group…</button></div>
+    </logic>
+    <logic :if="app.question === 'add'">
+      <form class="settings-question" on:submit.prevent="app.add()">
+        <label class="settings-field"><span>Name of the app</span>
+          <input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required :value="app.form.name" on:input="app.type('name')" />
+          <small>Small letters, numbers and dashes, for example photo-app. This is also the name of its folder and its bucket.</small>
+        </label>
+        <label class="settings-field"><span>Drive</span>
+          <select on:change="app.type('drive')">
+            <loop :for="drive of app.drives">
+              <option :value="drive.id" :selected="drive.id === app.form.drive">{drive.name}</option>
+            </loop>
+          </select>
+          <small>Drives that are closed for people come first, so that apps and people stay apart.</small>
         </label>
         <label class="settings-field"><span>Allowed addresses, one on each line</span>
-          <textarea rows="4" autocapitalize="none" spellcheck="false" :value="app.group.addresses" on:input="app.typeGroup('addresses')"></textarea>
+          <textarea rows="4" autocapitalize="none" spellcheck="false" :value="app.form.addresses" on:input="app.type('addresses')"></textarea>
           <small>One address, such as 192.168.1.20, or a network, such as 10.42.0.0/16. They may use port {app.port} of this server.</small>
         </label>
         <div class="settings-buttons">
-          <button type="submit" class="settings-button settings-main" :disabled="app.busy">Save the group</button>
+          <button type="submit" class="settings-button settings-main" :disabled="app.busy">Make the group</button>
           <button type="button" class="settings-button" on:click="app.cancel()">Cancel</button>
         </div>
         <logic :if="app.notice !== ''">

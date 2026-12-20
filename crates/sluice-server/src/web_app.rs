@@ -10,10 +10,10 @@ use tower_http::services::ServeDir;
 use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::{
-    AppRoutes, BucketRoutes, CrossRoutes, FileRoutes, HealthReport, HostRule, KeyRoutes,
-    MirrorRoutes, NetworkRoutes, PeopleRoutes, PreviewRoutes, RecentRoutes, RequestGuard,
-    SearchRoutes, ServerOptions, ServerState, SessionRoutes, ShareRoutes, SharingRoutes,
-    UploadRoutes, VisitorGuard, ZipRoutes,
+    AppRoutes, BucketRoutes, CrossRoutes, FileRoutes, HealthReport, HostRule, MirrorRoutes,
+    NetworkRoutes, PeopleRoutes, PreviewRoutes, RecentRoutes, RequestGuard, SearchRoutes,
+    ServerOptions, ServerState, SessionRoutes, ShareRoutes, SharingRoutes, UploadRoutes,
+    VisitorGuard, ZipRoutes,
 };
 
 pub struct WebApp;
@@ -54,7 +54,6 @@ impl WebApp {
                 "/api/drives/{id}/sharing",
                 get(SharingRoutes::view).post(SharingRoutes::save),
             )
-            .route("/api/drives/{id}/space", get(SharingRoutes::space))
             .route("/api/drives/{id}/items", get(ServerState::items))
             .route("/api/drives/{id}/watch", get(ServerState::watch))
             .route("/api/drives/{id}/file", get(PreviewRoutes::file))
@@ -121,18 +120,9 @@ impl WebApp {
                 post(AppRoutes::set_limits),
             )
             .route(
-                "/api/settings/apps/{name}/groups",
-                post(AppRoutes::set_groups),
+                "/api/settings/apps/{name}/allow",
+                post(AppRoutes::set_allow),
             )
-            .route(
-                "/api/settings/groups/{name}",
-                post(AppRoutes::save_group).delete(AppRoutes::remove_group),
-            )
-            .route(
-                "/api/settings/keys",
-                get(KeyRoutes::list).post(KeyRoutes::add),
-            )
-            .route("/api/settings/keys/{name}", delete(KeyRoutes::remove))
             .route(
                 "/api/settings/network",
                 get(NetworkRoutes::view)

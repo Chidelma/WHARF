@@ -155,10 +155,9 @@ impl AppServer {
         fs::create_dir_all(&folder).unwrap();
         let app = json!({
             "name": name, "drive": drive.path(), "access_key": Self::ACCESS_KEY,
-            "groups": ["near"], "secret_key": Self::SECRET_KEY, "file_bytes": file_bytes, "space_bytes": space_bytes
+            "allow": [Self::NEAR], "secret_key": Self::SECRET_KEY, "file_bytes": file_bytes, "space_bytes": space_bytes
         });
-        let near = json!({ "name": "near", "rules": [{ "from": Self::NEAR, "port": 9000 }] });
-        let book = json!({ "apps": [app], "groups": [near] });
+        let book = json!({ "apps": [app] });
         fs::write(settings.path().join("apps.json"), book.to_string()).unwrap();
         Self {
             name: name.to_string(),

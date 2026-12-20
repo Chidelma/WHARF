@@ -9,9 +9,9 @@ use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sluice_accounts::{AccountStore, AddressRange, KeyScope, KeyStore, ShareStore};
+use sluice_accounts::{AccountStore, AddressRange, ShareStore};
 use sluice_server::{
-    DriveAccess, DriveCatalog, NetworkFolders, PeopleBoard, PeopleSetup, ServerConfig,
+    DriveAccess, DriveCatalog, MachineKey, NetworkFolders, PeopleBoard, PeopleSetup, ServerConfig,
     ServerOptions, ServerState, SharedDrive, VolumeSource, WebApp,
 };
 use tempfile::TempDir;
@@ -22,7 +22,6 @@ const FAR: &str = "192.168.1.7:50000";
 const ADMIN: &str = "192.168.1.9:50000";
 const VPN: &str = "10.8.0.1:50000";
 const NETWORK: &str = "/api/settings/network";
-const KEYS: &str = "/api/settings/keys";
 
 struct Fixture {
     web: Router,
@@ -59,11 +58,12 @@ impl Fixture {
         };
         let people = PeopleBoard::new(AccountStore::default(), ShareStore::default());
         let folders = NetworkFolders::fixed(vec![std::env::temp_dir()]);
+        let machine_key = MachineKey::open(&file).unwrap();
         let catalog = DriveCatalog::new(config, folders)
             .with_file(file)
             .with_people(people);
         let state = ServerState::new(catalog, VolumeSource::fixed(Vec::new()));
-        let state = Arc::new(state.with_keys(KeyStore::default()));
+        let state = Arc::new(state.with_machine_key(machine_key));
         Self {
             web: WebApp::shared_router(&options, Arc::clone(&state)),
             state,
@@ -72,9 +72,9 @@ impl Fixture {
         }
     }
 
-    fn key(&self, scope: KeyScope) -> String {
-        let key = self.state.keys().add("robot", scope, 0).unwrap();
-        format!("Bearer {key}")
+    fn key(&self) -> String {
+        let path = self.settings.path().join(MachineKey::FILE);
+        format!("Bearer {}", fs::read_to_string(path).unwrap().trim())
     }
 
     async fn ask(
@@ -111,9 +111,9 @@ impl Fixture {
 }
 
 #[tokio::test]
-async fn a_key_for_everything_opens_the_settings_from_any_address() {
+async fn the_key_of_the_machine_opens_the_settings_from_any_address() {
     let fixture = Fixture::new();
-    let key = fixture.key(KeyScope::Everything);
+    let key = fixture.key();
     assert_eq!(
         fixture.with_key(&key, "/api/settings").await,
         StatusCode::OK
@@ -126,84 +126,54 @@ async fn a_key_for_everything_opens_the_settings_from_any_address() {
 }
 
 #[tokio::test]
-async fn a_key_for_apps_opens_only_apps_and_groups() {
+async fn the_key_still_works_when_there_is_an_admin_account() {
     let fixture = Fixture::new();
-    let key = fixture.key(KeyScope::Apps);
+    let drives = [fixture.drive.path().to_path_buf()];
+    let people = fixture.state.catalog().people();
+    people
+        .join("Ada", "correct horse", &drives, &drives)
+        .unwrap();
+    people
+        .set_admin(&sluice_server::VaultKey::of("Ada"), true)
+        .unwrap();
     assert_eq!(
-        fixture.with_key(&key, "/api/settings/apps").await,
+        fixture.with_key(&fixture.key(), "/api/settings").await,
         StatusCode::OK
     );
-    for path in [
-        "/api/settings",
-        NETWORK,
-        KEYS,
-        "/api/drives",
-        "/api/mirrors",
-    ] {
-        assert_eq!(
-            fixture.with_key(&key, path).await,
-            StatusCode::FORBIDDEN,
-            "{path}"
-        );
-    }
-}
-
-#[tokio::test]
-async fn a_key_for_apps_may_save_a_group() {
-    let fixture = Fixture::new();
-    let key = fixture.key(KeyScope::Apps);
-    let rules = json!({ "rules": [{ "from": "10.42.0.0/16" }] });
-    let call = ("POST", "/api/settings/groups/pods");
-    let headers = [("authorization", key.as_str())];
-    let (status, report) = fixture.ask(call, FAR, &headers, rules).await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(report["groups"][0]["name"], "pods");
 }
 
 #[tokio::test]
 async fn a_wrong_key_is_refused_even_on_the_server_itself() {
     let fixture = Fixture::new();
     let headers = [("authorization", "Bearer sluice_wrong")];
-    let answer = fixture.ask(("GET", "/api/settings"), SERVER, &headers, Value::Null);
-    assert_eq!(answer.await.0, StatusCode::UNAUTHORIZED);
+    let (status, _) = fixture
+        .ask(("GET", "/api/settings"), SERVER, &headers, Value::Null)
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
-async fn a_removed_key_stops_working_at_once() {
+async fn the_key_stays_the_same_after_a_restart() {
     let fixture = Fixture::new();
-    let key = fixture.key(KeyScope::Everything);
-    let (status, left) = fixture
-        .ask(
-            ("DELETE", "/api/settings/keys/robot"),
-            ADMIN,
-            &[],
-            Value::Null,
-        )
-        .await;
-    assert_eq!((status, left), (StatusCode::OK, json!([])));
-    assert_eq!(
-        fixture.with_key(&key, "/api/settings").await,
-        StatusCode::UNAUTHORIZED
-    );
+    let again = MachineKey::open(&fixture.settings.path().join("server.json")).unwrap();
+    assert!(again.matches(fixture.key().trim_start_matches("Bearer ")));
 }
 
 #[tokio::test]
-async fn only_a_person_makes_and_sees_keys() {
+async fn a_file_that_holds_no_key_stops_the_start() {
+    let settings = TempDir::new().unwrap();
+    fs::write(settings.path().join(MachineKey::FILE), "hello").unwrap();
+    assert!(MachineKey::open(&settings.path().join("server.json")).is_err());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn only_the_owner_can_read_the_key() {
+    use std::os::unix::fs::PermissionsExt;
     let fixture = Fixture::new();
-    let key = fixture.key(KeyScope::Everything);
-    assert_eq!(fixture.with_key(&key, KEYS).await, StatusCode::FORBIDDEN);
-    let wanted = json!({ "name": "second", "scope": "apps" });
-    let headers = [("authorization", key.as_str())];
-    let by_key = fixture
-        .ask(("POST", KEYS), FAR, &headers, wanted.clone())
-        .await;
-    assert_eq!(by_key.0, StatusCode::FORBIDDEN);
-    let (status, made) = fixture.ask(("POST", KEYS), ADMIN, &[], wanted).await;
-    assert_eq!(status, StatusCode::OK);
-    assert!(made["key"].as_str().unwrap().starts_with("sluice_"));
-    let (_, list) = fixture.ask(("GET", KEYS), ADMIN, &[], Value::Null).await;
-    assert_eq!(list.as_array().unwrap().len(), 2);
-    assert!(!list.to_string().contains("sluice_"));
+    let path = fixture.settings.path().join(MachineKey::FILE);
+    let mode = fs::metadata(path).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
 }
 
 #[tokio::test]

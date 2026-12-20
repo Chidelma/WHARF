@@ -50,7 +50,9 @@ RUN apt-get update \
  && install -d -o sluice -g sluice -m 0750 /config
 COPY --from=build /usr/local/bin/sluice-server /usr/local/bin/sluice /usr/local/bin/
 COPY --from=web /web/dist/web /usr/share/sluice/web
-ENV SLUICE_IN_CONTAINER=1
+ENV SLUICE_IN_CONTAINER=1 \
+    SLUICE_SERVER=http://127.0.0.1:8080 \
+    SLUICE_KEY_FILE=/config/admin.key
 USER sluice
 WORKDIR /home/sluice
 VOLUME ["/config"]

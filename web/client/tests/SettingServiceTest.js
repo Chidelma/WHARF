@@ -37,7 +37,7 @@ export default class SettingServiceTest {
 
   async testShowsTheDrivesAndTheLimits() {
     const { drives, limits } = await this.page()
-    Assert.equals('Music true 2.5 ', `${drives[0].name} ${drives[0].open} ${limits.file} ${limits.person}`)
+    Assert.equals('Music true 2.5', `${drives[0].name} ${drives[0].open} ${limits.file}`)
   }
 
   async testAsksBeforeADriveIsOpened() {
@@ -67,10 +67,9 @@ export default class SettingServiceTest {
 
   async testSavesTheLimitsInBytes() {
     const page = await this.page()
-    page.typeLimit({ target: { value: '' } }, 'file')
-    page.typeLimit({ target: { value: '0.5' } }, 'person')
+    page.typeLimit({ target: { value: '0.5' } }, 'file')
     await page.saveLimits(null)
-    Assert.equals('limits [{"file_bytes":null,"person_bytes":500000000}] The limits are saved.', `${this.calls.join()} ${page.limitsSaved}`)
+    Assert.equals('limits [{"file_bytes":500000000}] The limit is saved.', `${this.calls.join()} ${page.limitsSaved}`)
   }
 
   async testARefusedLimitShowsTheReason() {

@@ -1,4 +1,4 @@
-use crate::{BrowseError, PeopleLimits, S3Error, SpaceHold, SpaceRule, Spot};
+use crate::{BrowseError, S3Error, SpaceHold, SpaceLimits, SpaceRule, Spot};
 
 #[derive(Clone)]
 pub struct AppRoom {
@@ -12,7 +12,7 @@ impl AppRoom {
     }
 
     pub fn check_length(&self, length: Option<u64>) -> Result<u64, S3Error> {
-        let limited = self.rule.limits() != PeopleLimits::default();
+        let limited = self.rule.limits() != SpaceLimits::default();
         match (length, limited) {
             (None, true) => Err(S3Error::MissingContentLength),
             _ => Ok(length.unwrap_or_default()),

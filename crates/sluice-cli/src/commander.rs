@@ -3,10 +3,10 @@ use std::path::Path;
 use serde_json::json;
 
 use crate::{
-    AppPlanner, AppReport, AppsCommand, CliError, DrivePlanner, DrivesCommand, GroupPlanner,
-    GroupsCommand, KeyPlace, LimitsArgs, Lister, NetworkCommand, NetworkPlanner, Outcome,
-    PeopleCommand, PeoplePlanner, Plan, Runner, ServerLink, Settings, SettingsPlanner, Topic,
-    WantedAccess, WantedApp, WantedGroup, WantedLimits, WantedNetwork,
+    AppReport, CliError, DrivePlanner, DrivesCommand, GroupPlanner, GroupsCommand, KeyPlace,
+    Lister, NetworkCommand, NetworkPlanner, Outcome, PeopleCommand, PeoplePlanner, Plan, Runner,
+    ServerLink, Settings, SettingsPlanner, Size, Topic, WantedAccess, WantedGroup, WantedLimits,
+    WantedNetwork,
 };
 
 pub struct Commander {
@@ -16,7 +16,7 @@ pub struct Commander {
 
 impl Commander {
     const NO_FOLDER: &'static str =
-        "the file adds new apps. Say where their keys go, with --keys and a folder";
+        "the file makes new security groups. Say where their keys go, with --keys and a folder";
 
     pub fn new(link: ServerLink, dry_run: bool) -> Self {
         Self { link, dry_run }
@@ -26,10 +26,9 @@ impl Commander {
         match topic {
             Topic::Drives(command) => self.drives(command),
             Topic::People(command) => self.people(command),
-            Topic::Limits(limits) => self.limits(limits),
+            Topic::Limits { file_size } => self.limits(file_size),
             Topic::Network(command) => self.network(command),
             Topic::Groups(command) => self.groups(command),
-            Topic::Apps(command) => self.apps(command),
             Topic::Show => self.show(),
             Topic::Apply { file, keys } => self.apply(&file, keys.as_deref()),
         }
@@ -70,12 +69,11 @@ impl Commander {
         self.change(&plan)
     }
 
-    fn limits(&self, limits: LimitsArgs) -> Result<Outcome, CliError> {
+    fn limits(&self, file_size: Option<Size>) -> Result<Outcome, CliError> {
         let planner = PeoplePlanner::read(&self.link)?;
-        let wanted = WantedLimits::from(limits);
-        match wanted.file_size.is_none() && wanted.space.is_none() {
-            true => Ok(Lister::limits(&planner.limits())),
-            false => self.change(&planner.set_limits(&wanted)),
+        match file_size {
+            None => Ok(Lister::limits(&planner.limits())),
+            Some(_) => self.change(&planner.set_limits(&WantedLimits { file_size })),
         }
     }
 
@@ -90,36 +88,21 @@ impl Commander {
     }
 
     fn groups(&self, command: GroupsCommand) -> Result<Outcome, CliError> {
-        let report: AppReport = self.link.get(AppPlanner::PATH)?;
+        let report: AppReport = self.link.get(GroupPlanner::PATH)?;
         let planner = GroupPlanner::new(&report);
-        let plan = match command {
-            GroupsCommand::List => return Ok(Lister::groups(&report)),
-            GroupsCommand::Create { group, allow, port } => planner.set(&WantedGroup {
-                name: group,
-                allow,
-                port,
-            })?,
-            GroupsCommand::Remove { group } => planner.remove(&group),
-        };
-        self.change(&plan)
-    }
-
-    fn apps(&self, command: AppsCommand) -> Result<Outcome, CliError> {
-        let report: AppReport = self.link.get(AppPlanner::PATH)?;
-        let planner = AppPlanner::new(&report);
         match command {
-            AppsCommand::List => Ok(Lister::apps(&report)),
-            AppsCommand::Add {
-                app,
-                drive,
+            GroupsCommand::List => Ok(Lister::groups(&report)),
+            GroupsCommand::Create {
                 group,
+                drive,
+                allow,
                 limits,
                 key_file,
             } => {
-                let wanted = WantedApp {
-                    name: app,
+                let wanted = WantedGroup {
+                    name: group,
                     drive,
-                    groups: (!group.is_empty()).then_some(group),
+                    allow,
                     file_size: limits.file_size,
                     space: limits.space,
                 };
@@ -129,15 +112,14 @@ impl Commander {
                     .and(Self::known(&report, &wanted.name));
                 self.runner(place).run(&plan)
             }
-            AppsCommand::Groups { app, group } => self.change(&planner.set_groups(&app, &group)?),
-            AppsCommand::Limits { app, limits } => {
-                self.change(&planner.set_limits(&app, &limits.into())?)
+            GroupsCommand::Limits { group, limits } => {
+                self.change(&planner.set_limits(&group, &limits)?)
             }
-            AppsCommand::NewKey { app, key_file } => {
+            GroupsCommand::NewKey { group, key_file } => {
                 let place = key_file.map_or(KeyPlace::Shown, KeyPlace::File);
-                self.runner(place).run(&planner.new_key(&app)?)
+                self.runner(place).run(&planner.new_key(&group)?)
             }
-            AppsCommand::Remove { app } => self.change(&planner.remove(&app)),
+            GroupsCommand::Remove { group } => self.change(&planner.remove(&group)),
         }
     }
 
@@ -145,7 +127,7 @@ impl Commander {
         let app = report.app(name);
         app.map(|_| {
             Plan::note(format!(
-                "The app {name} was there already, so it keeps its key. For a new key, use: sluice apps new-key {name}"
+                "The security group {name} was there already, so it keeps its key. For a new key, use: sluice groups new-key {name}"
             ))
         })
         .unwrap_or_default()

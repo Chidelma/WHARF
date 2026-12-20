@@ -4,8 +4,8 @@ use axum::Json;
 use axum::extract::{Path, State};
 
 use crate::{
-    AppGroups, AppKeyView, AppLimits, AppReport, AppRequest, BlockingWork, BrowseError,
-    GroupRequest, LocalOnly, PeerAddress, ServerState,
+    AppAllow, AppKeyView, AppLimits, AppReport, AppRequest, BlockingWork, BrowseError, LocalOnly,
+    PeerAddress, ServerState,
 };
 
 pub struct AppRoutes;
@@ -49,37 +49,14 @@ impl AppRoutes {
         .await
     }
 
-    pub async fn set_groups(
+    pub async fn set_allow(
         State(state): Shared,
         peer: PeerAddress,
         Path(name): Path<String>,
-        Json(chosen): Json<AppGroups>,
+        Json(chosen): Json<AppAllow>,
     ) -> Answer<AppReport> {
         Self::act(state, peer, move |state| {
-            Ok(state.apps().store().set_groups(&name, &chosen.groups)?)
-        })
-        .await
-    }
-
-    pub async fn save_group(
-        State(state): Shared,
-        peer: PeerAddress,
-        Path(name): Path<String>,
-        Json(request): Json<GroupRequest>,
-    ) -> Answer<AppReport> {
-        Self::act(state, peer, move |state| {
-            state.apps().save_group(&name, &request)
-        })
-        .await
-    }
-
-    pub async fn remove_group(
-        State(state): Shared,
-        peer: PeerAddress,
-        Path(name): Path<String>,
-    ) -> Answer<AppReport> {
-        Self::act(state, peer, move |state| {
-            Ok(state.apps().store().remove_group(&name)?)
+            state.apps().set_allow(&name, &chosen.allow)
         })
         .await
     }
@@ -108,7 +85,7 @@ impl AppRoutes {
         T: Send + 'static,
         F: FnOnce(&ServerState) -> Result<T, BrowseError> + Send + 'static,
     {
-        LocalOnly::check_apps(peer)?;
+        LocalOnly::check(peer)?;
         Ok(Json(BlockingWork::run(move || work(&state)).await?))
     }
 }

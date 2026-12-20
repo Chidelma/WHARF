@@ -21,10 +21,14 @@ impl PrivateFile {
     }
 
     pub fn save<T: Serialize>(path: &Path, book: &T) -> Result<()> {
+        Self::write(path, &serde_json::to_vec_pretty(book)?)
+    }
+
+    pub fn write(path: &Path, bytes: &[u8]) -> Result<()> {
         let work = Self::work_path(path);
         fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))?;
         let mut file = Self::private(&work)?;
-        file.write_all(&serde_json::to_vec_pretty(book)?)?;
+        file.write_all(bytes)?;
         file.sync_all()?;
         fs::rename(&work, path)
     }

@@ -3,7 +3,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{CliError, WantedApp, WantedDrive, WantedGroup, WantedLimits, WantedNetwork};
+use crate::{CliError, WantedDrive, WantedGroup, WantedLimits, WantedNetwork};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -16,8 +16,6 @@ pub struct Settings {
     pub network: Option<WantedNetwork>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<WantedGroup>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub apps: Vec<WantedApp>,
 }
 
 impl Settings {

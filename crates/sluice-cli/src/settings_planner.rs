@@ -1,7 +1,6 @@
 use crate::{
-    AppPlanner, AppReport, CliError, Drive, DrivePlanner, GroupPlanner, NetworkPlanner,
-    PeoplePlanner, Plan, ServerLink, Settings, Size, WantedAccess, WantedApp, WantedDrive,
-    WantedGroup,
+    AppReport, CliError, Drive, DrivePlanner, GroupPlanner, NetworkPlanner, PeoplePlanner, Plan,
+    ServerLink, Settings, Size, WantedAccess, WantedDrive, WantedGroup,
 };
 
 pub struct SettingsPlanner<'a> {
@@ -18,17 +17,16 @@ impl<'a> SettingsPlanner<'a> {
             .drives(settings)?
             .and(self.limits(settings)?)
             .and(self.network(settings)?)
-            .and(self.apps(settings)?))
+            .and(self.groups(settings)?))
     }
 
     pub fn show(&self) -> Result<Settings, CliError> {
-        let report: AppReport = self.link.get(AppPlanner::PATH)?;
+        let report: AppReport = self.link.get(GroupPlanner::PATH)?;
         Ok(Settings {
             drives: Self::shown_drives(&DrivePlanner::read(self.link)?),
             limits: Some(PeoplePlanner::read(self.link)?.limits()),
             network: NetworkPlanner::read(self.link)?.wanted(),
             groups: Self::shown_groups(&report),
-            apps: Self::shown_apps(&report),
         })
     }
 
@@ -59,29 +57,23 @@ impl<'a> SettingsPlanner<'a> {
         }
     }
 
-    fn apps(&self, settings: &Settings) -> Result<Plan, CliError> {
-        match settings.groups.is_empty() && settings.apps.is_empty() {
+    fn groups(&self, settings: &Settings) -> Result<Plan, CliError> {
+        match settings.groups.is_empty() {
             true => Ok(Plan::default()),
-            false => self.groups_and_apps(settings),
+            false => self.all_groups(settings),
         }
     }
 
-    fn groups_and_apps(&self, settings: &Settings) -> Result<Plan, CliError> {
-        let report: AppReport = self.link.get(AppPlanner::PATH)?;
-        let groups = GroupPlanner::new(&report);
-        let plan = settings
+    fn all_groups(&self, settings: &Settings) -> Result<Plan, CliError> {
+        let report: AppReport = self.link.get(GroupPlanner::PATH)?;
+        let drives = self.drives_for_apps(settings, &report)?;
+        let planner = GroupPlanner::new(&report).expecting(drives);
+        settings
             .groups
             .iter()
             .try_fold(Plan::default(), |plan, group| {
-                groups.set(group).map(|more| plan.and(more))
-            })?;
-        let names = settings.groups.iter().map(|group| group.name.clone());
-        let drives = self.drives_for_apps(settings, &report)?;
-        let apps = AppPlanner::new(&report).expecting(drives, names.collect());
-        settings
-            .apps
-            .iter()
-            .try_fold(plan, |plan, app| apps.set(app).map(|more| plan.and(more)))
+                planner.set(group).map(|more| plan.and(more))
+            })
     }
 
     fn drives_for_apps(
@@ -111,22 +103,11 @@ impl<'a> SettingsPlanner<'a> {
     }
 
     fn shown_groups(report: &AppReport) -> Vec<WantedGroup> {
-        let groups = report.groups.iter();
-        groups
-            .map(|group| WantedGroup {
-                name: group.name.clone(),
-                allow: group.rules.iter().map(|rule| rule.from.clone()).collect(),
-                port: None,
-            })
-            .collect()
-    }
-
-    fn shown_apps(report: &AppReport) -> Vec<WantedApp> {
         let apps = report.apps.iter();
-        apps.map(|app| WantedApp {
+        apps.map(|app| WantedGroup {
             name: app.name.clone(),
             drive: app.drive_name.clone(),
-            groups: Some(app.groups.clone()),
+            allow: app.allow.clone(),
             file_size: Some(Size(app.file_bytes)),
             space: Some(Size(app.space_bytes)),
         })

@@ -1,4 +1,3 @@
-use std::fs;
 use std::path::PathBuf;
 
 use sluice_accounts::{AccountError, App, AppName, AppStore};
@@ -6,7 +5,7 @@ use tempfile::TempDir;
 
 fn add(store: &AppStore, name: &str) -> App {
     store
-        .add(name, PathBuf::from("/drive"), &[], &|_| Ok(()))
+        .add(name, PathBuf::from("/drive"), Vec::new(), &|_| Ok(()))
         .ok()
         .unwrap()
 }
@@ -72,14 +71,14 @@ fn two_apps_get_different_keys() {
 fn a_used_name_is_refused() {
     let store = AppStore::default();
     add(&store, "photos");
-    let again = store.add("photos", PathBuf::from("/other"), &[], &|_| Ok(()));
+    let again = store.add("photos", PathBuf::from("/other"), Vec::new(), &|_| Ok(()));
     assert_eq!(problem(again), AccountError::NameTaken);
 }
 
 #[test]
 fn an_app_without_a_folder_is_not_kept() {
     let store = AppStore::default();
-    let failed = store.add("photos", PathBuf::from("/drive"), &[], &|name| {
+    let failed = store.add("photos", PathBuf::from("/drive"), Vec::new(), &|name| {
         Err(AccountError::AppFolderInUse(name.to_string()))
     });
     assert!(failed.is_err());
@@ -131,6 +130,7 @@ fn apps_stay_after_a_restart() {
 #[cfg(unix)]
 #[test]
 fn only_the_owner_can_read_the_keys() {
+    use std::fs;
     use std::os::unix::fs::PermissionsExt;
     let folder = TempDir::new().unwrap();
     let path = folder.path().join("apps.json");

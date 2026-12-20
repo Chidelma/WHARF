@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
-use crate::{BrowseError, PeopleLimits, SizeText, SpaceBook, SpaceHold, Spot};
+use crate::{BrowseError, SizeText, SpaceBook, SpaceHold, SpaceLimits, Spot};
 
 #[derive(Clone)]
 pub struct SpaceRule {
-    limits: PeopleLimits,
+    limits: SpaceLimits,
     book: Arc<SpaceBook>,
 }
 
 impl SpaceRule {
-    pub fn new(limits: PeopleLimits, book: Arc<SpaceBook>) -> Self {
+    pub fn new(limits: SpaceLimits, book: Arc<SpaceBook>) -> Self {
         Self { limits, book }
     }
 
@@ -27,7 +27,7 @@ impl SpaceRule {
 
     pub fn hold(&self, spot: &Spot, bytes: u64) -> Result<Option<SpaceHold>, BrowseError> {
         self.limits
-            .person_bytes
+            .space_bytes
             .filter(|_| spot.counted)
             .map(|limit| self.book.hold(&spot.root, bytes, limit))
             .transpose()
@@ -35,17 +35,17 @@ impl SpaceRule {
 
     pub fn count_again(&self, spot: &Spot) {
         self.limits
-            .person_bytes
+            .space_bytes
             .filter(|_| spot.counted)
             .iter()
             .for_each(|_| self.book.count_again(&spot.root));
     }
 
     pub fn used(&self, spot: &Spot) -> Option<u64> {
-        self.limits.person_bytes.map(|_| self.book.used(&spot.root))
+        self.limits.space_bytes.map(|_| self.book.used(&spot.root))
     }
 
-    pub fn limits(&self) -> PeopleLimits {
+    pub fn limits(&self) -> SpaceLimits {
         self.limits
     }
 }

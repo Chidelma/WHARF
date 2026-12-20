@@ -1,12 +1,11 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 
-use sluice_accounts::{App, AppBook, AppStore, Group};
+use sluice_accounts::{AddressRange, App, AppStore};
 
 use crate::{
     AppDrive, AppFolder, AppKeyView, AppLimits, AppReport, AppRequest, AppView, BrowseError, Clock,
-    DriveAccess, DriveCatalog, DriveKey, GroupRequest, GroupView, Refusal, RefusalBook, S3Error,
-    SharedDrive,
+    DriveAccess, DriveCatalog, DriveKey, Refusal, RefusalBook, S3Error, SharedDrive,
 };
 
 #[derive(Default)]
@@ -41,13 +40,15 @@ impl AppBoard {
     pub fn report(&self, catalog: &DriveCatalog) -> AppReport {
         let drives = catalog.connected_drives();
         let book = self.store.book();
-        let apps = book.apps.iter();
         AppReport {
             address: self.address.clone(),
             port: self.port,
             guarded: !catalog.may_change_settings(IpAddr::V4(Ipv4Addr::LOCALHOST)),
-            apps: apps.map(|app| self.view_of(&book, app, &drives)).collect(),
-            groups: Self::groups_of(&book),
+            apps: book
+                .apps
+                .iter()
+                .map(|app| self.view_of(app, &drives))
+                .collect(),
             drives: Self::offered(catalog, &drives),
         }
     }
@@ -58,9 +59,10 @@ impl AppBoard {
         request: &AppRequest,
     ) -> Result<AppKeyView, BrowseError> {
         let drive = catalog.writable_root(&request.drive)?;
+        let allow = Self::ranges_of(&request.allow)?;
         let app = self
             .store
-            .add(&request.name, drive.clone(), &request.groups, &|name| {
+            .add(&request.name, drive.clone(), allow, &|name| {
                 AppFolder::make_new(&drive, name)
             })?;
         Ok(Self::key_of(app))
@@ -78,12 +80,8 @@ impl AppBoard {
         Ok(self.store.set_limits(name, file_bytes, space_bytes)?)
     }
 
-    pub fn save_group(&self, name: &str, request: &GroupRequest) -> Result<(), BrowseError> {
-        let rules = request.rules.iter();
-        let rules = rules
-            .map(|rule| rule.rule(self.port))
-            .collect::<Result<_, _>>()?;
-        Ok(self.store.save_group(name, rules)?)
+    pub fn set_allow(&self, name: &str, allow: &[String]) -> Result<(), BrowseError> {
+        Ok(self.store.set_allow(name, Self::ranges_of(allow)?)?)
     }
 
     pub fn remove(&self, name: &str) -> Result<(), BrowseError> {
@@ -94,7 +92,7 @@ impl AppBoard {
 
     pub fn check_address(&self, app: &App, address: Option<IpAddr>) -> Result<(), S3Error> {
         address
-            .filter(|address| self.store.admits(app, *address, self.port))
+            .filter(|address| app.admits(*address))
             .map(drop)
             .ok_or_else(|| self.refused(app, address))
     }
@@ -109,23 +107,22 @@ impl AppBoard {
             |address| address.to_string(),
         );
         S3Error::AddressRefused(format!(
-            "No security group of this app allows the address {shown}."
+            "The security group {} does not allow the address {shown}.",
+            app.name
         ))
     }
 
-    fn groups_of(book: &AppBook) -> Vec<GroupView> {
-        let view = |group: &Group| GroupView {
-            apps: book.users_of(&group.name),
-            name: group.name.clone(),
-            rules: group.rules.clone(),
-        };
-        book.groups.iter().map(view).collect()
+    fn ranges_of(texts: &[String]) -> Result<Vec<AddressRange>, BrowseError> {
+        texts
+            .iter()
+            .map(|text| AddressRange::parse(text).map_err(BrowseError::BadSetting))
+            .collect()
     }
 
-    fn refusal_of(&self, book: &AppBook, app: &App) -> Option<Refusal> {
+    fn refusal_of(&self, app: &App) -> Option<Refusal> {
         self.refusals
             .last(&app.name)
-            .filter(|(address, _)| !book.admits(app, *address, self.port))
+            .filter(|(address, _)| !app.admits(*address))
             .map(|(address, at)| Refusal {
                 address: address.to_string(),
                 at,
@@ -156,7 +153,7 @@ impl AppBoard {
         }
     }
 
-    fn view_of(&self, book: &AppBook, app: &App, drives: &[SharedDrive]) -> AppView {
+    fn view_of(&self, app: &App, drives: &[SharedDrive]) -> AppView {
         let drive = drives.iter().find(|drive| drive.path == app.drive);
         AppView {
             drive: DriveKey::of(&app.drive),
@@ -165,8 +162,8 @@ impl AppBoard {
             writable: drive.is_some_and(Self::is_writable),
             name: app.name.clone(),
             access_key: app.access_key.clone(),
-            groups: app.groups.clone(),
-            refused: self.refusal_of(book, app),
+            allow: app.allow.iter().copied().map(String::from).collect(),
+            refused: self.refusal_of(app),
             file_bytes: app.file_bytes,
             space_bytes: app.space_bytes,
         }

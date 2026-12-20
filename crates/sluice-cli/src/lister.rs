@@ -41,47 +41,26 @@ impl Lister {
 
     pub fn limits(limits: &WantedLimits) -> Outcome {
         let file = limits.file_size.unwrap_or(Size(None));
-        let space = limits.space.unwrap_or(Size(None));
-        let lines = vec![
-            format!("Largest file: {file}"),
-            format!("Space for each person: {space}"),
-        ];
+        let lines = vec![format!("Largest file: {file}")];
         Outcome::new(lines, json!(limits))
     }
 
     pub fn groups(report: &AppReport) -> Outcome {
-        let rows = report.groups.iter().map(|group| {
-            let from: Vec<&str> = group.rules.iter().map(|rule| rule.from.as_str()).collect();
-            format!(
-                "{}: allows {} to port {}, used by {}",
-                group.name,
-                Self::list(&from),
-                report.port,
-                Self::list(&group.apps)
-            )
-        });
-        let data = report
-            .groups
-            .iter()
-            .map(|group| json!({ "name": group.name, "rules": group.rules, "apps": group.apps }));
-        Self::page(rows.collect(), data.collect())
-    }
-
-    pub fn apps(report: &AppReport) -> Outcome {
         let rows = report.apps.iter().map(|app| {
             let refused = app.refused.as_ref();
             format!(
-                "{}: drive {}, security groups {}, largest file {}, space {}{}",
+                "{}: drive {}, allows {} to port {}, largest file {}, space {}{}",
                 app.name,
                 app.drive_name,
-                Self::list(&app.groups),
+                Self::list(&app.allow),
+                report.port,
                 Size(app.file_bytes),
                 Size(app.space_bytes),
                 refused.map_or_else(String::new, Self::refusal)
             )
         });
         let data = report.apps.iter().map(|app| {
-            json!({ "name": app.name, "drive": app.drive_name, "groups": app.groups,
+            json!({ "name": app.name, "drive": app.drive_name, "allow": app.allow,
                 "file_size": Size(app.file_bytes), "space": Size(app.space_bytes),
                 "endpoint": report.address,
                 "refused_address": app.refused.as_ref().map(|refused| &refused.address) })

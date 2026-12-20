@@ -73,3 +73,10 @@ fn folder_in_place_of_file_is_refused() {
 fn usual_file_is_named_server_json() {
     assert!(ConfigFile::usual_path().ends_with("Sluice/server.json"));
 }
+
+#[test]
+fn an_old_space_limit_for_people_is_left_out() {
+    let (_folder, path) = config_with(r#"{"people":{"limits":{"file_bytes":5,"person_bytes":9}}}"#);
+    let config = ConfigFile::load(&path).unwrap();
+    assert_eq!(config.people.limits.file_bytes, Some(5));
+}

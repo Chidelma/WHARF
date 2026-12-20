@@ -24,7 +24,7 @@ pub struct CommandLine {
         long,
         global = true,
         env = "SLUICE_KEY_FILE",
-        help = "File that holds the admin key. SLUICE_KEY may hold the key itself"
+        help = "The file admin.key that Sluice writes next to its settings file. Only the user that runs Sluice can read it. SLUICE_KEY may hold the key itself"
     )]
     pub admin_key_file: Option<PathBuf>,
     #[arg(long, global = true, help = "Answer in JSON, for programs")]

@@ -19,7 +19,6 @@ impl<'a> Places<'a> {
         "Shared files and buckets do not work together. Use My files instead";
     const OPEN_FIRST: &'static str =
         "Open one of the shared folders first. Nothing can be added next to them";
-    const NO_LIMIT: &'static str = "Only My files has a limit";
     const THEIR_TRASH: &'static str =
         "What you delete here goes to the trash of the person who shared it";
 
@@ -47,13 +46,6 @@ impl<'a> Places<'a> {
         match PlaceId::parse(id) {
             PlaceId::Shared(_) => Err(BrowseError::NotYours(Self::THEIR_TRASH)),
             _ => self.write(id, ""),
-        }
-    }
-
-    pub fn counted(&self, id: &str) -> Result<Spot, BrowseError> {
-        match PlaceId::parse(id) {
-            PlaceId::Mine(_) => self.read(id, ""),
-            _ => Err(BrowseError::NotYours(Self::NO_LIMIT)),
         }
     }
 

@@ -8,7 +8,7 @@ use sluice_files::DriveRoot;
 
 use crate::{
     BlockingWork, BrowseError, FolderQuery, PeopleBoard, Places, ServerState, SharingRequest,
-    SharingView, SpaceView, Visitor,
+    SharingView, Visitor,
 };
 
 pub struct SharingRoutes;
@@ -37,22 +37,6 @@ impl SharingRoutes {
     ) -> Answer {
         let view = BlockingWork::run(move || Self::keep(&state, &visitor, &id, &request)).await?;
         Ok(Json(view))
-    }
-
-    pub async fn space(
-        State(state): Shared,
-        Extension(visitor): Extension<Visitor>,
-        Path(id): Path<String>,
-    ) -> Result<Json<SpaceView>, BrowseError> {
-        let spot = Places::new(state.catalog(), &visitor).counted(&id)?;
-        let rule = state.space_rule();
-        let limits = rule.limits();
-        let used_bytes = BlockingWork::run(move || Ok(rule.used(&spot))).await?;
-        Ok(Json(SpaceView {
-            used_bytes,
-            person_bytes: limits.person_bytes,
-            file_bytes: limits.file_bytes,
-        }))
     }
 
     fn keep(

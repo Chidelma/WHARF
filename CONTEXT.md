@@ -42,13 +42,19 @@
 - **Shared**: the place on an open drive that lists what others share with the
   visitor. It is a view of shares, not a folder on the drive. Do not confuse
   it with a shared drive.
-- **Limits**: the largest size of one file, and the total size of one vault.
-  The Trash of a vault counts.
+- **Limit for people**: the largest size of one file that a person may upload.
+  There is no limit on the total size of a vault.
 - **Person from the network**: a person whose name a trusted proxy sends in a
   header (`people_from`). They have an account and a vault, but no password.
 - **App**: a program that keeps its files on a shared drive through the S3 API.
-  It has one access key, one secret key and one folder, `Apps/<name>`, which it
-  sees as one bucket. An app is not a person: it has no account and no vault.
+  An app is not a person: it has no account and no vault.
+- **Security group**: everything about one app, under the app's name: its
+  folder `Apps/<name>`, which it sees as one bucket, one access key and one
+  secret key, the addresses it may come from, and its limits (largest file and
+  space). There is one group per app; the code calls it `App`.
+- **Machine key**: the key in `admin.key` next to `server.json`. Sluice makes
+  it once. Whoever sends it is an admin. Only the user that runs Sluice can
+  read the file.
 - **Connected bucket**: a bucket on another S3 service that the server can
   open, copy to and from, and mirror to.
 - **Mirror**: what the web page calls a sync pair: one shared drive copied in
@@ -72,7 +78,10 @@
   for apps are in `apps.json`, for the user of Sluice only; a secret is shown
   once and never logged.
 - An app never reads, changes or learns the name of anything outside its own
-  folder. A request without a right signature gets nothing.
+  folder. A request without a right signature, or from an address that its
+  security group does not allow, gets nothing.
+- The machine key is never shown, logged or sent anywhere by Sluice; only its
+  hash is kept in memory.
 - Sluice opens nothing, and writes no person's file, on a disk of the server.
   The check runs each time a drive is opened, because a network drive can drop
   out and leave an empty local folder behind.

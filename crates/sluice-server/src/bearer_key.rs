@@ -1,6 +1,7 @@
 use axum::http::HeaderMap;
 use axum::http::header::AUTHORIZATION;
-use sluice_accounts::KeyStore;
+
+use crate::MachineKey;
 
 pub struct BearerKey;
 
@@ -12,7 +13,7 @@ impl BearerKey {
             .get(AUTHORIZATION)
             .and_then(|value| value.to_str().ok())
             .and_then(|text| text.strip_prefix(Self::KIND))
-            .filter(|key| key.starts_with(KeyStore::START))
+            .filter(|key| key.starts_with(MachineKey::START))
             .map(String::from)
     }
 }

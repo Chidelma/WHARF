@@ -228,12 +228,12 @@ async fn a_name_that_is_used_on_one_drive_makes_no_vault_on_the_others() {
 #[tokio::test]
 async fn the_limits_are_saved() {
     let fixture = Fixture::new();
-    let limits = json!({"file_bytes": 2_000, "person_bytes": 5_000});
+    let limits = json!({"file_bytes": 2_000});
     let (_, report) = fixture
         .admin("POST", "/api/settings/limits", limits.clone())
         .await;
     assert_eq!(report["limits"], limits);
-    assert_eq!(fixture.saved().people.limits.person_bytes, Some(5_000));
+    assert_eq!(fixture.saved().people.limits.file_bytes, Some(2_000));
 }
 
 #[tokio::test]
@@ -241,7 +241,7 @@ async fn limits_can_be_taken_away() {
     let fixture = Fixture::new();
     let path = "/api/settings/limits";
     fixture.admin("POST", path, json!({"file_bytes": 9})).await;
-    let none = json!({"file_bytes": null, "person_bytes": null});
+    let none = json!({"file_bytes": null});
     let (_, report) = fixture.admin("POST", path, none).await;
     assert_eq!(report["limits"], json!({}));
 }

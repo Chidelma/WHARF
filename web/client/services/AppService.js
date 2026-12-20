@@ -1,5 +1,5 @@
+import { AddressUtils } from '/shared/utils/AddressUtils.js'
 import { ReplyUtils } from '/shared/utils/ReplyUtils.js'
-import { RuleUtils } from '/shared/utils/RuleUtils.js'
 import { SizeUtils } from '/shared/utils/SizeUtils.js'
 
 @Service
@@ -7,9 +7,8 @@ export default class AppService {
   static _SECOND = 1000
   static _AND = ', '
   static _NO_KEY = /** @type {AppKey} */ ({ name: '', access_key: '', secret_key: '' })
-  static _NO_FORM = /** @type {AppForm} */ ({ name: '', drive: '', file: '', space: '', groups: [] })
-  static _NO_GROUP = /** @type {GroupForm} */ ({ name: '', addresses: '' })
-  static _EMPTY = /** @type {AppReport} */ ({ address: '', port: 0, guarded: true, drives: [], groups: [], apps: [] })
+  static _NO_FORM = /** @type {AppForm} */ ({ name: '', drive: '', file: '', space: '', addresses: '' })
+  static _EMPTY = /** @type {AppReport} */ ({ address: '', port: 0, guarded: true, drives: [], apps: [] })
 
   /** @type {AppClient} */
   @Needs
@@ -25,25 +24,15 @@ export default class AppService {
   rows = []
   /** @type {AppView[]} */
   _apps = []
-  /** @type {GroupView[]} */
-  _groups = []
-  /** @type {GroupRow[]} */
-  groupRows = []
-  /** @type {GroupChoice[]} */
-  choices = []
   /** @type {AppForm} */
   form = AppService._NO_FORM
-  /** @type {GroupForm} */
-  group = AppService._NO_GROUP
   /** @type {AppKey} */
   key = AppService._NO_KEY
-  /** @type {'' | 'add' | 'limits' | 'key' | 'groups' | 'remove' | 'saveGroup' | 'removeGroup'} */
+  /** @type {'' | 'add' | 'addresses' | 'limits' | 'key' | 'remove'} */
   question = ''
   asked = ''
-  askedGroup = ''
   notice = ''
   saved = ''
-  groupSaved = ''
 
   @OnStart
   async initialize() {
@@ -53,7 +42,7 @@ export default class AppService {
 
   /**
    * @param {Event | null} event
-   * @param {'add' | 'limits' | 'key' | 'groups' | 'remove'} question
+   * @param {'add' | 'addresses' | 'limits' | 'key' | 'remove'} question
    * @param {string} name
    */
   ask(event, question, name) {
@@ -61,58 +50,6 @@ export default class AppService {
     this.question = question
     this.asked = name
     this.form = this._formOf(name)
-    this._offerGroups()
-  }
-
-  /**
-   * @param {Event | null} event
-   * @param {'saveGroup' | 'removeGroup'} question
-   * @param {string} name
-   */
-  askGroup(event, question, name) {
-    this._start()
-    this.question = question
-    this.askedGroup = name
-    this.group = { name, addresses: RuleUtils.addressesOf(this._rulesOf(name)).join('\n') }
-  }
-
-  /**
-   * @param {Event | null} event
-   * @param {string} name
-   */
-  pick(event, name) {
-    const others = this.form.groups.filter((group) => group !== name)
-    const groups = [[...others, name], others][Number(this.form.groups.includes(name))]
-    this.form = { ...this.form, groups }
-    this._offerGroups()
-  }
-
-  /**
-   * @param {Event} event
-   * @param {keyof GroupForm} field
-   */
-  typeGroup(event, field) {
-    const input = /** @type {HTMLInputElement} */ (event.target)
-    this.group = { ...this.group, [field]: input.value }
-  }
-
-  /** @param {Event | null} event */
-  async saveGroup(event) {
-    const name = this.group.name.trim()
-    const rules = RuleUtils.rulesOf(this.group.addresses)
-    await this._changeGroup(() => this.appClient.saveGroup(name, { rules }), `The security group ${name} is saved.`)
-  }
-
-  /** @param {Event | null} event */
-  async removeGroup(event) {
-    const name = this.askedGroup
-    await this._changeGroup(() => this.appClient.removeGroup(name), `The security group ${name} is removed.`)
-  }
-
-  /** @param {Event | null} event */
-  async saveGroups(event) {
-    const { groups } = this.form
-    await this._change(() => this.appClient.setGroups(this.asked, { groups }), `The security groups of ${this.asked} are saved.`)
   }
 
   /** @param {Event | null} event */
@@ -136,8 +73,15 @@ export default class AppService {
 
   /** @param {Event | null} event */
   async add(event) {
-    const { name, drive, groups } = this.form
-    await this._takeKey(() => this.appClient.add({ name: name.trim(), drive, groups }))
+    const { name, drive, addresses } = this.form
+    const allow = AddressUtils.listOf(addresses)
+    await this._takeKey(() => this.appClient.add({ name: name.trim(), drive, allow }))
+  }
+
+  /** @param {Event | null} event */
+  async saveAddresses(event) {
+    const allow = AddressUtils.listOf(this.form.addresses)
+    await this._change(() => this.appClient.setAllow(this.asked, { allow }), `The addresses of ${this.asked} are saved.`)
   }
 
   /** @param {Event | null} event */
@@ -174,16 +118,6 @@ export default class AppService {
   }
 
   /**
-   * @param {() => Promise<AppReport | void>} work
-   * @param {string} done
-   */
-  async _changeGroup(work, done) {
-    await this._change(work, done)
-    this.groupSaved = this.saved
-    this.saved = ''
-  }
-
-  /**
    * @param {() => Promise<void>} work
    * @param {string} done
    */
@@ -212,30 +146,21 @@ export default class AppService {
   _start() {
     this._close()
     this.saved = ''
-    this.groupSaved = ''
     this.key = AppService._NO_KEY
   }
 
   _close() {
     this.question = ''
     this.asked = ''
-    this.askedGroup = ''
     this.notice = ''
     this.form = AppService._NO_FORM
-    this.group = AppService._NO_GROUP
-  }
-
-  _offerGroups() {
-    this.choices = this._groups.map(({ name }) => ({ name, picked: this.form.groups.includes(name) }))
   }
 
   /** @param {AppReport | void} report */
   _show(report) {
-    const { address, port, guarded, drives, groups, apps } = this._reportOf(report)
+    const { address, port, guarded, drives, apps } = this._reportOf(report)
     this.address = address
     this.port = port
-    this._groups = groups
-    this.groupRows = groups.map((group) => this._groupRowOf(group))
     this.guarded = guarded
     this.drives = drives
     this._apps = apps
@@ -264,40 +189,16 @@ export default class AppService {
    */
   _formOf(name) {
     const app = this._apps.find((known) => known.name === name)
-    return { name: '', drive: this._firstDrive(), groups: this._groupNamesOf(app), file: SizeUtils.gigabytesOf(app?.file_bytes), space: SizeUtils.gigabytesOf(app?.space_bytes) }
-  }
-
-  /**
-   * @param {string} name
-   * @returns {GroupRule[]}
-   */
-  _rulesOf(name) {
-    return this._groups.find((group) => group.name === name)?.rules ?? []
-  }
-
-  /**
-   * @param {GroupView} group
-   * @returns {GroupRow}
-   */
-  _groupRowOf({ name, rules, apps }) {
-    return { name, addresses: this._listOf(RuleUtils.addressesOf(rules), 'no address'), apps: this._listOf(apps, 'no app') }
-  }
-
-  /**
-   * @param {string[]} names
-   * @param {string} nothing
-   * @returns {string}
-   */
-  _listOf(names, nothing) {
-    return names.join(AppService._AND) || nothing
+    const addresses = AddressUtils.shownOf(this._allowOf(app)).join('\n')
+    return { name: '', drive: this._firstDrive(), addresses, file: SizeUtils.gigabytesOf(app?.file_bytes), space: SizeUtils.gigabytesOf(app?.space_bytes) }
   }
 
   /**
    * @param {AppView | undefined} app
    * @returns {string[]}
    */
-  _groupNamesOf(app) {
-    return app?.groups ?? []
+  _allowOf(app) {
+    return app?.allow ?? []
   }
 
   /** @returns {string} */
@@ -310,7 +211,7 @@ export default class AppService {
    * @returns {AppRow}
    */
   _rowOf(app) {
-    return { name: app.name, accessKey: app.access_key, state: this._stateOf(app), limits: this._limitsOf(app), groups: this._groupsOf(app), refused: this._refusedOf(app) }
+    return { name: app.name, accessKey: app.access_key, state: this._stateOf(app), limits: this._limitsOf(app), addresses: this._addressesOf(app), refused: this._refusedOf(app) }
   }
 
   /**
@@ -327,8 +228,9 @@ export default class AppService {
    * @param {AppView} app
    * @returns {string}
    */
-  _groupsOf({ groups }) {
-    return groups.length === 0 ? 'No security group, so every request is refused' : `Security groups: ${groups.join(AppService._AND)}`
+  _addressesOf({ allow }) {
+    const shown = AddressUtils.shownOf(allow).join(AppService._AND)
+    return allow.length === 0 ? 'No address yet, so every request is refused' : `Allows ${shown} to port ${this.port}`
   }
 
   /**

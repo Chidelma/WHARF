@@ -38,7 +38,7 @@ impl Fixture {
 }
 
 #[tokio::test]
-async fn an_address_in_a_group_is_let_in() {
+async fn an_address_in_the_security_group_is_let_in() {
     let fixture = Fixture::new();
     let answer = fixture.list("127.0.0.1", AppServer::signer()).await;
     assert_eq!(answer.status, StatusCode::OK);
@@ -59,8 +59,8 @@ async fn another_address_is_refused_and_shown_to_the_admin() {
 async fn an_address_is_not_shown_once_it_is_allowed() {
     let fixture = Fixture::new();
     fixture.list(FAR, AppServer::signer()).await;
-    let request = serde_json::from_str(r#"{"rules":[{"from":"192.168.1.0/24"}]}"#).unwrap();
-    fixture.state.apps().save_group("near", &request).unwrap();
+    let allow = [String::from("192.168.1.0/24")];
+    fixture.state.apps().set_allow("work", &allow).unwrap();
     assert_eq!(fixture.refused(), None);
     let answer = fixture.list(FAR, AppServer::signer()).await;
     assert_eq!(answer.status, StatusCode::OK);

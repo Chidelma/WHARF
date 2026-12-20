@@ -138,21 +138,15 @@ impl BrowseError {
         match error {
             AccountError::BadName
             | AccountError::BadAppName
-            | AccountError::BadGroupName
-            | AccountError::BadKeyName
             | AccountError::BadNetworkName(_)
             | AccountError::BadPassword => StatusCode::BAD_REQUEST,
             AccountError::NameTaken
             | AccountError::AppFolderInUse(_)
-            | AccountError::GroupInUse { .. }
             | AccountError::HasPassword(_)
             | AccountError::NoPassword => StatusCode::CONFLICT,
             AccountError::WrongPassword => StatusCode::FORBIDDEN,
             AccountError::TooManyAttempts => StatusCode::TOO_MANY_REQUESTS,
-            AccountError::NoSuchAccount
-            | AccountError::NoSuchApp
-            | AccountError::NoSuchGroup(_)
-            | AccountError::NoSuchKey => StatusCode::NOT_FOUND,
+            AccountError::NoSuchAccount | AccountError::NoSuchApp => StatusCode::NOT_FOUND,
             AccountError::NotSaved(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }

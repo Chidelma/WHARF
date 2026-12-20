@@ -5,7 +5,7 @@ use sluice_accounts::App;
 use sluice_files::DriveRoot;
 
 use crate::{
-    AppFolder, AppRoom, DriveAccess, PeopleLimits, S3Error, ServerState, SharedDrive, Spot,
+    AppFolder, AppRoom, DriveAccess, S3Error, ServerState, SharedDrive, SpaceLimits, Spot,
 };
 
 #[derive(Clone)]
@@ -25,9 +25,9 @@ impl AppPlace {
             .ok_or(S3Error::DriveAway)?;
         let folder = AppFolder::of(&drive.path, &app.name);
         Self::make_missing(&folder, &drive)?;
-        let limits = PeopleLimits {
+        let limits = SpaceLimits {
             file_bytes: app.file_bytes,
-            person_bytes: app.space_bytes,
+            space_bytes: app.space_bytes,
         };
         let spot = Spot::in_vault(folder.clone(), "");
         Ok(Self {

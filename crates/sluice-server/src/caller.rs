@@ -6,8 +6,6 @@ use axum::extract::{ConnectInfo, FromRequestParts};
 use axum::http::request::Parts;
 use axum::http::{Extensions, HeaderMap};
 
-use sluice_accounts::KeyScope;
-
 use crate::{
     BearerKey, BlockingWork, BrowseError, Clock, DriveCatalog, ServerState, SessionCookie, Visitor,
 };
@@ -42,10 +40,9 @@ impl Caller {
     }
 
     fn with_key(state: &ServerState, key: &str) -> Visitor {
-        match state.keys().scope_of(key) {
-            Some(KeyScope::Everything) => Visitor::Admin { name: None },
-            Some(KeyScope::Apps) => Visitor::AppKeeper,
-            None => Visitor::Nobody,
+        match state.machine_key().matches(key) {
+            true => Visitor::Admin { name: None },
+            false => Visitor::Nobody,
         }
     }
 

@@ -2,7 +2,6 @@
 pub enum Visitor {
     Admin { name: Option<String> },
     Person { name: String, vault: String },
-    AppKeeper,
     Refused { reason: String },
     Nobody,
 }
@@ -10,10 +9,6 @@ pub enum Visitor {
 impl Visitor {
     pub fn is_admin(&self) -> bool {
         matches!(self, Self::Admin { .. })
-    }
-
-    pub fn keeps_apps(&self) -> bool {
-        matches!(self, Self::Admin { .. } | Self::AppKeeper)
     }
 
     pub fn vault(&self) -> Option<&str> {
@@ -38,7 +33,7 @@ impl Visitor {
         match self {
             Self::Admin { name } => name.as_deref(),
             Self::Person { name, .. } => Some(name),
-            Self::AppKeeper | Self::Refused { .. } | Self::Nobody => None,
+            Self::Refused { .. } | Self::Nobody => None,
         }
     }
 }
