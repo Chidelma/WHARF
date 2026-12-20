@@ -1,0 +1,150 @@
+use std::collections::BTreeMap;
+
+use sluice_accounts::{ShareBook, ShareLevel, SharePlace, ShareStore};
+use tempfile::TempDir;
+
+const DRIVE: &str = "drive-1";
+
+fn place(path: &str) -> SharePlace {
+    SharePlace::new("Ada", DRIVE, path)
+}
+
+fn with(name: &str, level: ShareLevel) -> BTreeMap<String, ShareLevel> {
+    BTreeMap::from([(String::from(name), level)])
+}
+
+fn shared(path: &str) -> ShareBook {
+    let mut book = ShareBook::default();
+    book.set(&place(path), None, &with("Bea", ShareLevel::View));
+    book
+}
+
+fn paths_for(book: &ShareBook, name: &str) -> Vec<String> {
+    let shares = book.shared_with(name, DRIVE);
+    shares.into_iter().map(|share| share.place.path).collect()
+}
+
+#[test]
+fn a_chosen_person_sees_the_item() {
+    assert_eq!(paths_for(&shared("Trip"), "bea"), ["Trip"]);
+}
+
+#[test]
+fn another_person_does_not_see_the_item() {
+    assert!(paths_for(&shared("Trip"), "Cleo").is_empty());
+}
+
+#[test]
+fn the_item_shows_only_on_its_own_drive() {
+    assert!(shared("Trip").shared_with("Bea", "drive-2").is_empty());
+}
+
+#[test]
+fn an_item_for_everyone_is_seen_by_all() {
+    let mut book = ShareBook::default();
+    book.set(&place("Trip"), Some(ShareLevel::View), &BTreeMap::new());
+    assert_eq!(paths_for(&book, "Cleo"), ["Trip"]);
+}
+
+#[test]
+fn the_owner_does_not_see_their_own_item_under_shared() {
+    let mut book = ShareBook::default();
+    book.set(&place("Trip"), Some(ShareLevel::View), &BTreeMap::new());
+    assert!(paths_for(&book, "Ada").is_empty());
+}
+
+#[test]
+fn the_higher_right_counts() {
+    let mut book = ShareBook::default();
+    let people = with("Bea", ShareLevel::Edit);
+    book.set(&place("Trip"), Some(ShareLevel::View), &people);
+    let share = book.at(&place("Trip")).unwrap();
+    assert_eq!(
+        (share.level_for("Bea"), share.level_for("Cleo")),
+        (Some(ShareLevel::Edit), Some(ShareLevel::View))
+    );
+}
+
+#[test]
+fn a_change_keeps_the_id() {
+    let mut book = shared("Trip");
+    let id = book.shares[0].id.clone();
+    book.set(&place("Trip"), None, &with("Bea", ShareLevel::Edit));
+    assert_eq!((book.shares.len(), &book.shares[0].id), (1, &id));
+}
+
+#[test]
+fn a_share_with_nobody_ends() {
+    let mut book = shared("Trip");
+    book.set(&place("Trip"), None, &BTreeMap::new());
+    assert!(book.shares.is_empty());
+}
+
+#[test]
+fn a_renamed_folder_keeps_the_shares_in_it() {
+    let mut book = shared("Trip/day one.jpg");
+    book.moved(&place("Trip"), &place("Summer"));
+    assert_eq!(paths_for(&book, "Bea"), ["Summer/day one.jpg"]);
+}
+
+#[test]
+fn a_folder_with_a_longer_name_does_not_move_along() {
+    let mut book = shared("Trip 2");
+    book.moved(&place("Trip"), &place("Summer"));
+    assert_eq!(paths_for(&book, "Bea"), ["Trip 2"]);
+}
+
+#[test]
+fn a_deleted_folder_ends_the_shares_in_it() {
+    let mut book = shared("Trip/day one.jpg");
+    book.gone(&place("Trip"));
+    assert!(book.shares.is_empty());
+}
+
+#[test]
+fn the_same_path_of_another_person_stays_shared() {
+    let mut book = shared("Trip");
+    book.gone(&SharePlace::new("Cleo", DRIVE, "Trip"));
+    assert_eq!(book.shares.len(), 1);
+}
+
+#[test]
+fn a_removed_owner_ends_their_shares() {
+    let mut book = shared("Trip");
+    book.forget("ADA");
+    assert!(book.shares.is_empty());
+}
+
+#[test]
+fn a_removed_person_loses_the_item() {
+    let mut book = shared("Trip");
+    book.forget("Bea");
+    assert!(book.shares.is_empty());
+}
+
+#[test]
+fn shares_are_still_there_after_a_restart() {
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("shares.json");
+    let store = ShareStore::open(path.clone()).unwrap();
+    let people = with("Bea", ShareLevel::Edit);
+    store
+        .change(|book| book.set(&place("Trip"), None, &people))
+        .unwrap();
+    assert_eq!(ShareStore::open(path).unwrap().book(), store.book());
+}
+
+#[cfg(unix)]
+#[test]
+fn only_the_server_can_read_the_shares() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("shares.json");
+    let store = ShareStore::open(path.clone()).unwrap();
+    let everyone = Some(ShareLevel::View);
+    store
+        .change(|book| book.set(&place("Trip"), everyone, &BTreeMap::new()))
+        .unwrap();
+    let mode = std::fs::metadata(path).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+}

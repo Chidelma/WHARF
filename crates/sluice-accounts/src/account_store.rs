@@ -3,7 +3,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::{
-    Account, AccountBook, AccountError, AccountFile, AccountName, AttemptLimit, PasswordRule,
+    Account, AccountBook, AccountError, AccountName, AttemptLimit, PasswordRule, PrivateFile,
     Session, SessionToken, SignedIn,
 };
 
@@ -19,7 +19,7 @@ impl AccountStore {
     pub const SESSION_SECONDS: u64 = 30 * 24 * 60 * 60;
 
     pub fn open(path: PathBuf) -> std::io::Result<Self> {
-        let book = AccountFile::load(&path)?;
+        let book = PrivateFile::load(&path)?;
         Ok(Self {
             path: Some(path),
             book: Mutex::new(book),
@@ -221,7 +221,7 @@ impl AccountStore {
     fn write(&self, book: &AccountBook) -> Result<(), AccountError> {
         self.path
             .as_ref()
-            .map_or(Ok(()), |path| AccountFile::save(path, book))
+            .map_or(Ok(()), |path| PrivateFile::save(path, book))
             .map_err(|error| AccountError::NotSaved(error.to_string()))
     }
 

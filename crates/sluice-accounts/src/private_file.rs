@@ -2,24 +2,25 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Result, Write};
 use std::path::{Path, PathBuf};
 
-use crate::AccountBook;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 
-pub struct AccountFile;
+pub struct PrivateFile;
 
-impl AccountFile {
+impl PrivateFile {
     const WORK_ENDING: &'static str = "new";
     #[cfg(unix)]
     const OWNER_ONLY: u32 = 0o600;
 
-    pub fn load(path: &Path) -> Result<AccountBook> {
+    pub fn load<T: DeserializeOwned + Default>(path: &Path) -> Result<T> {
         match fs::read(path) {
             Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(AccountBook::default()),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(T::default()),
             Err(error) => Err(error),
         }
     }
 
-    pub fn save(path: &Path, book: &AccountBook) -> Result<()> {
+    pub fn save<T: Serialize>(path: &Path, book: &T) -> Result<()> {
         let work = Self::work_path(path);
         fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))?;
         let mut file = Self::private(&work)?;
