@@ -1,5 +1,5 @@
 @TestSetup
-export default class SettingsTestSetup {
+export default class KeyTestSetup {
   static configure() {
     return {}
   }

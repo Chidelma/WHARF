@@ -38,6 +38,10 @@ impl ConfigFile {
         Self::change(path, |config| config.people.clone_from(people))
     }
 
+    pub fn save_people_from(path: &Path, source: Option<&PeopleSource>) -> Result<(), BrowseError> {
+        Self::change(path, |config| config.people_from = source.cloned())
+    }
+
     pub fn change_drives(
         path: &Path,
         change: &dyn Fn(&mut Vec<SharedDrive>),

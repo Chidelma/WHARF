@@ -7,6 +7,10 @@ impl LocalOnly {
         Self::answer(peer.local)
     }
 
+    pub fn check_apps(peer: PeerAddress) -> Result<(), BrowseError> {
+        Self::answer(peer.keeps_apps)
+    }
+
     fn answer(local: bool) -> Result<(), BrowseError> {
         match local {
             true => Ok(()),

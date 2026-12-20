@@ -108,7 +108,7 @@ impl AppRoutes {
         T: Send + 'static,
         F: FnOnce(&ServerState) -> Result<T, BrowseError> + Send + 'static,
     {
-        LocalOnly::check(peer)?;
+        LocalOnly::check_apps(peer)?;
         Ok(Json(BlockingWork::run(move || work(&state)).await?))
     }
 }

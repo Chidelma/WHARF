@@ -5,6 +5,7 @@ use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 
+use sluice_accounts::KeyStore;
 use sluice_s3::AwsFiles;
 use sluice_volumes::Volume;
 
@@ -12,8 +13,8 @@ use crate::{
     AppBoard, ArchivePlace, ArchiveRoutes, BlockingWork, BrowseError, BucketBoard, BucketRoutes,
     ContainerLibrary, DriveCatalog, DriveFolder, DriveKey, DriveView, FolderEvents, FolderQuery,
     FolderReader, FolderView, JobBoard, MirrorHost, MirrorView, PeopleDrive, PeopleLimits,
-    PeopleReport, PeopleSetup, PlaceList, Places, ShareMark, SpaceBook, SpaceRule, Spot, Visitor,
-    VolumeSource,
+    PeopleReport, PeopleSetup, PlaceList, Places, ShareMark, SpaceBook, SpaceRule, Spot, VisitBook,
+    Visitor, VolumeSource,
 };
 
 pub struct ServerState {
@@ -25,6 +26,8 @@ pub struct ServerState {
     archives: Arc<ContainerLibrary>,
     space: Arc<SpaceBook>,
     apps: AppBoard,
+    keys: KeyStore,
+    visits: VisitBook,
 }
 
 impl ServerState {
@@ -38,11 +41,25 @@ impl ServerState {
             archives: Arc::new(ContainerLibrary::default()),
             space: Arc::default(),
             apps: AppBoard::default(),
+            keys: KeyStore::default(),
+            visits: VisitBook::default(),
         }
     }
 
     pub fn with_apps(self, apps: AppBoard) -> Self {
         Self { apps, ..self }
+    }
+
+    pub fn with_keys(self, keys: KeyStore) -> Self {
+        Self { keys, ..self }
+    }
+
+    pub fn visits(&self) -> &VisitBook {
+        &self.visits
+    }
+
+    pub fn keys(&self) -> &KeyStore {
+        &self.keys
     }
 
     pub fn apps(&self) -> &AppBoard {

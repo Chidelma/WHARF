@@ -5,6 +5,7 @@ use crate::Refusal;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AppView {
     pub name: String,
+    pub drive: String,
     pub drive_name: String,
     pub connected: bool,
     pub writable: bool,

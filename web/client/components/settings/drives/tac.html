@@ -1,33 +1,33 @@
 <section class="settings-card" aria-labelledby="settings-drives-title">
   <h2 id="settings-drives-title">Network drives for people</h2>
   <p class="settings-note">On an open drive, every person gets <strong>My files</strong>, which only they and the admins can open, and <strong>Shared</strong>, with what others share with them. They never see the rest of the drive. Their files are kept in a folder named Vaults on the drive.</p>
-  <logic :if="settings.ready">
-    <logic :if="settings.drives.length === 0">
+  <logic :if="setting.ready">
+    <logic :if="setting.drives.length === 0">
       <p>No network drives yet. Connect an NFS or SMB share to the server, and it shows here.</p>
     </logic>
     <ul class="settings-list">
-      <loop :for="place of settings.drives">
+      <loop :for="place of setting.drives">
         <li class="settings-row settings-item">
           <p class="settings-name"><strong>{place.name}</strong><span>{place.connected ? (place.open ? (place.writable ? 'Open for people' : 'Open for people, view only') : 'For admins only') : 'Not connected now'}</span><span class="settings-path">{place.path}</span></p>
           <logic :if="place.open">
-            <button type="button" class="settings-button" :aria-label="'Close for people: ' + place.name" :disabled="settings.busy" on:click="settings.setDrive(place.id, false)">Close for people</button>
+            <button type="button" class="settings-button" :aria-label="'Close for people: ' + place.name" :disabled="setting.busy" on:click="setting.setDrive(place.id, false)">Close for people</button>
           </logic>
           <logic else>
-            <button type="button" class="settings-button" :aria-label="'Open for people: ' + place.name" :disabled="settings.busy" on:click="settings.askDrive(place.id)">Open for people…</button>
+            <button type="button" class="settings-button" :aria-label="'Open for people: ' + place.name" :disabled="setting.busy" on:click="setting.askDrive(place.id)">Open for people…</button>
           </logic>
-          <logic :if="settings.askedDrive === place.id">
-            <form class="settings-question" on:submit.prevent="settings.setDrive(place.id, true)">
+          <logic :if="setting.askedDrive === place.id">
+            <form class="settings-question" on:submit.prevent="setting.setDrive(place.id, true)">
               <p>Everyone with an account gets My files and Shared on {place.name}. Sluice makes a folder named Vaults there, and can then change files on this drive.</p>
-              <button type="submit" class="settings-button settings-main" :disabled="settings.busy">Open {place.name} for people</button>
-              <button type="button" class="settings-button" on:click="settings.askDrive('')">Cancel</button>
+              <button type="submit" class="settings-button settings-main" :disabled="setting.busy">Open {place.name} for people</button>
+              <button type="button" class="settings-button" on:click="setting.askDrive('')">Cancel</button>
             </form>
           </logic>
         </li>
       </loop>
     </ul>
     <p class="settings-note">Closing a drive deletes nothing.</p>
-    <logic :if="settings.driveNotice !== ''">
-      <p class="settings-error" role="alert">{settings.driveNotice}</p>
+    <logic :if="setting.driveNotice !== ''">
+      <p class="settings-error" role="alert">{setting.driveNotice}</p>
     </logic>
   </logic>
 </section>

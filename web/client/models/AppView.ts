@@ -1,5 +1,6 @@
 export interface AppView {
   name: string
+  drive: string
   drive_name: string
   connected: boolean
   writable: boolean

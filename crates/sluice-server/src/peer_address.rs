@@ -8,6 +8,7 @@ use crate::{ServerState, Visitor};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PeerAddress {
     pub local: bool,
+    pub keeps_apps: bool,
 }
 
 impl FromRequestParts<Arc<ServerState>> for PeerAddress {
@@ -20,6 +21,7 @@ impl FromRequestParts<Arc<ServerState>> for PeerAddress {
         let visitor = parts.extensions.get::<Visitor>();
         Ok(Self {
             local: visitor.is_some_and(Visitor::is_admin),
+            keeps_apps: visitor.is_some_and(Visitor::keeps_apps),
         })
     }
 }

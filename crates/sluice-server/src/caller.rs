@@ -6,7 +6,11 @@ use axum::extract::{ConnectInfo, FromRequestParts};
 use axum::http::request::Parts;
 use axum::http::{Extensions, HeaderMap};
 
-use crate::{BlockingWork, BrowseError, DriveCatalog, ServerState, SessionCookie, Visitor};
+use sluice_accounts::KeyScope;
+
+use crate::{
+    BearerKey, BlockingWork, BrowseError, Clock, DriveCatalog, ServerState, SessionCookie, Visitor,
+};
 
 #[derive(Debug, Clone)]
 pub struct Caller {
@@ -31,10 +35,36 @@ impl Caller {
         headers: &HeaderMap,
         extensions: &Extensions,
     ) -> Visitor {
+        match BearerKey::read(headers) {
+            Some(key) => Self::with_key(state, &key),
+            None => Self::without_key(state, headers, extensions).await,
+        }
+    }
+
+    fn with_key(state: &ServerState, key: &str) -> Visitor {
+        match state.keys().scope_of(key) {
+            Some(KeyScope::Everything) => Visitor::Admin { name: None },
+            Some(KeyScope::Apps) => Visitor::AppKeeper,
+            None => Visitor::Nobody,
+        }
+    }
+
+    async fn without_key(
+        state: &Arc<ServerState>,
+        headers: &HeaderMap,
+        extensions: &Extensions,
+    ) -> Visitor {
         let name = Self::network_name(state.catalog(), headers, extensions);
+        Self::note_visit(state, headers, extensions);
         match Self::address_admin(state.catalog(), headers, extensions) {
             Some(_) => Self::admin_here(state, headers),
             None => Self::person(state, headers, name).await,
+        }
+    }
+
+    fn note_visit(state: &ServerState, headers: &HeaderMap, extensions: &Extensions) {
+        if let Some(address) = Self::address_of(extensions) {
+            state.visits().note(address, headers, Clock::now_seconds());
         }
     }
 

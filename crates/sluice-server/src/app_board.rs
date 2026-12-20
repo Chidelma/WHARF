@@ -5,7 +5,8 @@ use sluice_accounts::{App, AppBook, AppStore, Group};
 
 use crate::{
     AppDrive, AppFolder, AppKeyView, AppLimits, AppReport, AppRequest, AppView, BrowseError, Clock,
-    DriveAccess, DriveCatalog, GroupRequest, GroupView, Refusal, RefusalBook, S3Error, SharedDrive,
+    DriveAccess, DriveCatalog, DriveKey, GroupRequest, GroupView, Refusal, RefusalBook, S3Error,
+    SharedDrive,
 };
 
 #[derive(Default)]
@@ -158,6 +159,7 @@ impl AppBoard {
     fn view_of(&self, book: &AppBook, app: &App, drives: &[SharedDrive]) -> AppView {
         let drive = drives.iter().find(|drive| drive.path == app.drive);
         AppView {
+            drive: DriveKey::of(&app.drive),
             drive_name: Self::name_of(&app.drive),
             connected: drive.is_some(),
             writable: drive.is_some_and(Self::is_writable),

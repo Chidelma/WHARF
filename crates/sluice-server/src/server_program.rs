@@ -10,7 +10,7 @@ use clap::Parser;
 use tokio::net::TcpListener;
 use tokio::runtime::Builder;
 
-use sluice_accounts::{AccountStore, AppStore, ShareStore};
+use sluice_accounts::{AccountStore, AppStore, KeyStore, ShareStore};
 use sluice_s3::AwsFiles;
 use tokio::signal;
 
@@ -27,6 +27,7 @@ impl ServerProgram {
     const ACCOUNTS: &'static str = "accounts.json";
     const SHARES: &'static str = "shares.json";
     const APPS: &'static str = "apps.json";
+    const KEYS: &'static str = "keys.json";
     const BUCKET_REFRESH: Duration = Duration::from_secs(60);
     const LONGEST_STOP: Duration = Duration::from_secs(5);
 
@@ -49,13 +50,15 @@ impl ServerProgram {
         );
         let people = Self::open_people(&config_path)?;
         let apps = AppBoard::new(Self::open_apps(&config_path)?, options.s3_listen);
+        let keys = Self::open_keys(&config_path)?;
         Self::name_closed_folders(&config);
         let catalog = DriveCatalog::new(config, NetworkFolders::system())
             .with_file(config_path.clone())
             .with_people(people);
         let state = ServerState::new(catalog, VolumeSource::system())
             .with_buckets(buckets)
-            .with_apps(apps);
+            .with_apps(apps)
+            .with_keys(keys);
         let slot = state.mirror_slot();
         std::thread::spawn(move || Self::open_mirrors(&config_path, aws, &slot));
         let runtime = Builder::new_multi_thread().enable_all().build()?;
@@ -88,6 +91,11 @@ impl ServerProgram {
     fn open_apps(config_path: &Path) -> Result<AppStore, ServerError> {
         let path = config_path.with_file_name(Self::APPS);
         AppStore::open(path.clone()).map_err(|source| ServerError::ConfigRead { path, source })
+    }
+
+    fn open_keys(config_path: &Path) -> Result<KeyStore, ServerError> {
+        let path = config_path.with_file_name(Self::KEYS);
+        KeyStore::open(path.clone()).map_err(|source| ServerError::ConfigRead { path, source })
     }
 
     fn check_address(address: IpAddr) -> Result<(), ServerError> {

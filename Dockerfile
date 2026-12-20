@@ -31,8 +31,8 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/source/target \
-    cargo build --release --locked -p sluice-server \
- && install -m 0755 target/release/sluice-server /usr/local/bin/sluice-server
+    cargo build --release --locked -p sluice-server -p sluice-cli \
+ && install -m 0755 target/release/sluice-server target/release/sluice /usr/local/bin/
 
 FROM debian:${DEBIAN_RELEASE}-slim
 ARG SLUICE_VERSION=0.0.0
@@ -48,7 +48,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --user-group --create-home --home-dir /home/sluice sluice \
  && install -d -o sluice -g sluice -m 0750 /config
-COPY --from=build /usr/local/bin/sluice-server /usr/local/bin/sluice-server
+COPY --from=build /usr/local/bin/sluice-server /usr/local/bin/sluice /usr/local/bin/
 COPY --from=web /web/dist/web /usr/share/sluice/web
 ENV SLUICE_IN_CONTAINER=1
 USER sluice

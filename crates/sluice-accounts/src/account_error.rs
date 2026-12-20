@@ -40,6 +40,12 @@ pub enum AccountError {
     NoSuchGroup(String),
     #[error("these apps still use the security group {group}: {apps}. Take it off them first")]
     GroupInUse { group: String, apps: String },
+    #[error(
+        "the name of an admin key has 3 to 32 small letters, numbers or dashes, and starts and ends with a letter or a number"
+    )]
+    BadKeyName,
+    #[error("there is no admin key with this name")]
+    NoSuchKey,
     #[error("the accounts cannot be saved: {0}")]
     NotSaved(String),
 }

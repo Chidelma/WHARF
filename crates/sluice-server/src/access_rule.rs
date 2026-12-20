@@ -3,6 +3,8 @@ use crate::{BrowseError, PlaceId, Visitor};
 pub struct AccessRule;
 
 impl AccessRule {
+    const APPS_ONLY: &'static str =
+        "this admin key is for apps and security groups only. Use a key for everything";
     const API: &'static str = "/api/";
     const OPEN: [&'static str; 4] = [
         "/api/health",
@@ -19,6 +21,7 @@ impl AccessRule {
     const JOBS: &'static str = "/api/jobs/";
     const DRIVES: &'static str = "/api/drives/";
     const SHARING: &'static str = "share";
+    const FOR_APPS: [&'static str; 2] = ["/api/settings/apps", "/api/settings/groups/"];
     const HOME: &'static str = "/";
     const SIGN_IN: &'static str = "/signin";
     const ACCOUNT: &'static str = "/account";
@@ -31,6 +34,7 @@ impl AccessRule {
             _ if open => Ok(()),
             Visitor::Admin { .. } => Ok(()),
             Visitor::Person { .. } => Self::check_person(path),
+            Visitor::AppKeeper => Self::check_keeper(path),
             Visitor::Refused { .. } | Visitor::Nobody => Err(BrowseError::SignInNeeded),
         }
     }
@@ -41,6 +45,7 @@ impl AccessRule {
             Visitor::Refused { .. } | Visitor::Nobody => Self::page_for_nobody(page),
             Visitor::Person { .. } => Self::page_for_person(page),
             Visitor::Admin { name } => Self::page_for_admin(name.is_some(), page),
+            Visitor::AppKeeper => None,
         }
     }
 
@@ -64,6 +69,14 @@ impl AccessRule {
 
     fn home_when(leave: bool) -> Option<&'static str> {
         leave.then_some(Self::HOME)
+    }
+
+    fn check_keeper(path: &str) -> Result<(), BrowseError> {
+        Self::FOR_APPS
+            .iter()
+            .any(|start| path.starts_with(start))
+            .then_some(())
+            .ok_or(BrowseError::NotYours(Self::APPS_ONLY))
     }
 
     fn check_person(path: &str) -> Result<(), BrowseError> {

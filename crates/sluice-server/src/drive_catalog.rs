@@ -3,10 +3,8 @@ use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
-use sluice_accounts::{AccountError, AccountStore, ShareStore};
+use sluice_accounts::{AccountError, AccountStore, AddressRange, ShareStore};
 use sluice_volumes::Volume;
-
-use sluice_accounts::AddressRange;
 
 use crate::{
     BrowseError, ConfigFile, DriveAccess, DriveKey, DriveView, NetworkFolders, PeopleBoard,
@@ -21,7 +19,7 @@ pub struct DriveCatalog {
     config: Option<PathBuf>,
     people: Arc<PeopleBoard>,
     setup: RwLock<PeopleSetup>,
-    people_from: Option<PeopleSource>,
+    people_from: RwLock<Option<PeopleSource>>,
 }
 
 impl DriveCatalog {
@@ -38,7 +36,7 @@ impl DriveCatalog {
             folders,
             admin_from: config.admin_from,
             config: None,
-            people_from: config.people_from,
+            people_from: RwLock::new(config.people_from),
         }
     }
 
@@ -60,12 +58,25 @@ impl DriveCatalog {
         Arc::clone(&self.people)
     }
 
-    pub fn people_from(&self) -> Option<&PeopleSource> {
-        self.people_from.as_ref()
+    pub fn people_from(&self) -> Option<PeopleSource> {
+        self.people_from
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    pub fn set_people_from(&self, source: Option<PeopleSource>) -> Result<(), BrowseError> {
+        let mut kept = self
+            .people_from
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
+        ConfigFile::save_people_from(self.config_path()?, source.as_ref())?;
+        *kept = source;
+        Ok(())
     }
 
     pub fn check_joining(&self) -> Result<(), BrowseError> {
-        match self.people_from {
+        match self.people_from() {
             Some(_) => Err(BrowseError::JoinThroughNetwork),
             None => Ok(()),
         }

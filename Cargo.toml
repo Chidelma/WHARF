@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/sluice-accounts",
+    "crates/sluice-cli",
     "crates/sluice-archives",
     "crates/sluice-disks",
     "crates/sluice-core",

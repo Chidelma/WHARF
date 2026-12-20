@@ -1,8 +1,8 @@
-@Test(SettingsTestSetup, {"partition":"tests"})
-export default class SettingsServiceTest {
+@Test(SettingTestSetup, {"partition":"tests"})
+export default class SettingServiceTest {
   static ADA = { id: 'vault-1', name: 'Ada', admin: false, network: false }
   static MUSIC = { id: 'c', name: 'Music', path: '/Volumes/Music', open: true, connected: true, writable: true }
-  static REPORT = { drives: [SettingsServiceTest.MUSIC], limits: { file_bytes: 2500000000 }, people: [SettingsServiceTest.ADA] }
+  static REPORT = { drives: [SettingServiceTest.MUSIC], limits: { file_bytes: 2500000000 }, people: [SettingServiceTest.ADA] }
 
   /** @type {PeopleClient} */
   @Fake
@@ -16,7 +16,7 @@ export default class SettingsServiceTest {
     throw { status: 400, body: { message: 'the vault of Ada is not there yet' } }
   }
 
-  async page(answer = () => SettingsServiceTest.REPORT, report = SettingsServiceTest.REPORT) {
+  async page(answer = () => SettingServiceTest.REPORT, report = SettingServiceTest.REPORT) {
     this.calls = []
     const call = (kind) => async (...args) => {
       this.calls.push(`${kind} ${JSON.stringify(args)}`)
@@ -24,7 +24,7 @@ export default class SettingsServiceTest {
     }
     this.peopleClient = { getReport: async () => report, setDrive: call('drive'), setLimits: call('limits'), setAdmin: call('admin'), setPassword: call('password'), removePerson: call('remove') }
     this.documentTitle = { set: () => undefined }
-    const page = this.construct(SettingsService)
+    const page = this.construct(SettingService)
     await page.initialize()
     return page
   }
@@ -60,7 +60,7 @@ export default class SettingsServiceTest {
   }
 
   async testARefusedDriveShowsTheReason() {
-    const page = await this.page(SettingsServiceTest.refusal)
+    const page = await this.page(SettingServiceTest.refusal)
     await page.setDrive(null, 'c', true)
     Assert.equals('The vault of Ada is not there yet.', page.driveNotice)
   }
@@ -74,7 +74,7 @@ export default class SettingsServiceTest {
   }
 
   async testARefusedLimitShowsTheReason() {
-    const page = await this.page(SettingsServiceTest.refusal)
+    const page = await this.page(SettingServiceTest.refusal)
     await page.saveLimits(null)
     Assert.equals('The vault of Ada is not there yet. ', `${page.limitNotice} ${page.limitsSaved}`)
   }
@@ -110,7 +110,7 @@ export default class SettingsServiceTest {
   }
 
   async testARefusedChangeKeepsTheQuestionOpen() {
-    const page = await this.asked('remove', SettingsServiceTest.refusal)
+    const page = await this.asked('remove', SettingServiceTest.refusal)
     await page.removePerson(null)
     Assert.equals('remove The vault of Ada is not there yet.', `${page.question} ${page.peopleNotice}`)
   }

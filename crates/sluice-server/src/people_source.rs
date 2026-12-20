@@ -17,6 +17,44 @@ pub struct PeopleSource {
 impl PeopleSource {
     const BAD_HEADER: &'static str =
         "\"header\" in \"people_from\" is not the name of a header, such as Tailscale-User-Login";
+    const NOT_A_PERSON: &'static str = "\"header\" in \"people_from\" names a header that says nothing about a person, or that every browser can send. Choose the header in which your VPN or sign-in service puts the name";
+    const NEVER: &'static [&'static str] = &[
+        "accept",
+        "accept-encoding",
+        "accept-language",
+        "authorization",
+        "cache-control",
+        "connection",
+        "content-length",
+        "content-type",
+        "cookie",
+        "dnt",
+        "forwarded",
+        "host",
+        "expect",
+        "if-modified-since",
+        "if-none-match",
+        "if-range",
+        "keep-alive",
+        "last-event-id",
+        "origin",
+        "pragma",
+        "priority",
+        "range",
+        "referer",
+        "save-data",
+        "te",
+        "transfer-encoding",
+        "upgrade",
+        "upgrade-insecure-requests",
+        "user-agent",
+        "via",
+        "x-forwarded-for",
+        "x-forwarded-host",
+        "x-forwarded-proto",
+        "x-real-ip",
+    ];
+    const BROWSER_START: &'static str = "sec-";
     const NO_PROXIES: &'static str =
         "\"proxies\" in \"people_from\" is empty, so no address may give the names of people";
 
@@ -24,9 +62,17 @@ impl PeopleSource {
         self.header
             .parse::<HeaderName>()
             .map_err(|_| ServerError::PeopleSource(Self::BAD_HEADER))?;
+        Self::may_name_people(&self.header)
+            .then_some(())
+            .ok_or(ServerError::PeopleSource(Self::NOT_A_PERSON))?;
         (!self.proxies.is_empty())
             .then_some(())
             .ok_or(ServerError::PeopleSource(Self::NO_PROXIES))
+    }
+
+    pub fn may_name_people(header: &str) -> bool {
+        let name = header.to_ascii_lowercase();
+        !Self::NEVER.contains(&name.as_str()) && !name.starts_with(Self::BROWSER_START)
     }
 
     pub fn marks(&self, headers: &HeaderMap) -> bool {

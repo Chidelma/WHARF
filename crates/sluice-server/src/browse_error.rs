@@ -139,6 +139,7 @@ impl BrowseError {
             AccountError::BadName
             | AccountError::BadAppName
             | AccountError::BadGroupName
+            | AccountError::BadKeyName
             | AccountError::BadNetworkName(_)
             | AccountError::BadPassword => StatusCode::BAD_REQUEST,
             AccountError::NameTaken
@@ -150,7 +151,8 @@ impl BrowseError {
             AccountError::TooManyAttempts => StatusCode::TOO_MANY_REQUESTS,
             AccountError::NoSuchAccount
             | AccountError::NoSuchApp
-            | AccountError::NoSuchGroup(_) => StatusCode::NOT_FOUND,
+            | AccountError::NoSuchGroup(_)
+            | AccountError::NoSuchKey => StatusCode::NOT_FOUND,
             AccountError::NotSaved(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }

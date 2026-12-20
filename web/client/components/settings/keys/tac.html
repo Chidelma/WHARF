@@ -1,0 +1,67 @@
+<section class="settings-card" aria-labelledby="settings-keys-title">
+  <h2 id="settings-keys-title">Admin keys</h2>
+  <p class="settings-note">With an admin key, the sluice command line or an AI assistant can change these settings without a password. Only a person can make a key, and only here.</p>
+  <logic :if="key.ready">
+    <logic :if="key.fresh.key !== ''">
+      <div class="settings-key" role="status">
+        <h3>The key {key.fresh.name} is ready</h3>
+        <p>Save it now. Sluice never shows it again.</p>
+        <p class="settings-secret">{key.fresh.key}</p>
+        <p class="settings-note">Put it in a file, and name the file with SLUICE_KEY_FILE or --admin-key-file.</p>
+        <div class="settings-buttons"><button type="button" class="settings-button" on:click="key.askNew()">Add another key</button></div>
+      </div>
+    </logic>
+    <logic :if="key.saved !== ''">
+      <p class="settings-saved" role="status">{key.saved}</p>
+    </logic>
+    <logic :if="key.rows.length === 0">
+      <p>No admin keys yet.</p>
+    </logic>
+    <ul class="settings-people">
+      <loop :for="row of key.rows">
+        <li class="settings-person">
+          <div class="settings-row">
+            <p class="settings-name"><strong>{row.name}</strong><span>{row.about}</span></p>
+            <div class="settings-buttons">
+              <button type="button" class="settings-button" :aria-label="'Remove the key: ' + row.name" :disabled="key.busy" on:click="key.askRemove(row.name)">Remove</button>
+            </div>
+          </div>
+          <logic :if="key.asked === row.name">
+            <form class="settings-question" on:submit.prevent="key.remove()">
+              <p>Every program that uses the key {row.name} loses its access at once.</p>
+              <div class="settings-buttons">
+                <button type="submit" class="settings-button settings-danger" :disabled="key.busy">Remove {row.name}</button>
+                <button type="button" class="settings-button" on:click="key.cancel()">Cancel</button>
+              </div>
+            </form>
+          </logic>
+        </li>
+      </loop>
+    </ul>
+    <logic :if="!key.adding && key.fresh.key === ''">
+      <div class="settings-buttons"><button type="button" class="settings-button settings-main" :disabled="key.busy" on:click="key.askNew()">Add an admin key…</button></div>
+    </logic>
+    <logic :if="key.adding">
+      <form class="settings-question" on:submit.prevent="key.add()">
+        <label class="settings-field"><span>Name of the key</span>
+          <input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required :value="key.form.name" on:input="key.type('name')" />
+          <small>Small letters, numbers and dashes, for example ai-assistant.</small>
+        </label>
+        <label class="settings-field"><span>What the key may change</span>
+          <select :value="key.form.scope" on:change="key.type('scope')">
+            <option value="apps">Apps and security groups only</option>
+            <option value="everything">Everything in Settings, and every file</option>
+          </select>
+          <small>For an AI assistant, choose apps and security groups only.</small>
+        </label>
+        <div class="settings-buttons">
+          <button type="submit" class="settings-button settings-main" :disabled="key.busy">Make the key</button>
+          <button type="button" class="settings-button" on:click="key.cancel()">Cancel</button>
+        </div>
+      </form>
+    </logic>
+    <logic :if="key.notice !== ''">
+      <p class="settings-error" role="alert">{key.notice}</p>
+    </logic>
+  </logic>
+</section>

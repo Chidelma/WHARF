@@ -2,7 +2,7 @@ import { ReplyUtils } from '/shared/utils/ReplyUtils.js'
 import { SizeUtils } from '/shared/utils/SizeUtils.js'
 
 @Service
-export default class SettingsService {
+export default class SettingService {
   static _LIMITS_SAVED = 'The limits are saved.'
   static _NOBODY = /** @type {PersonView} */ ({ id: '', name: '', admin: false, network: false })
   static _EMPTY = /** @type {PeopleReport} */ ({ drives: [], limits: {}, people: [] })
@@ -30,7 +30,7 @@ export default class SettingsService {
   /** @type {'' | 'admin' | 'password' | 'remove'} */
   question = ''
   /** @type {PersonView} */
-  person = SettingsService._NOBODY
+  person = SettingService._NOBODY
   password = ''
 
   @OnStart
@@ -75,7 +75,7 @@ export default class SettingsService {
     const limits = { file_bytes: SizeUtils.bytesOf(this.limits.file), person_bytes: SizeUtils.bytesOf(this.limits.person) }
     const reply = await this._change(() => this.peopleClient.setLimits(limits))
     this.limitNotice = reply.message
-    this.limitsSaved = ['', SettingsService._LIMITS_SAVED][Number(reply.ok)]
+    this.limitsSaved = ['', SettingService._LIMITS_SAVED][Number(reply.ok)]
   }
 
   /**
@@ -148,7 +148,7 @@ export default class SettingsService {
     this.question = ''
     this.password = ''
     this.peopleNotice = ''
-    this.person = SettingsService._NOBODY
+    this.person = SettingService._NOBODY
   }
 
   /**
@@ -175,7 +175,7 @@ export default class SettingsService {
    * @returns {PeopleReport}
    */
   _reportOf(report) {
-    return report || SettingsService._EMPTY
+    return report || SettingService._EMPTY
   }
 
   /**
@@ -183,6 +183,6 @@ export default class SettingsService {
    * @returns {PersonView}
    */
   _personOf(id) {
-    return this.people.find((person) => person.id === id) ?? SettingsService._NOBODY
+    return this.people.find((person) => person.id === id) ?? SettingService._NOBODY
   }
 }
