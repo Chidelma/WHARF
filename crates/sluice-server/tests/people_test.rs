@@ -9,9 +9,9 @@ use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sluice_accounts::AccountStore;
+use sluice_accounts::{AccountStore, ShareStore};
 use sluice_server::{
-    AdminNetwork, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeoplePlaces,
+    AdminNetwork, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeopleSetup,
     S3App, ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
 };
 use sluice_volumes::Volume;
@@ -115,26 +115,27 @@ impl Fixture {
         let settings = TempDir::new().unwrap();
         fs::write(drive.path().join("secret.txt"), "for the admin").unwrap();
         fs::create_dir(drive.path().join("Vaults")).unwrap();
-        fs::create_dir(drive.path().join("Shared")).unwrap();
         let config = ServerConfig {
             shared_drives: vec![SharedDrive {
                 path: drive.path().to_path_buf(),
                 bucket: String::from("photos"),
                 access: DriveAccess::ReadWrite,
             }],
+            people: PeopleSetup {
+                drives: vaults
+                    .then(|| drive.path().to_path_buf())
+                    .into_iter()
+                    .collect(),
+                ..PeopleSetup::default()
+            },
             admin_from: vec![AdminNetwork::parse("192.168.1.9").unwrap()],
             ..ServerConfig::default()
         };
         let accounts = AccountStore::open(settings.path().join("accounts.json")).unwrap();
-        let folder = vaults.then(|| drive.path().join("Vaults"));
         let catalog = DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()]))
             .with_people(PeopleBoard::new(
                 accounts,
-                PeoplePlaces {
-                    vaults: folder,
-                    shared: Some(drive.path().join("Shared")),
-                },
-                NetworkFolders::fixed(vec![std::env::temp_dir()]),
+                ShareStore::open(settings.path().join("shares.json")).unwrap(),
             ));
         let volume = Volume {
             name: String::from("Photos"),
@@ -198,13 +199,16 @@ impl Fixture {
         format!("/api/drives/{}/{part}", DriveKey::of(self.drive.path()))
     }
 
+    fn mine(&self, part: &str) -> String {
+        format!(
+            "/api/drives/mine-{}/{part}",
+            DriveKey::of(self.drive.path())
+        )
+    }
+
     fn in_vault(&self, path: &str) -> PathBuf {
         self.drive.path().join("Vaults").join(path)
     }
-}
-
-fn vault_address(name: &str, part: &str) -> String {
-    format!("/api/drives/{}/{part}", VaultKey::of(name))
 }
 
 #[tokio::test]
@@ -219,17 +223,20 @@ async fn a_person_sees_only_their_files_and_the_shared_files() {
     let fixture = Fixture::new();
     let cookie = fixture.join("Ada").await;
     let answer = fixture.get(&cookie, "/api/drives").await;
+    let key = DriveKey::of(fixture.drive.path());
+    let place = |id: String, name: &str, place: &str| {
+        json!({
+            "id": id, "name": name, "path": "", "drive": key, "drive_name": "Photos",
+            "total_bytes": null, "free_bytes": null, "shared": true, "writable": true,
+            "vault": true, "place": place
+        })
+    };
     assert_eq!(
         answer.body,
-        json!([{
-            "id": VaultKey::of("Ada"), "name": "My files", "path": "",
-            "total_bytes": null, "free_bytes": null, "shared": true, "writable": true, "vault": true,
-            "place": "mine"
-        }, {
-            "id": VaultKey::SHARED, "name": "Shared", "path": "",
-            "total_bytes": null, "free_bytes": null, "shared": true, "writable": true, "vault": true,
-            "place": "shared"
-        }])
+        json!([
+            place(format!("mine-{key}"), "My files", "mine"),
+            place(format!("shared-{key}"), "Shared", "shared")
+        ])
     );
 }
 
@@ -238,12 +245,8 @@ async fn a_person_can_use_their_vault() {
     let fixture = Fixture::new();
     let cookie = fixture.join("Ada").await;
     let body = json!({ "path": "", "name": "Trip" });
-    let made = fixture
-        .post(&cookie, &vault_address("Ada", "folders"), body)
-        .await;
-    let seen = fixture
-        .get(&cookie, &vault_address("Ada", "items?path="))
-        .await;
+    let made = fixture.post(&cookie, &fixture.mine("folders"), body).await;
+    let seen = fixture.get(&cookie, &fixture.mine("items?path=")).await;
     assert_eq!(
         (made.status, &seen.body["items"][0]["name"]),
         (StatusCode::OK, &json!("Trip"))
@@ -259,21 +262,18 @@ async fn the_same_name_on_another_device_opens_the_same_vault() {
         .enter(LAPTOP, "/api/session", "ada", PASSWORD)
         .await
         .cookie();
-    let seen = fixture
-        .get(&cookie, &vault_address("Ada", "items?path="))
-        .await;
+    let seen = fixture.get(&cookie, &fixture.mine("items?path=")).await;
     assert_eq!(seen.body["items"][0]["name"], json!("notes.txt"));
 }
 
 #[tokio::test]
-async fn a_person_cannot_open_another_vault() {
+async fn my_files_are_never_the_files_of_another_person() {
     let fixture = Fixture::new();
     fixture.join("Ben").await;
     let cookie = fixture.join("Ada").await;
-    let answer = fixture
-        .get(&cookie, &vault_address("Ben", "items?path="))
-        .await;
-    assert_eq!(answer.status, StatusCode::FORBIDDEN);
+    fs::write(fixture.in_vault("Ben/diary.txt"), "mine").unwrap();
+    let answer = fixture.get(&cookie, &fixture.mine("items?path=")).await;
+    assert_eq!(answer.body["items"], json!([]));
 }
 
 #[tokio::test]
@@ -292,7 +292,7 @@ async fn a_person_cannot_leave_their_vault_with_dots() {
     let fixture = Fixture::new();
     let cookie = fixture.join("Ada").await;
     let answer = fixture
-        .get(&cookie, &vault_address("Ada", "text?path=../../secret.txt"))
+        .get(&cookie, &fixture.mine("text?path=../../secret.txt"))
         .await;
     assert_eq!(answer.status, StatusCode::BAD_REQUEST);
 }
@@ -303,9 +303,7 @@ async fn a_person_cannot_leave_their_vault_with_a_link() {
     let fixture = Fixture::new();
     let cookie = fixture.join("Ada").await;
     std::os::unix::fs::symlink(fixture.drive.path(), fixture.in_vault("Ada/out")).unwrap();
-    let answer = fixture
-        .get(&cookie, &vault_address("Ada", "items?path=out"))
-        .await;
+    let answer = fixture.get(&cookie, &fixture.mine("items?path=out")).await;
     assert_eq!(answer.status, StatusCode::FORBIDDEN);
 }
 
@@ -325,9 +323,7 @@ async fn a_person_cannot_share_their_vault() {
     let fixture = Fixture::new();
     let cookie = fixture.join("Ada").await;
     let body = json!({ "access": "read-write" });
-    let answer = fixture
-        .post(&cookie, &vault_address("Ada", "share"), body)
-        .await;
+    let answer = fixture.post(&cookie, &fixture.mine("share"), body).await;
     assert_eq!(answer.status, StatusCode::FORBIDDEN);
 }
 
@@ -379,7 +375,7 @@ async fn the_server_itself_is_admin_without_signing_in() {
     let answer = Fixture::new()
         .send(Call::new(SERVER, "GET", "/api/drives"))
         .await;
-    assert_eq!(names(&answer.body), ["Shared", "Photos"]);
+    assert_eq!(names(&answer.body), ["Photos"]);
 }
 
 #[tokio::test]
@@ -654,137 +650,4 @@ fn names(drives: &Value) -> Vec<&str> {
     drives
         .map(|drive| drive["name"].as_str().unwrap())
         .collect()
-}
-
-fn shared_address(action: &str) -> String {
-    format!("/api/drives/{}/{action}", VaultKey::SHARED)
-}
-
-#[tokio::test]
-async fn everyone_sees_the_same_shared_files() {
-    let fixture = Fixture::new();
-    let ada = fixture.join("Ada").await;
-    let bea = fixture.join("Bea").await;
-    let body = json!({ "path": "", "name": "Trip" });
-    fixture.post(&ada, &shared_address("folders"), body).await;
-    let seen = fixture.get(&bea, &shared_address("items?path=")).await;
-    assert_eq!(seen.body["items"][0]["name"], "Trip");
-}
-
-#[tokio::test]
-async fn a_visitor_without_an_account_cannot_open_the_shared_files() {
-    let fixture = Fixture::new();
-    let answer = fixture.get("other=1", &shared_address("items?path=")).await;
-    assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
-}
-
-async fn send_notes(fixture: &Fixture, cookie: &str, action: &str, from: &str) -> StatusCode {
-    let body = json!({ "action": action, "from": from, "paths": ["notes.txt"], "to": "" });
-    let path = shared_address("transfer");
-    fixture.post(cookie, &path, body).await.status
-}
-
-async fn wait_for(path: &std::path::Path) -> bool {
-    let wait = async {
-        while !path.is_file() {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    };
-    tokio::time::timeout(Duration::from_secs(30), wait)
-        .await
-        .is_ok()
-}
-
-#[tokio::test]
-async fn a_person_can_copy_a_file_to_the_shared_files() {
-    let fixture = Fixture::new();
-    let ada = fixture.join("Ada").await;
-    fs::write(fixture.in_vault("Ada").join("notes.txt"), "mine").unwrap();
-    let status = send_notes(&fixture, &ada, "copy", &VaultKey::of("Ada")).await;
-    assert_eq!(status, StatusCode::ACCEPTED);
-    assert!(wait_for(&fixture.drive.path().join("Shared/notes.txt")).await);
-    assert!(fixture.in_vault("Ada").join("notes.txt").is_file());
-}
-
-#[tokio::test]
-async fn a_person_can_move_a_file_to_the_shared_files() {
-    let fixture = Fixture::new();
-    let ada = fixture.join("Ada").await;
-    fs::write(fixture.in_vault("Ada").join("notes.txt"), "mine").unwrap();
-    send_notes(&fixture, &ada, "move", &VaultKey::of("Ada")).await;
-    assert!(wait_for(&fixture.drive.path().join("Shared/notes.txt")).await);
-    assert!(!fixture.in_vault("Ada").join("notes.txt").exists());
-}
-
-#[tokio::test]
-async fn a_person_cannot_copy_from_the_vault_of_another_person() {
-    let fixture = Fixture::new();
-    fixture.join("Ada").await;
-    let bea = fixture.join("Bea").await;
-    fs::write(fixture.in_vault("Ada").join("notes.txt"), "mine").unwrap();
-    let status = send_notes(&fixture, &bea, "copy", &VaultKey::of("Ada")).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-}
-
-#[tokio::test]
-async fn a_person_cannot_copy_from_a_drive() {
-    let fixture = Fixture::new();
-    let ada = fixture.join("Ada").await;
-    let drive = DriveKey::of(fixture.drive.path());
-    let status = send_notes(&fixture, &ada, "copy", &drive).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-}
-
-#[tokio::test]
-async fn a_job_in_the_shared_files_shows_only_for_its_person() {
-    let fixture = Fixture::new();
-    let ada = fixture.join("Ada").await;
-    let bea = fixture.join("Bea").await;
-    fs::write(fixture.in_vault("Ada").join("notes.txt"), "mine").unwrap();
-    send_notes(&fixture, &ada, "copy", &VaultKey::of("Ada")).await;
-    let hers = fixture.get(&ada, "/api/jobs").await;
-    let others = fixture.get(&bea, "/api/jobs").await;
-    assert_eq!(hers.body["jobs"].as_array().unwrap().len(), 1);
-    assert_eq!(others.body["jobs"].as_array().unwrap().len(), 0);
-}
-
-fn file_names(answer: &Answer) -> Vec<&str> {
-    let files = answer.body.as_array().unwrap().iter();
-    files
-        .map(|file| file["item"]["name"].as_str().unwrap())
-        .collect()
-}
-
-#[tokio::test]
-async fn recent_shows_own_and_shared_files_with_the_newest_first() {
-    let fixture = Fixture::new();
-    let ada = fixture.join("Ada").await;
-    let old = fixture.in_vault("Ada").join("old.txt");
-    fs::create_dir(fixture.drive.path().join("Shared/Trip")).unwrap();
-    fs::write(&old, "old").unwrap();
-    fs::write(fixture.drive.path().join("Shared/Trip/new.txt"), "new").unwrap();
-    let file = fs::File::options().write(true).open(&old).unwrap();
-    file.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(1_000))
-        .unwrap();
-    let recent = fixture.get(&ada, "/api/recent").await;
-    assert_eq!(file_names(&recent), ["new.txt", "old.txt"]);
-    assert_eq!(recent.body[0]["folder"], "Trip");
-    assert_eq!(recent.body[0]["place"], "Shared");
-}
-
-#[tokio::test]
-async fn recent_never_shows_the_files_of_another_person() {
-    let fixture = Fixture::new();
-    fixture.join("Ada").await;
-    let bea = fixture.join("Bea").await;
-    fs::write(fixture.in_vault("Ada").join("diary.txt"), "mine").unwrap();
-    fs::write(fixture.in_vault("Bea").join(".hidden"), "mine").unwrap();
-    let recent = fixture.get(&bea, "/api/recent").await;
-    assert!(file_names(&recent).is_empty());
-}
-
-#[tokio::test]
-async fn recent_needs_a_sign_in() {
-    let recent = Fixture::new().get("other=1", "/api/recent").await;
-    assert_eq!(recent.status, StatusCode::UNAUTHORIZED);
 }

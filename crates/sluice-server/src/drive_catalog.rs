@@ -1,14 +1,15 @@
 use std::fs;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
-use sluice_accounts::AccountStore;
+use sluice_accounts::{AccountError, AccountStore, ShareStore};
 use sluice_volumes::Volume;
 
 use crate::{
     AdminNetwork, BrowseError, BucketNamer, ConfigFile, DriveAccess, DriveKey, DriveView,
-    NetworkFolders, PeopleBoard, PeoplePlaces, PeopleSource, ServerConfig, SharedDrive,
+    NetworkFolders, PeopleBoard, PeopleLimits, PeopleSetup, PeopleSource, ServerConfig,
+    ShareKeeper, SharedDrive, VaultFolder, Visitor,
 };
 
 pub struct DriveCatalog {
@@ -17,6 +18,7 @@ pub struct DriveCatalog {
     admin_from: Vec<AdminNetwork>,
     config: Option<PathBuf>,
     people: Arc<PeopleBoard>,
+    setup: RwLock<PeopleSetup>,
     people_from: Option<PeopleSource>,
 }
 
@@ -28,9 +30,9 @@ impl DriveCatalog {
             drives: RwLock::new(config.shared_drives),
             people: Arc::new(PeopleBoard::new(
                 AccountStore::default(),
-                PeoplePlaces::default(),
-                folders.clone(),
+                ShareStore::default(),
             )),
+            setup: RwLock::new(config.people),
             folders,
             admin_from: config.admin_from,
             config: None,
@@ -67,11 +69,104 @@ impl DriveCatalog {
         }
     }
 
-    pub fn keep_vaults_on(&self, id: &str) -> Result<(), BrowseError> {
-        let places = PeoplePlaces::on_drive(&self.writable_root(id)?);
-        let path = self.config_path()?;
-        self.people
-            .move_to(&places, &|places| ConfigFile::save_vaults(path, places))
+    pub fn join(&self, name: &str, password: &str) -> Result<String, BrowseError> {
+        self.check_joining()?;
+        let drives = self.setup().drives;
+        self.check_all_connected(&drives)?;
+        self.people.join(name, password, &drives)
+    }
+
+    pub fn network_visitor(&self, name: &str) -> Result<Visitor, BrowseError> {
+        let drives: Vec<PathBuf> = self
+            .people_drives()
+            .into_iter()
+            .map(|drive| drive.path)
+            .collect();
+        Self::check_any(&drives)?;
+        self.people.network_visitor(name, &drives)
+    }
+
+    pub fn can_join(&self) -> bool {
+        self.check_joining().is_ok() && !self.people_drives().is_empty()
+    }
+
+    fn check_all_connected(&self, drives: &[PathBuf]) -> Result<(), BrowseError> {
+        Self::check_any(drives)?;
+        drives
+            .iter()
+            .try_for_each(|drive| self.folders.check(drive))
+            .map_err(|_| BrowseError::DriveAway)
+    }
+
+    fn check_any(drives: &[PathBuf]) -> Result<(), BrowseError> {
+        match drives.is_empty() {
+            true => Err(BrowseError::NoVaults),
+            false => Ok(()),
+        }
+    }
+
+    pub fn limits(&self) -> PeopleLimits {
+        self.setup().limits
+    }
+
+    pub fn setup(&self) -> PeopleSetup {
+        self.setup
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    pub fn set_limits(&self, limits: PeopleLimits) -> Result<(), BrowseError> {
+        self.change_setup(&|setup| setup.limits = limits)
+    }
+
+    pub fn open_for_people(&self, volume: &Volume) -> Result<(), BrowseError> {
+        self.folders.check(&volume.path)?;
+        Self::make_vaults_folder(&volume.path)?;
+        self.share(volume, DriveAccess::ReadWrite)?;
+        self.change_setup(&|setup| setup.open(&volume.path))
+    }
+
+    pub fn close_for_people(&self, id: &str) -> Result<(), BrowseError> {
+        self.change_setup(&|setup| setup.drives.retain(|drive| DriveKey::of(drive) != id))
+    }
+
+    fn make_vaults_folder(drive: &Path) -> Result<(), BrowseError> {
+        fs::create_dir_all(VaultFolder::on_drive(drive)).map_err(|error| {
+            let text = format!("the Vaults folder cannot be made: {error}");
+            AccountError::NotSaved(text).into()
+        })
+    }
+
+    fn change_setup(&self, change: &dyn Fn(&mut PeopleSetup)) -> Result<(), BrowseError> {
+        let mut setup = self.setup.write().unwrap_or_else(PoisonError::into_inner);
+        let mut next = setup.clone();
+        change(&mut next);
+        ConfigFile::save_people(self.config_path()?, &next)?;
+        *setup = next;
+        Ok(())
+    }
+
+    pub fn people_drives(&self) -> Vec<SharedDrive> {
+        let setup = self.setup();
+        self.connected_drives()
+            .into_iter()
+            .filter(|drive| setup.is_open(&drive.path))
+            .collect()
+    }
+
+    pub fn people_drive(&self, id: &str) -> Result<SharedDrive, BrowseError> {
+        let drive = self.connected(id)?;
+        match self.setup().is_open(&drive.path) {
+            true => Ok(drive),
+            false => Err(BrowseError::NotShared),
+        }
+    }
+
+    pub fn share_keeper(&self) -> ShareKeeper {
+        let drives = self.setup().drives.into_iter();
+        let drives = drives.map(|drive| (DriveKey::of(&drive), drive)).collect();
+        ShareKeeper::new(self.people(), drives)
     }
 
     pub fn share(&self, volume: &Volume, access: DriveAccess) -> Result<(), BrowseError> {
@@ -86,8 +181,16 @@ impl DriveCatalog {
 
     pub fn stop_sharing(&self, id: &str) -> Result<(), BrowseError> {
         let path = self.shared(id)?.path;
+        self.close_when_open(&path)?;
         let mut drives = self.write();
         self.change(&mut drives, &|kept| kept.retain(|drive| drive.path != path))
+    }
+
+    fn close_when_open(&self, path: &Path) -> Result<(), BrowseError> {
+        match self.setup().is_open(path) {
+            true => self.change_setup(&|setup| setup.close(path)),
+            false => Ok(()),
+        }
     }
 
     fn change(
@@ -207,7 +310,6 @@ impl DriveCatalog {
             .iter()
             .find(|drive| DriveKey::of(&drive.path) == id)
             .cloned()
-            .or_else(|| self.people.home(id))
             .ok_or(BrowseError::NotShared)
     }
 
@@ -221,6 +323,8 @@ impl DriveCatalog {
     fn view_of(&self, volume: Volume) -> DriveView {
         DriveView {
             id: DriveKey::of(&volume.path),
+            drive: DriveKey::of(&volume.path),
+            drive_name: volume.name.clone(),
             path: volume.path.display().to_string(),
             shared: self.is_shared(&volume.path),
             writable: self.is_writable(&volume.path),

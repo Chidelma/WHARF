@@ -18,8 +18,17 @@ impl SharePlace {
         }
     }
 
+    pub fn name(&self) -> &str {
+        self.path.rsplit('/').next().unwrap_or(&self.path)
+    }
+
     pub fn holds(&self, other: &Self) -> bool {
         self.same_vault(other) && Self::rest(&self.path, &other.path).is_some()
+    }
+
+    pub fn holds_directly(&self, other: &Self) -> bool {
+        let folder = other.path.rsplit_once('/').map_or("", |(folder, _)| folder);
+        self.same_vault(other) && folder == self.path
     }
 
     pub fn moved(&self, from: &Self, to: &Self) -> Option<Self> {

@@ -6,8 +6,8 @@ use axum::http::StatusCode;
 use axum::http::header::{HeaderName, InvalidHeaderValue, SET_COOKIE};
 
 use crate::{
-    BlockingWork, BrowseError, Caller, PasswordRequest, PeopleBoard, ServerState, SessionCookie,
-    SessionView, SignInRequest, Visitor,
+    BlockingWork, BrowseError, Caller, PasswordRequest, ServerState, SessionCookie, SessionView,
+    SignInRequest, Visitor,
 };
 
 pub struct SessionRoutes;
@@ -21,17 +21,14 @@ impl SessionRoutes {
         let name = caller.visitor.name().unwrap_or_default();
         let people = state.catalog().people();
         let joining = state.catalog().check_joining();
+        let vaults_ready = state.catalog().can_join();
         Json(SessionView {
             name: name.to_string(),
             admin: caller.visitor.is_admin(),
-            vaults_ready: Self::may_join(&people, &joining),
+            vaults_ready,
             network: people.is_from_network(name),
             problem: Self::problem_of(&caller.visitor, joining),
         })
-    }
-
-    fn may_join(people: &PeopleBoard, joining: &Result<(), BrowseError>) -> bool {
-        people.open_folder().is_ok() && joining.is_ok()
     }
 
     fn problem_of(visitor: &Visitor, joining: Result<(), BrowseError>) -> String {
@@ -48,10 +45,9 @@ impl SessionRoutes {
         caller: Caller,
         Json(request): Json<SignInRequest>,
     ) -> Answer {
-        state.catalog().check_joining()?;
-        let people = state.catalog().people();
         let token =
-            BlockingWork::run(move || people.join(&request.name, &request.password)).await?;
+            BlockingWork::run(move || state.catalog().join(&request.name, &request.password))
+                .await?;
         Self::with_cookie(SessionCookie::start(&token, caller.secure))
     }
 

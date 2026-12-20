@@ -9,10 +9,11 @@ use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sluice_accounts::AccountStore;
+use sluice_accounts::{AccountStore, ShareStore};
 use sluice_server::{
-    AdminNetwork, ConfigFile, DriveCatalog, NetworkFolders, PeopleBoard, PeoplePlaces,
-    PeopleSource, S3App, ServerConfig, ServerOptions, ServerState, VaultKey, VolumeSource, WebApp,
+    AdminNetwork, ConfigFile, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard,
+    PeopleSetup, PeopleSource, S3App, ServerConfig, ServerOptions, ServerState, SharedDrive,
+    VaultKey, VolumeSource, WebApp,
 };
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -29,7 +30,7 @@ struct Fixture {
     web: Router,
     s3: Router,
     state: Arc<ServerState>,
-    vaults: TempDir,
+    drive: TempDir,
     _settings: TempDir,
 }
 
@@ -38,10 +39,23 @@ impl Fixture {
         Self::build(true)
     }
 
-    fn build(vaults_chosen: bool) -> Self {
-        let vaults = TempDir::new().unwrap();
+    fn build(open: bool) -> Self {
+        let drive = TempDir::new().unwrap();
+        fs::create_dir(drive.path().join("Vaults")).unwrap();
         let settings = TempDir::new().unwrap();
         let config = ServerConfig {
+            shared_drives: vec![SharedDrive {
+                path: drive.path().to_path_buf(),
+                bucket: String::from("photos"),
+                access: DriveAccess::ReadWrite,
+            }],
+            people: PeopleSetup {
+                drives: open
+                    .then(|| drive.path().to_path_buf())
+                    .into_iter()
+                    .collect(),
+                ..PeopleSetup::default()
+            },
             admin_from: vec![AdminNetwork::parse("192.168.1.9").unwrap()],
             people_from: Some(PeopleSource {
                 header: String::from("Tailscale-User-Login"),
@@ -53,16 +67,8 @@ impl Fixture {
             ..ServerConfig::default()
         };
         let accounts = AccountStore::open(settings.path().join("accounts.json")).unwrap();
-        let folder = vaults_chosen.then(|| vaults.path().to_path_buf());
         let catalog = DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()]))
-            .with_people(PeopleBoard::new(
-                accounts,
-                PeoplePlaces {
-                    vaults: folder,
-                    shared: None,
-                },
-                NetworkFolders::fixed(vec![std::env::temp_dir()]),
-            ));
+            .with_people(PeopleBoard::new(accounts, ShareStore::default()));
         let state = Arc::new(ServerState::new(catalog, VolumeSource::fixed(Vec::new())));
         let options = ServerOptions {
             listen: "127.0.0.1:8080".parse().unwrap(),
@@ -75,7 +81,7 @@ impl Fixture {
             web: WebApp::shared_router(&options, Arc::clone(&state)),
             s3: S3App::router(options.s3_listen, &[], Arc::clone(&state)),
             state,
-            vaults,
+            drive,
             _settings: settings,
         }
     }
@@ -114,8 +120,13 @@ impl Fixture {
         (status, serde_json::from_slice(&bytes).unwrap_or_default())
     }
 
+    fn mine(&self) -> String {
+        let key = DriveKey::of(self.drive.path());
+        format!("/api/drives/mine-{key}/items?path=")
+    }
+
     fn vault(&self, name: &str) -> PathBuf {
-        self.vaults.path().join(name)
+        self.drive.path().join("Vaults").join(name)
     }
 
     fn people(&self) -> usize {
@@ -123,8 +134,9 @@ impl Fixture {
     }
 
     fn add_with_password(&self, name: &str) {
+        let drives = [self.drive.path().to_path_buf()];
         let people = self.state.catalog().people();
-        people.join(name, PASSWORD).unwrap();
+        people.join(name, PASSWORD, &drives).unwrap();
     }
 }
 
@@ -143,8 +155,9 @@ async fn the_visitor_sees_only_the_vault() {
     let fixture = Fixture::new();
     let (status, drives) = fixture.visit(PROXY, "/api/drives", &[ADA]).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(drives.as_array().unwrap().len(), 1);
-    assert_eq!(drives[0]["id"], VaultKey::of(ADA));
+    assert_eq!(drives.as_array().unwrap().len(), 2);
+    assert_eq!(drives[0]["place"], "mine");
+    assert_eq!(drives[1]["place"], "shared");
     let (settings, _) = fixture.visit(PROXY, "/api/settings", &[ADA]).await;
     assert_eq!(settings, StatusCode::FORBIDDEN);
 }
@@ -154,7 +167,7 @@ async fn a_second_device_opens_the_same_vault() {
     let fixture = Fixture::new();
     fixture.visit(PROXY, "/api/drives", &[ADA]).await;
     fs::write(fixture.vault(ADA).join("notes.txt"), "mine").unwrap();
-    let path = format!("/api/drives/{}/items?path=", VaultKey::of(ADA));
+    let path = fixture.mine();
     let (_, folder) = fixture.visit(SERVER, &path, &["ADA@example.com"]).await;
     assert_eq!(folder["items"][0]["name"], "notes.txt");
     assert_eq!(fixture.people(), 1);
@@ -164,9 +177,10 @@ async fn a_second_device_opens_the_same_vault() {
 async fn one_person_cannot_open_the_vault_of_another() {
     let fixture = Fixture::new();
     fixture.visit(PROXY, "/api/drives", &[ADA]).await;
-    let path = format!("/api/drives/{}/items?path=", VaultKey::of(ADA));
-    let (status, _) = fixture.visit(PROXY, &path, &["bea@example.com"]).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
+    let path = fixture.mine();
+    fs::write(fixture.vault(ADA).join("notes.txt"), "mine").unwrap();
+    let (_, folder) = fixture.visit(PROXY, &path, &["bea@example.com"]).await;
+    assert_eq!(folder["items"], Value::Array(Vec::new()));
 }
 
 #[tokio::test]
@@ -254,7 +268,12 @@ async fn a_name_that_is_a_path_makes_nothing() {
     let fixture = Fixture::new();
     let session = fixture.session(PROXY, &["../ada"]).await;
     assert!(session["problem"].as_str().unwrap().contains("../ada"));
-    assert_eq!(fs::read_dir(fixture.vaults.path()).unwrap().count(), 0);
+    assert_eq!(
+        fs::read_dir(fixture.drive.path().join("Vaults"))
+            .unwrap()
+            .count(),
+        0
+    );
 }
 
 #[tokio::test]

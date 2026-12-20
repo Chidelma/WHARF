@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use sluice_files::{CopySource, DiskSource, DriveRoot, ItemName, ItemPath, TransferAction};
 
-use crate::{ArchivePlace, ArchiveSource, BrowseError, ContainerLibrary, TransferRequest};
+use crate::{ArchivePlace, ArchiveSource, BrowseError, ContainerLibrary, Spot};
 
 pub struct TransferSources {
     pub items: Vec<ItemPath>,
@@ -13,27 +13,25 @@ impl TransferSources {
     const SEPARATOR: char = '/';
 
     pub fn find(
-        root: &DriveRoot,
+        origins: &[Spot],
         library: Arc<ContainerLibrary>,
-        request: &TransferRequest,
+        action: TransferAction,
     ) -> Result<Self, BrowseError> {
-        let places = request
-            .paths
+        let places = origins
             .iter()
-            .filter_map(|path| ArchivePlace::find_inside(root.real(), path).transpose())
+            .filter_map(|spot| ArchivePlace::find_inside(&spot.root, &spot.path).transpose())
             .collect::<Result<Vec<_>, _>>()?;
         match places.is_empty() {
-            true => Self::on_disk(root, request),
-            false => Self::in_archive(library, request, places),
+            true => Self::on_disk(origins),
+            false => Self::in_archive(library, origins, action, places),
         }
     }
 
-    fn on_disk(root: &DriveRoot, request: &TransferRequest) -> Result<Self, BrowseError> {
-        let items = request
-            .paths
+    fn on_disk(origins: &[Spot]) -> Result<Self, BrowseError> {
+        let items = origins
             .iter()
-            .map(|path| root.item(path))
-            .collect::<Result<Vec<_>, _>>()?;
+            .map(|spot| Ok(DriveRoot::open(&spot.root)?.item(&spot.path)?))
+            .collect::<Result<Vec<_>, BrowseError>>()?;
         Ok(Self {
             items,
             reader: Box::new(DiskSource),
@@ -42,16 +40,17 @@ impl TransferSources {
 
     fn in_archive(
         library: Arc<ContainerLibrary>,
-        request: &TransferRequest,
+        origins: &[Spot],
+        action: TransferAction,
         places: Vec<ArchivePlace>,
     ) -> Result<Self, BrowseError> {
-        Self::check_allowed(request, &places)?;
+        Self::check_allowed(origins, action, &places)?;
         let file = places[0].file.clone();
         Self::check_present(&library, &places)?;
         let items = places
             .iter()
-            .zip(&request.paths)
-            .map(|(place, path)| Self::item_of(place, path))
+            .zip(origins)
+            .map(|(place, spot)| Self::item_of(place, &spot.path))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             items,
@@ -60,12 +59,13 @@ impl TransferSources {
     }
 
     fn check_allowed(
-        request: &TransferRequest,
+        origins: &[Spot],
+        action: TransferAction,
         places: &[ArchivePlace],
     ) -> Result<(), BrowseError> {
         let same = places.iter().all(|place| place.file == places[0].file);
-        let all = places.len() == request.paths.len();
-        let copy = request.action == TransferAction::Copy;
+        let all = places.len() == origins.len();
+        let copy = action == TransferAction::Copy;
         match (copy, same && all) {
             (false, _) => Err(BrowseError::ReadOnly),
             (true, false) => Err(BrowseError::BadPath),

@@ -60,6 +60,20 @@ pub enum BrowseError {
         "this visit did not come with a name from the network. Open Sluice at the address that the person who runs the network gave you, and your vault is made by itself"
     )]
     JoinThroughNetwork,
+    #[error(
+        "a network drive is not connected to this server now, so no account can be made. Try again later"
+    )]
+    DriveAway,
+    #[error("{0}")]
+    NotYours(&'static str),
+    #[error("you can only view this. Ask the person who shared it for the right to edit")]
+    ViewOnly,
+    #[error("this file has {size}. The largest file allowed here is {limit}")]
+    TooLarge { size: String, limit: String },
+    #[error(
+        "there is not enough room: {used} of {limit} are used here. Delete what is not needed and empty the trash, then try again"
+    )]
+    NoRoom { used: String, limit: String },
     #[error("{0}")]
     Account(#[from] AccountError),
     #[error("{0}")]
@@ -94,9 +108,13 @@ impl BrowseError {
             | Self::IntoItself
             | Self::BadSetting(_) => StatusCode::BAD_REQUEST,
             Self::Unopened(_) => StatusCode::UNPROCESSABLE_ENTITY,
-            Self::NotLocal | Self::JoinThroughNetwork => StatusCode::FORBIDDEN,
+            Self::NotLocal | Self::JoinThroughNetwork | Self::NotYours(_) | Self::ViewOnly => {
+                StatusCode::FORBIDDEN
+            }
+            Self::TooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::NoRoom { .. } => StatusCode::INSUFFICIENT_STORAGE,
             Self::SignInNeeded => StatusCode::UNAUTHORIZED,
-            Self::NoVaults => StatusCode::CONFLICT,
+            Self::NoVaults | Self::DriveAway => StatusCode::CONFLICT,
             Self::Account(error) => Self::account_status(error),
             Self::Remote(_) => StatusCode::BAD_GATEWAY,
             Self::OutsideDrive | Self::ReadOnly | Self::InContainer | Self::Locked => {

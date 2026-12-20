@@ -27,7 +27,7 @@ impl Caller {
     const SAFE_PROTOCOL: &'static str = "https";
 
     pub async fn find(
-        state: &ServerState,
+        state: &Arc<ServerState>,
         headers: &HeaderMap,
         extensions: &Extensions,
     ) -> Visitor {
@@ -55,7 +55,11 @@ impl Caller {
         Visitor::Admin { name }
     }
 
-    async fn person(state: &ServerState, headers: &HeaderMap, name: Option<String>) -> Visitor {
+    async fn person(
+        state: &Arc<ServerState>,
+        headers: &HeaderMap,
+        name: Option<String>,
+    ) -> Visitor {
         let guest = Self::network_visitor(state, name).await;
         let known = match guest {
             Visitor::Person { .. } | Visitor::Admin { .. } => None,
@@ -64,10 +68,10 @@ impl Caller {
         known.unwrap_or(guest)
     }
 
-    async fn network_visitor(state: &ServerState, name: Option<String>) -> Visitor {
-        let people = state.catalog().people();
+    async fn network_visitor(state: &Arc<ServerState>, name: Option<String>) -> Visitor {
+        let state = Arc::clone(state);
         match name {
-            Some(name) => BlockingWork::run(move || people.network_visitor(&name))
+            Some(name) => BlockingWork::run(move || state.catalog().network_visitor(&name))
                 .await
                 .unwrap_or_else(Self::refused),
             None => Visitor::Nobody,

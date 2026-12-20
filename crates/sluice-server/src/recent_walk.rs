@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use sluice_core::SparseBundle;
 use sluice_files::ItemName;
 
-use crate::{CrossNames, DriveView, FolderReader, ItemKind, ItemView, RecentFile};
+use crate::{CrossNames, FolderReader, ItemKind, ItemView, RecentFile, WalkStart};
 
 pub struct RecentWalk {
     files: Vec<RecentFile>,
@@ -20,29 +20,37 @@ impl RecentWalk {
     const MOST_SCANNED: u64 = 200_000;
     const MOST_TIME: Duration = Duration::from_secs(5);
 
-    pub fn newest(places: &[(DriveView, PathBuf)]) -> Vec<RecentFile> {
+    pub fn newest(starts: Vec<(WalkStart, String, &str)>) -> Vec<RecentFile> {
         let mut walk = Self {
             files: Vec::new(),
             scanned: 0,
             started: Instant::now(),
         };
-        places
-            .iter()
-            .for_each(|(place, root)| walk.read_place(place, root));
+        starts
+            .into_iter()
+            .for_each(|(start, drive, place)| walk.read_place(start, &drive, place));
         walk.keep_newest();
         walk.files
     }
 
-    fn read_place(&mut self, place: &DriveView, root: &Path) {
-        let mut folders = vec![(root.to_path_buf(), String::new())];
+    fn read_place(&mut self, start: WalkStart, drive: &str, place: &str) {
+        let own = |folder: &str, item: ItemView| RecentFile {
+            drive: drive.to_string(),
+            place: place.to_string(),
+            folder: folder.to_string(),
+            item,
+        };
+        self.files
+            .extend(start.files.into_iter().map(|item| own("", item)));
+        let mut folders = start.folders;
         while let Some((folder, relative)) = folders.pop() {
-            folders.extend(self.read_folder(place, &folder, &relative));
+            folders.extend(self.read_folder(&own, &folder, &relative));
         }
     }
 
     fn read_folder(
         &mut self,
-        place: &DriveView,
+        own: &dyn Fn(&str, ItemView) -> RecentFile,
         folder: &Path,
         relative: &str,
     ) -> Vec<(PathBuf, String)> {
@@ -50,12 +58,7 @@ impl RecentWalk {
         let files = entries
             .iter()
             .filter_map(Self::file_of)
-            .map(|item| RecentFile {
-                drive: place.id.clone(),
-                place: place.name.clone(),
-                folder: relative.to_string(),
-                item,
-            });
+            .map(|item| own(relative, item));
         self.files.extend(files);
         self.prune();
         entries

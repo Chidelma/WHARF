@@ -11,9 +11,9 @@ impl CrossNames {
     }
 
     pub fn join(folder: &str, name: &str) -> String {
-        match folder.trim_matches(Self::SEPARATOR) {
-            "" => name.to_string(),
-            trimmed => format!("{trimmed}{}{name}", Self::SEPARATOR),
+        match [folder.trim_matches(Self::SEPARATOR), name] {
+            ["", only] | [only, ""] => only.to_string(),
+            [folder, name] => format!("{folder}{}{name}", Self::SEPARATOR),
         }
     }
 

@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use crate::{
-    BrowseError, BucketName, ConnectedBucket, PeoplePlaces, PeopleSource, ServerConfig,
-    ServerError, SharedDrive,
+    BrowseError, BucketName, ConnectedBucket, PeopleSetup, PeopleSource, ServerConfig, ServerError,
+    SharedDrive,
 };
 
 pub struct ConfigFile;
@@ -39,11 +39,8 @@ impl ConfigFile {
         Self::change(path, |config| config.connected_buckets = buckets.to_vec())
     }
 
-    pub fn save_vaults(path: &Path, places: &PeoplePlaces) -> Result<(), BrowseError> {
-        Self::change(path, |config| {
-            config.vaults_folder.clone_from(&places.vaults);
-            config.shared_folder.clone_from(&places.shared);
-        })
+    pub fn save_people(path: &Path, people: &PeopleSetup) -> Result<(), BrowseError> {
+        Self::change(path, |config| config.people.clone_from(people))
     }
 
     pub fn change_drives(

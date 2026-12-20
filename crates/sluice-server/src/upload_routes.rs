@@ -1,4 +1,3 @@
-use std::path::Path as FilePath;
 use std::sync::Arc;
 
 use axum::body::{Body, BodyDataStream, Bytes};
@@ -8,8 +7,8 @@ use futures_util::StreamExt;
 use sluice_files::{ClashRule, DriveRoot, FileError, UploadFile, UploadStart};
 
 use crate::{
-    BlockingWork, BrowseError, Clock, Job, PathsAnswer, ServerState, UploadQuery, UploadState,
-    Visitor,
+    BlockingWork, BrowseError, Clock, Job, PathsAnswer, Places, ServerState, SpaceHold, SpaceRule,
+    Spot, UploadQuery, UploadState, Visitor,
 };
 
 pub struct UploadRoutes;
@@ -17,15 +16,20 @@ pub struct UploadRoutes;
 type Shared = State<Arc<ServerState>>;
 
 impl UploadRoutes {
+    const ONE_VERSION: &'static str = "A second copy cannot be kept next to a shared file. Choose Replace, or put the copy in My files";
     const BATCH_BYTES: usize = 4 * 1024 * 1024;
 
     pub async fn check(
         State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
         Json(start): Json<UploadStart>,
     ) -> Result<Json<UploadState>, BrowseError> {
-        let root = state.catalog().writable_root(&id)?;
-        let upload = BlockingWork::run(move || Self::upload(&root, start)).await?;
+        let (spot, start) = Self::place(&state, &visitor, &id, start)?;
+        let rule = state.space_rule();
+        let upload = BlockingWork::run(move || Self::room(&rule, &spot, start))
+            .await?
+            .0;
         Ok(Json(UploadState {
             offset: upload.offset(),
             clash: upload.clashes(),
@@ -39,15 +43,24 @@ impl UploadRoutes {
         Query(query): Query<UploadQuery>,
         body: Body,
     ) -> Result<Json<PathsAnswer>, BrowseError> {
-        let root = state.catalog().writable_root(&id)?;
-        let (rule, offset) = (query.clash, query.offset);
+        let (clash, offset) = (query.clash, query.offset);
         let title = format!("Uploading {}", query.name);
-        let upload = Arc::new(BlockingWork::run(move || Self::upload(&root, query.start())).await?);
+        Self::check_version(&id, &query.path, clash)?;
+        let (spot, start) = Self::place(&state, &visitor, &id, query.start())?;
+        let rule = state.space_rule();
+        let keeper = state.catalog().share_keeper();
+        let (upload, held) = BlockingWork::run(move || {
+            keeper.new_at(&spot.full().join(&start.name))?;
+            Self::room(&rule, &spot, start)
+        })
+        .await?;
+        let upload = Arc::new(upload);
         let job = state.jobs().start(visitor.owner(), title);
         job.progress.set_total(upload.size());
         job.progress.add_done(upload.offset());
         let received = Self::receive(&upload, &job, offset, body.into_data_stream()).await;
-        let placed = Self::placed(upload, received, rule).await;
+        let placed = Self::placed(upload, received, clash).await;
+        Self::settle(held, placed.is_ok());
         job.finish(placed.as_ref().map(|_| 1).map_err(Self::file_error));
         Ok(Json(PathsAnswer {
             paths: placed?.into_iter().collect(),
@@ -131,8 +144,46 @@ impl UploadRoutes {
         }
     }
 
-    fn upload(root: &FilePath, start: UploadStart) -> Result<UploadFile, BrowseError> {
-        let drive = DriveRoot::open(root)?;
-        Ok(UploadFile::open(&drive, start)?)
+    fn place(
+        state: &ServerState,
+        visitor: &Visitor,
+        id: &str,
+        start: UploadStart,
+    ) -> Result<(Spot, UploadStart), BrowseError> {
+        let places = Places::new(state.catalog(), visitor);
+        let (spot, name) = places.upload(id, &start.path, &start.name)?;
+        let path = spot.path.clone();
+        Ok((
+            spot,
+            UploadStart {
+                path,
+                name,
+                ..start
+            },
+        ))
+    }
+
+    fn check_version(id: &str, path: &str, clash: ClashRule) -> Result<(), BrowseError> {
+        match Places::is_shared_list(id, path) && clash == ClashRule::KeepBoth {
+            true => Err(BrowseError::NotYours(Self::ONE_VERSION)),
+            false => Ok(()),
+        }
+    }
+
+    fn room(
+        rule: &SpaceRule,
+        spot: &Spot,
+        start: UploadStart,
+    ) -> Result<(UploadFile, Option<SpaceHold>), BrowseError> {
+        rule.check_file(spot, start.size)?;
+        let upload = UploadFile::open(&DriveRoot::open(&spot.root)?, start)?;
+        let held = rule.hold(spot, upload.size().saturating_sub(upload.offset()))?;
+        Ok((upload, held))
+    }
+
+    fn settle(held: Option<SpaceHold>, placed: bool) {
+        held.filter(|_| placed)
+            .into_iter()
+            .for_each(SpaceHold::keep);
     }
 }

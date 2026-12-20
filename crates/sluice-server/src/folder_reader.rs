@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs::{self, DirEntry, Metadata};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
@@ -25,6 +26,7 @@ impl FolderReader {
             items,
             truncated,
             read_only: false,
+            shares: BTreeMap::new(),
         })
     }
 

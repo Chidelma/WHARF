@@ -10,14 +10,14 @@ use clap::Parser;
 use tokio::net::TcpListener;
 use tokio::runtime::Builder;
 
-use sluice_accounts::AccountStore;
+use sluice_accounts::{AccountStore, ShareStore};
 use sluice_s3::AwsFiles;
 use tokio::signal;
 
 use crate::{
     AddressRule, BucketBoard, CommandLine, ConfigFile, DriveCatalog, MirrorHost, NetworkFolders,
-    PeopleBoard, PeoplePlaces, S3App, ServerConfig, ServerError, ServerOptions, ServerState,
-    StopSignal, VolumeSource, WebApp,
+    PeopleBoard, S3App, ServerConfig, ServerError, ServerOptions, ServerState, StopSignal,
+    VolumeSource, WebApp,
 };
 
 pub struct ServerProgram;
@@ -25,6 +25,7 @@ pub struct ServerProgram;
 impl ServerProgram {
     const CONTAINER_VARIABLE: &'static str = "SLUICE_IN_CONTAINER";
     const ACCOUNTS: &'static str = "accounts.json";
+    const SHARES: &'static str = "shares.json";
     const BUCKET_REFRESH: Duration = Duration::from_secs(60);
     const LONGEST_STOP: Duration = Duration::from_secs(5);
 
@@ -45,7 +46,7 @@ impl ServerProgram {
             config.connected_buckets.clone(),
             aws.clone(),
         );
-        let people = Self::open_people(&config_path, &config)?;
+        let people = Self::open_people(&config_path)?;
         Self::name_closed_folders(&config);
         let catalog = DriveCatalog::new(config, NetworkFolders::system())
             .with_file(config_path.clone())
@@ -61,8 +62,6 @@ impl ServerProgram {
         let drives = config.shared_drives.iter().map(|drive| &drive.path);
         let folders = NetworkFolders::system();
         drives
-            .chain(&config.vaults_folder)
-            .chain(&config.shared_folder)
             .filter(|path| folders.check(path).is_err())
             .for_each(|path| {
                 eprintln!(
@@ -72,15 +71,14 @@ impl ServerProgram {
             });
     }
 
-    fn open_people(config_path: &Path, config: &ServerConfig) -> Result<PeopleBoard, ServerError> {
+    fn open_people(config_path: &Path) -> Result<PeopleBoard, ServerError> {
         let path = config_path.with_file_name(Self::ACCOUNTS);
         let accounts = AccountStore::open(path.clone())
             .map_err(|source| ServerError::ConfigRead { path, source })?;
-        let places = PeoplePlaces {
-            vaults: config.vaults_folder.clone(),
-            shared: config.shared_folder.clone(),
-        };
-        Ok(PeopleBoard::new(accounts, places, NetworkFolders::system()))
+        let path = config_path.with_file_name(Self::SHARES);
+        let shares = ShareStore::open(path.clone())
+            .map_err(|source| ServerError::ConfigRead { path, source })?;
+        Ok(PeopleBoard::new(accounts, shares))
     }
 
     fn check_address(address: IpAddr) -> Result<(), ServerError> {

@@ -66,8 +66,7 @@ impl Fixture {
             hosts: Vec::new(),
             admin_from,
             people_from: None,
-            shared_folder: None,
-            vaults_folder: None,
+            people: sluice_server::PeopleSetup::default(),
             connected_buckets: Vec::new(),
             shared_drives: vec![SharedDrive {
                 path: drive.path().to_path_buf(),

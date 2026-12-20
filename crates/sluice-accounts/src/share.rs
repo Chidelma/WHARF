@@ -7,6 +7,7 @@ use crate::{AccountName, ShareLevel, SharePlace};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Share {
     pub id: String,
+    pub label: String,
     pub place: SharePlace,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub everyone: Option<ShareLevel>,

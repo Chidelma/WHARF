@@ -1,60 +1,45 @@
-use std::fs;
-use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
-use std::sync::{PoisonError, RwLock};
+use std::path::PathBuf;
 
-use sluice_accounts::{AccountError, AccountStore, SignedIn};
+use sluice_accounts::{AccountError, AccountName, AccountStore, ShareStore, SignedIn};
 
-use crate::{
-    BrowseError, DriveAccess, NetworkFolders, PeoplePlaces, PeopleReport, PersonView, SharedDrive,
-    SharedFolder, VaultKey, Visitor,
-};
+use crate::{BrowseError, PersonView, VaultFolder, VaultKey, Visitor};
 
 pub struct PeopleBoard {
     accounts: AccountStore,
-    places: RwLock<PeoplePlaces>,
-    folders: NetworkFolders,
+    shares: ShareStore,
 }
 
 impl PeopleBoard {
-    pub fn new(accounts: AccountStore, places: PeoplePlaces, folders: NetworkFolders) -> Self {
-        Self {
-            accounts,
-            places: RwLock::new(places),
-            folders,
-        }
+    pub fn new(accounts: AccountStore, shares: ShareStore) -> Self {
+        Self { accounts, shares }
     }
 
     pub fn accounts(&self) -> &AccountStore {
         &self.accounts
     }
 
-    pub fn open_folder(&self) -> Result<PathBuf, BrowseError> {
-        let folder = self.places().vaults.ok_or(BrowseError::NoVaults)?;
-        self.folders.check(&folder)?;
-        Ok(folder)
+    pub fn shares(&self) -> &ShareStore {
+        &self.shares
     }
 
-    pub fn places(&self) -> PeoplePlaces {
-        self.places
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-    }
-
-    pub fn join(&self, name: &str, password: &str) -> Result<String, BrowseError> {
-        let folder = self.open_folder()?;
+    pub fn join(
+        &self,
+        name: &str,
+        password: &str,
+        drives: &[PathBuf],
+    ) -> Result<String, BrowseError> {
         self.accounts
-            .create(name, password, &|name| Self::make_vault(&folder, name))
-            .inspect_err(|error| Self::undo(error, &folder, name))
+            .create(name, password, &|name| VaultFolder::make_new(drives, name))
+            .inspect_err(|error| Self::undo(error, drives, name))
             .map_err(BrowseError::from)
     }
 
-    pub fn network_visitor(&self, name: &str) -> Result<Visitor, BrowseError> {
-        let folder = self.open_folder()?;
-        let person = self
-            .accounts
-            .from_network(name, &|name| Self::open_vault(&folder, name))?;
+    pub fn network_visitor(&self, name: &str, drives: &[PathBuf]) -> Result<Visitor, BrowseError> {
+        let person = self.accounts.from_network(name, &|name| {
+            drives
+                .iter()
+                .try_for_each(|drive| VaultFolder::open(drive, name))
+        })?;
         Ok(Self::visitor_of(person.name, person.admin))
     }
 
@@ -68,30 +53,16 @@ impl PeopleBoard {
         Some(Self::visitor_of(person.name, person.admin))
     }
 
-    pub fn home(&self, id: &str) -> Option<SharedDrive> {
-        let path = match id {
-            VaultKey::SHARED => self.places().shared,
-            _ => self.vault(id),
-        };
-        path.map(|path| SharedDrive {
-            path,
-            bucket: String::new(),
-            access: DriveAccess::ReadWrite,
-        })
+    pub fn full_name(&self, name: &str) -> Option<String> {
+        let mut people = self.accounts.people().into_iter();
+        people
+            .find(|person| AccountName::same(&person.name, name))
+            .map(|person| person.name)
     }
 
-    pub fn report(&self) -> PeopleReport {
-        let places = self.places();
-        let connected = self.open_folder().is_ok_and(|folder| folder.is_dir());
-        let folder = places.vaults.unwrap_or_default();
-        let shared = places.shared.unwrap_or_default();
+    pub fn views(&self) -> Vec<PersonView> {
         let people = self.accounts.people();
-        PeopleReport {
-            vaults_connected: connected,
-            vaults_folder: folder.display().to_string(),
-            shared_folder: shared.display().to_string(),
-            people: people.into_iter().map(Self::person_view).collect(),
-        }
+        people.into_iter().map(Self::person_view).collect()
     }
 
     pub fn set_admin(&self, id: &str, admin: bool) -> Result<(), BrowseError> {
@@ -106,29 +77,8 @@ impl PeopleBoard {
 
     pub fn remove(&self, id: &str) -> Result<(), BrowseError> {
         let name = self.name_of(id)?;
+        self.shares.change(|book| book.forget(&name))?;
         Ok(self.accounts.remove(&name)?)
-    }
-
-    pub fn move_to(
-        &self,
-        next: &PeoplePlaces,
-        save: &dyn Fn(&PeoplePlaces) -> Result<(), BrowseError>,
-    ) -> Result<(), BrowseError> {
-        let current = self.places().shared;
-        let vaults = next.vaults.as_deref().ok_or(BrowseError::NoVaults)?;
-        let shared = next.shared.as_deref().ok_or(BrowseError::NoVaults)?;
-        self.check_everyone_there(vaults)?;
-        SharedFolder::prepare(shared, current.as_deref())?;
-        Self::make_folder(vaults)?;
-        save(next)?;
-        let mut places = self.places.write().unwrap_or_else(PoisonError::into_inner);
-        places.clone_from(next);
-        Ok(())
-    }
-
-    fn vault(&self, id: &str) -> Option<PathBuf> {
-        let folder = self.places().vaults?;
-        self.person(id).map(|person| folder.join(person.name))
     }
 
     fn person(&self, id: &str) -> Option<SignedIn> {
@@ -152,32 +102,6 @@ impl PeopleBoard {
         }
     }
 
-    fn check_everyone_there(&self, folder: &Path) -> Result<(), BrowseError> {
-        let people = self.accounts.people();
-        people
-            .iter()
-            .find(|person| !folder.join(&person.name).is_dir())
-            .map_or(Ok(()), |person| {
-                Err(Self::left_behind(folder, &person.name))
-            })
-    }
-
-    fn left_behind(folder: &Path, name: &str) -> BrowseError {
-        BrowseError::BadSetting(format!(
-            "The vault of {name} is not in {} yet. Copy all vaults there first, then choose this drive again",
-            folder.display()
-        ))
-    }
-
-    fn make_folder(folder: &Path) -> Result<(), BrowseError> {
-        match fs::create_dir(folder) {
-            Err(error) if error.kind() != ErrorKind::AlreadyExists => Err(BrowseError::BadSetting(
-                format!("the Vaults folder cannot be made: {error}"),
-            )),
-            _ => Ok(()),
-        }
-    }
-
     fn visitor_of(name: String, admin: bool) -> Visitor {
         match admin {
             true => Visitor::Admin { name: Some(name) },
@@ -188,23 +112,9 @@ impl PeopleBoard {
         }
     }
 
-    fn make_vault(folder: &Path, name: &str) -> Result<(), AccountError> {
-        fs::create_dir(folder.join(name)).map_err(|error| match error.kind() {
-            ErrorKind::AlreadyExists => AccountError::NameTaken,
-            _ => AccountError::NotSaved(format!("the vault folder cannot be made: {error}")),
-        })
-    }
-
-    fn open_vault(folder: &Path, name: &str) -> Result<(), AccountError> {
-        match Self::make_vault(folder, name) {
-            Err(AccountError::NameTaken) => Ok(()),
-            made => made,
-        }
-    }
-
-    fn undo(error: &AccountError, folder: &Path, name: &str) {
+    fn undo(error: &AccountError, drives: &[PathBuf], name: &str) {
         if matches!(error, AccountError::NotSaved(_)) {
-            drop(fs::remove_dir(folder.join(name.trim())));
+            VaultFolder::take_back(drives, name.trim());
         }
     }
 }

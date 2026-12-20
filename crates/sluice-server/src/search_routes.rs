@@ -2,13 +2,14 @@ use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::Extension;
 use axum::extract::{Path, Query, State};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use futures_util::{Stream, StreamExt, stream};
 use tokio::sync::mpsc::{self, Receiver};
 
 use crate::{
-    BrowseError, DriveFolder, SearchFilter, SearchHit, SearchQuery, SearchWalk, ServerState,
+    BrowseError, Places, SearchFilter, SearchHit, SearchQuery, SearchWalk, ServerState, Visitor,
 };
 
 pub struct SearchRoutes;
@@ -23,13 +24,12 @@ impl SearchRoutes {
 
     pub async fn search(
         State(state): State<Arc<ServerState>>,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
         Query(query): Query<SearchQuery>,
     ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>> + use<>>, BrowseError> {
-        let root = state.catalog().shared_root(&id)?;
-        let folder = DriveFolder::resolve(&root, &query.path)?;
+        let start = Places::new(state.catalog(), &visitor).walk_start(&id, &query.path)?;
         let (sender, receiver) = mpsc::channel(Self::WAITING_HITS);
-        let start = (folder, query.path.clone());
         let walk = SearchWalk::new(SearchFilter::of(&query), query.query.clone(), start, sender);
         tokio::task::spawn_blocking(move || walk.run());
         let end =

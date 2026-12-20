@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use sluice_files::{CopySource, DriveRoot, TransferAction, TransferPlan};
 
-use crate::{BrowseError, ContainerLibrary, TransferRequest, TransferSources};
+use crate::{BrowseError, ContainerLibrary, Spot, TransferRequest, TransferSources};
 
 pub struct Transfer {
     pub action: TransferAction,
@@ -12,17 +12,22 @@ pub struct Transfer {
 
 impl Transfer {
     pub fn plan(
-        origin: &DriveRoot,
-        root: &DriveRoot,
+        origins: &[Spot],
+        target: &Spot,
         library: Arc<ContainerLibrary>,
         request: &TransferRequest,
     ) -> Result<Self, BrowseError> {
-        let sources = TransferSources::find(origin, library, request)?;
-        let folder = root.folder(&request.to)?;
+        let sources = TransferSources::find(origins, library, request.action)?;
+        let folder = DriveRoot::open(&target.root)?.folder(&target.path)?;
         Ok(Self {
             action: request.action,
             plan: TransferPlan::make(sources.items, folder, request.clash)?,
             source: sources.reader,
         })
+    }
+
+    pub fn size(&self) -> u64 {
+        let sources = self.plan.steps.iter().map(|step| step.source.full());
+        sources.map(|source| self.source.size_of(&source)).sum()
     }
 }

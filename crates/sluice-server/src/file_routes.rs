@@ -1,5 +1,5 @@
 use std::convert::Infallible;
-use std::path::PathBuf;
+use std::path::{Path as FilePath, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -8,11 +8,12 @@ use axum::http::StatusCode;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::{Extension, Json};
 use futures_util::Stream;
-use sluice_files::{DriveRoot, TransferAction, TransferRunner, TrashRecord};
+use sluice_files::{TransferAction, TrashRecord};
 
 use crate::{
-    BlockingWork, BrowseError, Clock, FileChanges, Job, JobList, JobView, NameRequest, PathsAnswer,
-    PathsRequest, RestoreRequest, ServerState, Transfer, TransferRequest, Visitor,
+    BlockingWork, BrowseError, FileChanges, JobList, JobView, NameRequest, PathsAnswer,
+    PathsRequest, Places, RestoreRequest, ServerState, ShareKeeper, Spot, TransferRequest,
+    TransferStart, Visitor,
 };
 
 pub struct FileRoutes;
@@ -20,6 +21,7 @@ pub struct FileRoutes;
 type Shared = State<Arc<ServerState>>;
 
 impl FileRoutes {
+    const WHOLE_DRIVE: &'static str = "Only the trash of My files can be emptied here";
     const JOBS_EVENT: &'static str = "jobs";
     const HEARTBEAT: &'static str = "heartbeat";
     const HEARTBEAT_EVERY: Duration = Duration::from_secs(15);
@@ -27,54 +29,127 @@ impl FileRoutes {
 
     pub async fn new_folder(
         State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
         Json(request): Json<NameRequest>,
     ) -> Result<Json<PathsAnswer>, BrowseError> {
-        let root = state.catalog().writable_root(&id)?;
-        let path =
-            BlockingWork::run(move || FileChanges::new_folder(&root, &request.path, &request.name))
-                .await?;
+        let spot = Places::new(state.catalog(), &visitor).write(&id, &request.path)?;
+        let keeper = state.catalog().share_keeper();
+        let path = BlockingWork::run(move || {
+            keeper.new_at(&spot.full().join(&request.name))?;
+            let made = FileChanges::new_folder(&spot.root, &spot.path, &request.name)?;
+            Ok(spot.shown(&made))
+        })
+        .await?;
         Ok(Json(PathsAnswer { paths: vec![path] }))
     }
 
     pub async fn rename(
         State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
         Json(request): Json<NameRequest>,
     ) -> Result<Json<PathsAnswer>, BrowseError> {
-        let root = state.catalog().writable_root(&id)?;
-        let path =
-            BlockingWork::run(move || FileChanges::rename(&root, &request.path, &request.name))
-                .await?;
+        let spot = Places::new(state.catalog(), &visitor).change(&id, &request.path)?;
+        let keeper = state.catalog().share_keeper();
+        let path = BlockingWork::run(move || {
+            let target = spot.full().with_file_name(&request.name);
+            keeper.new_at(&target)?;
+            let renamed = FileChanges::rename(&spot.root, &spot.path, &request.name)?;
+            keeper.moved(&spot.full(), &target)?;
+            Ok(spot.shown(&renamed))
+        })
+        .await?;
         Ok(Json(PathsAnswer { paths: vec![path] }))
     }
 
     pub async fn trash(
         State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
         Json(request): Json<PathsRequest>,
     ) -> Result<Json<PathsAnswer>, BrowseError> {
-        let root = state.catalog().writable_root(&id)?;
-        let paths = BlockingWork::run(move || FileChanges::trash(&root, &request.paths)).await?;
+        let places = Places::new(state.catalog(), &visitor);
+        let spots = request
+            .paths
+            .iter()
+            .map(|path| places.change(&id, path))
+            .collect::<Result<Vec<_>, _>>()?;
+        let root = Self::one_root(&spots)?;
+        let keeper = state.catalog().share_keeper();
+        let paths = BlockingWork::run(move || Self::put_away(&root, &spots, &keeper)).await?;
         Ok(Json(PathsAnswer { paths }))
+    }
+
+    fn put_away(
+        root: &FilePath,
+        spots: &[Spot],
+        keeper: &ShareKeeper,
+    ) -> Result<Vec<String>, BrowseError> {
+        let paths: Vec<String> = spots.iter().map(|spot| spot.path.clone()).collect();
+        let gone = FileChanges::trash(root, &paths)?;
+        spots
+            .iter()
+            .try_for_each(|spot| keeper.gone(&spot.full()))?;
+        Ok(spots
+            .iter()
+            .zip(gone)
+            .map(|(spot, path)| spot.shown(&path))
+            .collect())
+    }
+
+    fn one_root(spots: &[Spot]) -> Result<PathBuf, BrowseError> {
+        let first = spots.first().ok_or(BrowseError::BadPath)?;
+        spots
+            .iter()
+            .all(|spot| spot.root == first.root)
+            .then(|| first.root.clone())
+            .ok_or(BrowseError::BadPath)
     }
 
     pub async fn trash_list(
         State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
     ) -> Result<Json<Vec<TrashRecord>>, BrowseError> {
-        let root = state.catalog().writable_root(&id)?;
-        let records = BlockingWork::run(move || FileChanges::trash_list(&root)).await?;
+        let spot = Places::new(state.catalog(), &visitor).own(&id)?;
+        let records = BlockingWork::run(move || FileChanges::trash_list(&spot.root)).await?;
         Ok(Json(records))
+    }
+
+    pub async fn empty_trash(
+        State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
+        Path(id): Path<String>,
+    ) -> Result<StatusCode, BrowseError> {
+        let spot = Places::new(state.catalog(), &visitor).own(&id)?;
+        Self::check_own_vault(&spot)?;
+        let rule = state.space_rule();
+        BlockingWork::run(move || {
+            FileChanges::empty_trash(&spot.root)?;
+            rule.count_again(&spot);
+            Ok(())
+        })
+        .await?;
+        Ok(StatusCode::NO_CONTENT)
+    }
+
+    fn check_own_vault(spot: &Spot) -> Result<(), BrowseError> {
+        match spot.counted {
+            true => Ok(()),
+            false => Err(BrowseError::NotYours(Self::WHOLE_DRIVE)),
+        }
     }
 
     pub async fn restore(
         State(state): Shared,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
         Json(request): Json<RestoreRequest>,
     ) -> Result<Json<PathsAnswer>, BrowseError> {
-        let root = state.catalog().writable_root(&id)?;
-        let paths = BlockingWork::run(move || FileChanges::restore(&root, &request.ids)).await?;
+        let spot = Places::new(state.catalog(), &visitor).own(&id)?;
+        let paths =
+            BlockingWork::run(move || FileChanges::restore(&spot.root, &request.ids)).await?;
         Ok(Json(PathsAnswer { paths }))
     }
 
@@ -84,19 +159,35 @@ impl FileRoutes {
         Path(id): Path<String>,
         Json(request): Json<TransferRequest>,
     ) -> Result<(StatusCode, Json<JobView>), BrowseError> {
-        let from = request.from.clone().unwrap_or_else(|| id.clone());
-        visitor.check_place(&from)?;
-        let origin = DriveRoot::open(&Self::origin_of(&state, &from, request.action)?)?;
-        let root = DriveRoot::open(&state.catalog().writable_root(&id)?)?;
-        let planned = root.clone();
-        let library = state.archives();
+        let places = Places::new(state.catalog(), &visitor);
+        let origins = Self::origins_of(&places, &id, &request)?;
+        let target = places.write(&id, &request.to)?;
         let title = Self::title_of(&request);
-        let transfer =
-            BlockingWork::run(move || Transfer::plan(&origin, &planned, library, &request)).await?;
+        let start = TransferStart {
+            origins,
+            target,
+            keeper: state.catalog().share_keeper(),
+            rule: state.space_rule(),
+        };
+        let library = state.archives();
+        let ready = BlockingWork::run(move || start.prepare(library, &request)).await?;
         let job = state.jobs().start(visitor.owner(), title);
         let view = job.view();
-        tokio::task::spawn_blocking(move || Self::run(&root, &transfer, &job));
+        tokio::task::spawn_blocking(move || ready.run(&job));
         Ok((StatusCode::ACCEPTED, Json(view)))
+    }
+
+    fn origins_of(
+        places: &Places<'_>,
+        id: &str,
+        request: &TransferRequest,
+    ) -> Result<Vec<Spot>, BrowseError> {
+        let from = request.from.as_deref().unwrap_or(id);
+        request
+            .paths
+            .iter()
+            .map(|path| Self::origin_of(places, from, path, request.action))
+            .collect()
     }
 
     pub async fn jobs(
@@ -168,24 +259,15 @@ impl FileRoutes {
     }
 
     fn origin_of(
-        state: &ServerState,
+        places: &Places<'_>,
         from: &str,
+        path: &str,
         action: TransferAction,
-    ) -> Result<PathBuf, BrowseError> {
+    ) -> Result<Spot, BrowseError> {
         match action {
-            TransferAction::Copy => state.catalog().shared_root(from),
-            TransferAction::Move => state.catalog().writable_root(from),
+            TransferAction::Copy => places.read(from, path),
+            TransferAction::Move => places.change(from, path),
         }
-    }
-
-    fn run(root: &DriveRoot, transfer: &Transfer, job: &Job) {
-        let runner = TransferRunner {
-            root,
-            source: transfer.source.as_ref(),
-            progress: &job.progress,
-            now: Clock::now_seconds(),
-        };
-        job.finish(runner.run(transfer.action, &transfer.plan));
     }
 
     fn title_of(request: &TransferRequest) -> String {

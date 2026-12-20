@@ -1,16 +1,19 @@
+use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 
+use sluice_accounts::ShareLevel;
 use sluice_s3::AwsFiles;
 use sluice_volumes::Volume;
 
 use crate::{
     ArchivePlace, ArchiveRoutes, BlockingWork, BrowseError, BucketBoard, BucketRoutes,
     ContainerLibrary, DriveCatalog, DriveFolder, DriveKey, DriveView, FolderEvents, FolderQuery,
-    FolderReader, FolderView, JobBoard, MirrorHost, MirrorView, PlaceList, Visitor, VolumeSource,
+    FolderReader, FolderView, JobBoard, MirrorHost, MirrorView, PeopleDrive, PeopleReport,
+    PeopleSetup, PlaceList, Places, ShareMark, SpaceBook, SpaceRule, Spot, Visitor, VolumeSource,
 };
 
 pub struct ServerState {
@@ -20,6 +23,7 @@ pub struct ServerState {
     buckets: BucketBoard,
     mirrors: Arc<OnceLock<Arc<MirrorHost>>>,
     archives: Arc<ContainerLibrary>,
+    space: Arc<SpaceBook>,
 }
 
 impl ServerState {
@@ -31,6 +35,7 @@ impl ServerState {
             buckets: BucketBoard::new(None, Vec::new(), AwsFiles::usual()),
             mirrors: Arc::new(OnceLock::new()),
             archives: Arc::new(ContainerLibrary::default()),
+            space: Arc::default(),
         }
     }
 
@@ -123,6 +128,52 @@ impl ServerState {
         Arc::clone(&self.archives)
     }
 
+    pub fn space_rule(&self) -> SpaceRule {
+        SpaceRule::new(self.catalog.limits(), Arc::clone(&self.space))
+    }
+
+    pub fn people_report(&self) -> PeopleReport {
+        let setup = self.catalog.setup();
+        let volumes = self.volumes.read();
+        let away = setup
+            .drives
+            .iter()
+            .filter(|drive| !volumes.iter().any(|volume| volume.path == **drive))
+            .map(|drive| Self::away_drive(drive));
+        let here = self.catalog.views(volumes.clone()).into_iter();
+        PeopleReport {
+            drives: here
+                .map(|view| Self::people_drive(view, &setup))
+                .chain(away)
+                .collect(),
+            limits: setup.limits,
+            people: self.catalog.people().views(),
+        }
+    }
+
+    fn people_drive(view: DriveView, setup: &PeopleSetup) -> PeopleDrive {
+        PeopleDrive {
+            open: view.shared && setup.is_open(std::path::Path::new(&view.path)),
+            writable: view.writable,
+            connected: true,
+            id: view.id,
+            name: view.name,
+            path: view.path,
+        }
+    }
+
+    fn away_drive(drive: &std::path::Path) -> PeopleDrive {
+        let name = drive.file_name().unwrap_or(drive.as_os_str());
+        PeopleDrive {
+            id: DriveKey::of(drive),
+            name: name.to_string_lossy().into_owned(),
+            path: drive.display().to_string(),
+            open: true,
+            connected: false,
+            writable: false,
+        }
+    }
+
     pub fn jobs(&self) -> &JobBoard {
         &self.jobs
     }
@@ -140,57 +191,107 @@ impl ServerState {
 
     pub async fn items(
         State(state): State<Arc<ServerState>>,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
         Query(query): Query<FolderQuery>,
     ) -> Result<Json<FolderView>, BrowseError> {
-        Self::items_of(&state, &id, &query.path).await
-    }
-
-    async fn items_of(
-        state: &Arc<ServerState>,
-        id: &str,
-        path: &str,
-    ) -> Result<Json<FolderView>, BrowseError> {
-        match BucketBoard::is_place(id) {
-            true => BucketRoutes::items(state, id, path).await,
-            false => Self::drive_items(state, id, path.to_string()).await,
+        match BucketBoard::is_place(&id) {
+            true => BucketRoutes::items(&state, &id, &query.path).await,
+            false => Self::place_items(state, visitor, id, query.path).await,
         }
     }
 
-    async fn drive_items(
+    async fn place_items(
+        state: Arc<ServerState>,
+        visitor: Visitor,
+        id: String,
+        path: String,
+    ) -> Result<Json<FolderView>, BrowseError> {
+        match Places::is_shared_list(&id, &path) {
+            true => Self::shared_list(state, visitor, id).await,
+            false => Self::folder_items(&state, &visitor, &id, path).await,
+        }
+    }
+
+    async fn shared_list(
+        state: Arc<ServerState>,
+        visitor: Visitor,
+        id: String,
+    ) -> Result<Json<FolderView>, BrowseError> {
+        let view = BlockingWork::run(move || {
+            let shared = Places::new(&state.catalog, &visitor).shared_items(&id)?;
+            Ok(FolderView::of_shares(shared))
+        })
+        .await?;
+        Ok(Json(view))
+    }
+
+    async fn folder_items(
         state: &ServerState,
+        visitor: &Visitor,
         id: &str,
         path: String,
     ) -> Result<Json<FolderView>, BrowseError> {
-        let root = state.catalog.shared_root(id)?;
-        let view = match ArchivePlace::find(&root, &path)? {
+        let places = Places::new(&state.catalog, visitor);
+        let spot = places.read(id, &path)?;
+        let level = spot.level;
+        let shown = path.clone();
+        let shares = state.own_shares(&places, id, &path);
+        let view = match ArchivePlace::find(&spot.root, &spot.path)? {
             Some(place) => ArchiveRoutes::items(state.archives(), place, path).await?,
-            None => BlockingWork::run(move || FolderReader::read(&root, &path)).await?,
+            None => BlockingWork::run(move || FolderReader::read(&spot.root, &spot.path)).await?,
         };
-        Ok(Json(view))
+        Ok(Json(FolderView {
+            read_only: view.read_only || level == ShareLevel::View,
+            shares,
+            path: shown,
+            ..view
+        }))
+    }
+
+    fn own_shares(&self, places: &Places<'_>, id: &str, path: &str) -> BTreeMap<String, ShareMark> {
+        let book = self.catalog.people().shares().book();
+        let inside = places
+            .share_place(id, path)
+            .map(|place| book.inside(&place))
+            .unwrap_or_default();
+        inside
+            .into_iter()
+            .map(|share| (share.place.name().to_string(), ShareMark::of_own(&share)))
+            .collect()
     }
 
     pub async fn watch(
         State(state): State<Arc<ServerState>>,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
         Query(query): Query<FolderQuery>,
     ) -> Result<Response, BrowseError> {
-        match BucketBoard::is_place(&id) {
+        let quiet = [
+            BucketBoard::is_place(&id),
+            Places::is_shared_list(&id, &query.path),
+        ];
+        match quiet.contains(&true) {
             true => Ok(BucketRoutes::quiet_watch()),
-            false => Self::drive_watch(&state, &id, &query.path),
+            false => Self::drive_watch(&state, &visitor, &id, &query.path),
         }
     }
 
-    fn drive_watch(state: &ServerState, id: &str, path: &str) -> Result<Response, BrowseError> {
-        let root = state.catalog.shared_root(id)?;
-        match ArchivePlace::find(&root, path)? {
+    fn drive_watch(
+        state: &ServerState,
+        visitor: &Visitor,
+        id: &str,
+        path: &str,
+    ) -> Result<Response, BrowseError> {
+        let spot = Places::new(&state.catalog, visitor).read(id, path)?;
+        match ArchivePlace::find(&spot.root, &spot.path)? {
             Some(_) => Ok(BucketRoutes::quiet_watch()),
-            None => Self::folder_watch(&root, path),
+            None => Self::folder_watch(&spot, path),
         }
     }
 
-    fn folder_watch(root: &std::path::Path, path: &str) -> Result<Response, BrowseError> {
-        let folder = DriveFolder::resolve(root, path)?;
+    fn folder_watch(spot: &Spot, path: &str) -> Result<Response, BrowseError> {
+        let folder = DriveFolder::resolve(&spot.root, &spot.path)?;
         Ok(FolderEvents::stream(&folder, path)?.into_response())
     }
 }

@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use sluice_files::FreeName;
 
 use crate::{AccountName, Share, ShareLevel, SharePlace};
 
@@ -17,9 +18,10 @@ impl ShareBook {
         everyone: Option<ShareLevel>,
         people: &BTreeMap<String, ShareLevel>,
     ) {
-        let id = self
+        let known = self
             .at(place)
-            .map_or_else(Self::fresh_id, |share| share.id.clone());
+            .map(|share| (share.id.clone(), share.label.clone()));
+        let (id, label) = known.unwrap_or_else(|| (Self::fresh_id(), self.free_label(place)));
         let people = people
             .iter()
             .map(|(name, level)| (AccountName::key(name), *level))
@@ -28,6 +30,7 @@ impl ShareBook {
         self.shares.retain(|share| share.place != *place);
         self.shares.push(Share {
             id,
+            label,
             place: place.clone(),
             everyone,
             people,
@@ -39,8 +42,12 @@ impl ShareBook {
         self.shares.iter().find(|share| share.place == *place)
     }
 
-    pub fn share(&self, id: &str) -> Option<&Share> {
-        self.shares.iter().find(|share| share.id == id)
+    pub fn inside(&self, folder: &SharePlace) -> Vec<Share> {
+        self.shares
+            .iter()
+            .filter(|share| folder.holds_directly(&share.place))
+            .cloned()
+            .collect()
     }
 
     pub fn shared_with(&self, name: &str, drive: &str) -> Vec<Share> {
@@ -54,8 +61,13 @@ impl ShareBook {
     }
 
     pub fn moved(&mut self, from: &SharePlace, to: &SharePlace) {
+        let label = self.free_label(to);
         self.shares.iter_mut().for_each(|share| {
+            let label = (share.place == *from).then(|| label.clone());
             let place = share.place.moved(from, to);
+            share.label = label
+                .filter(|_| from.name() != to.name() || from.drive != to.drive)
+                .unwrap_or_else(|| share.label.clone());
             share.place = place.unwrap_or_else(|| share.place.clone());
         });
     }
@@ -71,6 +83,20 @@ impl ShareBook {
             share.people.remove(&name);
         });
         self.drop_closed();
+    }
+
+    fn free_label(&self, place: &SharePlace) -> String {
+        let name = place.name();
+        std::iter::once(name.to_string())
+            .chain(FreeName::candidates(name))
+            .find(|label| !self.is_taken(&place.drive, label))
+            .unwrap_or_default()
+    }
+
+    fn is_taken(&self, drive: &str, label: &str) -> bool {
+        self.shares
+            .iter()
+            .any(|share| share.place.drive == drive && share.label == label)
     }
 
     fn drop_closed(&mut self) {

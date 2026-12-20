@@ -1,5 +1,3 @@
-use crate::{BrowseError, VaultKey};
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Visitor {
     Admin { name: Option<String> },
@@ -22,15 +20,6 @@ impl Visitor {
 
     pub fn owner(&self) -> Option<String> {
         self.vault().map(String::from)
-    }
-
-    pub fn check_place(&self, place: &str) -> Result<(), BrowseError> {
-        let allowed = match self {
-            Self::Admin { .. } => true,
-            Self::Person { vault, .. } => [vault, VaultKey::SHARED].contains(&place),
-            Self::Refused { .. } | Self::Nobody => false,
-        };
-        allowed.then_some(()).ok_or(BrowseError::NotLocal)
     }
 
     pub fn reason(&self) -> Option<&str> {

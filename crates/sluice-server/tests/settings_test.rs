@@ -8,10 +8,10 @@ use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sluice_accounts::AccountStore;
+use sluice_accounts::{AccountStore, ShareStore};
 use sluice_server::{
-    ConfigFile, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeoplePlaces,
-    ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
+    ConfigFile, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, ServerConfig,
+    ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
 };
 use sluice_volumes::Volume;
 use tempfile::TempDir;
@@ -51,8 +51,7 @@ impl Fixture {
             .with_file(path.clone())
             .with_people(PeopleBoard::new(
                 accounts,
-                PeoplePlaces::default(),
-                NetworkFolders::fixed(vec![std::env::temp_dir()]),
+                ShareStore::open(settings.path().join("shares.json")).unwrap(),
             ));
         let volumes = vec![Self::volume(&drive), Self::volume(&second)];
         let state = Arc::new(ServerState::new(catalog, VolumeSource::fixed(volumes)));
@@ -108,14 +107,18 @@ impl Fixture {
         self.ask(SERVER, method, path, body).await
     }
 
-    async fn keep_on(&self, drive: &TempDir) -> (StatusCode, Value) {
-        let body = json!({"drive": DriveKey::of(drive.path())});
-        self.admin("POST", "/api/settings/vaults", body).await
+    async fn open(&self, drive: &TempDir) -> (StatusCode, Value) {
+        self.set_open(drive, true).await
+    }
+
+    async fn set_open(&self, drive: &TempDir, open: bool) -> (StatusCode, Value) {
+        let path = format!("/api/settings/drives/{}", DriveKey::of(drive.path()));
+        self.admin("POST", &path, json!({"open": open})).await
     }
 
     async fn with_ada() -> Self {
         let fixture = Self::new();
-        let (kept, _) = fixture.keep_on(&fixture.drive).await;
+        let (kept, _) = fixture.open(&fixture.drive).await;
         let form = json!({"name": "Ada", "password": PASSWORD});
         let (joined, _) = fixture.ask(PHONE, "POST", "/api/people", form).await;
         assert_eq!((kept, joined), (StatusCode::OK, StatusCode::NO_CONTENT));
@@ -127,9 +130,8 @@ impl Fixture {
         self.ask(PHONE, "POST", "/api/session", form).await.0
     }
 
-    fn saved(&self) -> Option<PathBuf> {
-        let config = ConfigFile::load(&self.settings.path().join("server.json")).unwrap();
-        config.vaults_folder
+    fn saved(&self) -> ServerConfig {
+        ConfigFile::load(&self.settings.path().join("server.json")).unwrap()
     }
 }
 
@@ -138,54 +140,111 @@ fn person_address(name: &str, part: &str) -> String {
 }
 
 #[tokio::test]
-async fn a_new_server_has_no_vaults_and_no_people() {
+async fn a_new_server_has_no_people_and_no_open_drives() {
     let (status, report) = Fixture::new()
         .admin("GET", "/api/settings", Value::Null)
         .await;
-    let expected =
-        json!({"vaults_folder": "", "shared_folder": "", "vaults_connected": false, "people": []});
-    assert_eq!((status, report), (StatusCode::OK, expected));
+    assert_eq!((status, &report["people"]), (StatusCode::OK, &json!([])));
+    assert_eq!(report["limits"], json!({}));
+    assert_eq!(report["drives"][0]["open"], json!(false));
 }
 
 #[tokio::test]
-async fn choosing_a_drive_makes_the_vaults_folder() {
+async fn opening_a_drive_makes_the_vaults_folder() {
     let fixture = Fixture::new();
-    let (status, report) = fixture.keep_on(&fixture.drive).await;
+    let (status, report) = fixture.open(&fixture.drive).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(report["vaults_connected"], json!(true));
+    assert_eq!(report["drives"][0]["open"], json!(true));
     assert!(fixture.drive.path().join("Vaults").is_dir());
 }
 
 #[tokio::test]
-async fn the_chosen_drive_is_saved() {
+async fn an_open_drive_is_saved() {
     let fixture = Fixture::new();
-    fixture.keep_on(&fixture.drive).await;
-    assert_eq!(fixture.saved(), Some(fixture.drive.path().join("Vaults")));
+    fixture.open(&fixture.drive).await;
+    assert_eq!(fixture.saved().people.drives, [fixture.drive.path()]);
 }
 
 #[tokio::test]
-async fn a_read_only_drive_cannot_hold_the_vaults() {
+async fn opening_a_read_only_drive_makes_it_writable() {
     let fixture = Fixture::with_access(DriveAccess::ReadOnly);
-    let (status, _) = fixture.keep_on(&fixture.drive).await;
-    assert_eq!((status, fixture.saved()), (StatusCode::FORBIDDEN, None));
+    fixture.open(&fixture.drive).await;
+    assert_eq!(
+        fixture.saved().shared_drives[0].access,
+        DriveAccess::ReadWrite
+    );
 }
 
 #[tokio::test]
-async fn the_vaults_do_not_move_without_the_files() {
+async fn a_closed_drive_keeps_the_files() {
     let fixture = Fixture::with_ada().await;
-    let (status, answer) = fixture.keep_on(&fixture.second).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert!(answer["message"].as_str().unwrap().contains("Ada"));
-    assert_eq!(fixture.saved(), Some(fixture.drive.path().join("Vaults")));
+    let (_, report) = fixture.set_open(&fixture.drive, false).await;
+    assert_eq!(report["drives"][0]["open"], json!(false));
+    assert!(fixture.saved().people.drives.is_empty());
+    assert!(fixture.drive.path().join("Vaults/Ada").is_dir());
 }
 
 #[tokio::test]
-async fn the_vaults_move_after_the_files() {
-    let fixture = Fixture::with_ada().await;
-    fs::create_dir_all(fixture.second.path().join("Vaults/Ada")).unwrap();
-    let (status, _) = fixture.keep_on(&fixture.second).await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(fixture.saved(), Some(fixture.second.path().join("Vaults")));
+async fn a_drive_that_is_not_shared_any_more_is_closed_for_people() {
+    let fixture = Fixture::new();
+    fixture.open(&fixture.drive).await;
+    let path = format!("/api/drives/{}/share", DriveKey::of(fixture.drive.path()));
+    fixture.admin("DELETE", &path, Value::Null).await;
+    assert!(fixture.saved().people.drives.is_empty());
+}
+
+#[tokio::test]
+async fn a_drive_that_the_server_does_not_see_cannot_be_opened() {
+    let fixture = Fixture::new();
+    let body = json!({"open": true});
+    let (status, _) = fixture
+        .admin("POST", "/api/settings/drives/nothing", body)
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_new_person_gets_a_vault_on_every_open_drive() {
+    let fixture = Fixture::new();
+    fixture.open(&fixture.drive).await;
+    fixture.open(&fixture.second).await;
+    let form = json!({"name": "Ada", "password": PASSWORD});
+    fixture.ask(PHONE, "POST", "/api/people", form).await;
+    assert!(fixture.drive.path().join("Vaults/Ada").is_dir());
+    assert!(fixture.second.path().join("Vaults/Ada").is_dir());
+}
+
+#[tokio::test]
+async fn a_name_that_is_used_on_one_drive_makes_no_vault_on_the_others() {
+    let fixture = Fixture::new();
+    fixture.open(&fixture.drive).await;
+    fixture.open(&fixture.second).await;
+    fs::create_dir(fixture.second.path().join("Vaults/Ada")).unwrap();
+    let form = json!({"name": "Ada", "password": PASSWORD});
+    let (status, _) = fixture.ask(PHONE, "POST", "/api/people", form).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert!(!fixture.drive.path().join("Vaults/Ada").exists());
+}
+
+#[tokio::test]
+async fn the_limits_are_saved() {
+    let fixture = Fixture::new();
+    let limits = json!({"file_bytes": 2_000, "person_bytes": 5_000});
+    let (_, report) = fixture
+        .admin("POST", "/api/settings/limits", limits.clone())
+        .await;
+    assert_eq!(report["limits"], limits);
+    assert_eq!(fixture.saved().people.limits.person_bytes, Some(5_000));
+}
+
+#[tokio::test]
+async fn limits_can_be_taken_away() {
+    let fixture = Fixture::new();
+    let path = "/api/settings/limits";
+    fixture.admin("POST", path, json!({"file_bytes": 9})).await;
+    let none = json!({"file_bytes": null, "person_bytes": null});
+    let (_, report) = fixture.admin("POST", path, none).await;
+    assert_eq!(report["limits"], json!({}));
 }
 
 #[tokio::test]
@@ -266,64 +325,5 @@ async fn a_person_cannot_make_themselves_an_admin() {
     request.extensions_mut().insert(ConnectInfo(peer));
     let response = fixture.web.clone().oneshot(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    assert!(!people.report().people[0].admin);
-}
-
-#[tokio::test]
-async fn choosing_a_drive_makes_the_shared_folder() {
-    let fixture = Fixture::new();
-    let (_, report) = fixture.keep_on(&fixture.drive).await;
-    let shared = fixture.drive.path().join("Shared");
-    assert!(shared.is_dir());
-    assert_eq!(report["shared_folder"], json!(shared.display().to_string()));
-}
-
-#[tokio::test]
-async fn a_shared_folder_of_someone_else_is_never_opened_to_everyone() {
-    let fixture = Fixture::new();
-    fs::create_dir(fixture.drive.path().join("Shared")).unwrap();
-    fs::write(fixture.drive.path().join("Shared/taxes.txt"), "private").unwrap();
-    let (status, answer) = fixture.keep_on(&fixture.drive).await;
-    assert_eq!((status, fixture.saved()), (StatusCode::BAD_REQUEST, None));
-    assert!(answer["message"].as_str().unwrap().contains("Shared"));
-}
-
-#[tokio::test]
-async fn an_empty_shared_folder_can_be_used() {
-    let fixture = Fixture::new();
-    fs::create_dir(fixture.drive.path().join("Shared")).unwrap();
-    assert_eq!(fixture.keep_on(&fixture.drive).await.0, StatusCode::OK);
-}
-
-#[tokio::test]
-async fn the_same_drive_can_be_chosen_again() {
-    let fixture = Fixture::new();
-    fixture.keep_on(&fixture.drive).await;
-    fs::remove_file(fixture.drive.path().join("Shared/.sluice-shared")).unwrap();
-    fs::write(fixture.drive.path().join("Shared/notes.txt"), "ours").unwrap();
-    assert_eq!(fixture.keep_on(&fixture.drive).await.0, StatusCode::OK);
-}
-
-#[tokio::test]
-async fn the_shared_files_do_not_stay_behind() {
-    let fixture = Fixture::new();
-    fixture.keep_on(&fixture.drive).await;
-    fs::write(fixture.drive.path().join("Shared/notes.txt"), "ours").unwrap();
-    let (status, answer) = fixture.keep_on(&fixture.second).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert!(
-        answer["message"]
-            .as_str()
-            .unwrap()
-            .contains("Copy the whole Shared folder")
-    );
-}
-
-#[tokio::test]
-async fn an_admin_sees_the_shared_files_before_the_drives() {
-    let fixture = Fixture::new();
-    fixture.keep_on(&fixture.drive).await;
-    let (_, drives) = fixture.admin("GET", "/api/drives", Value::Null).await;
-    assert_eq!(drives[0]["name"], json!("Shared"));
-    assert_eq!(drives[0].get("vault"), None);
+    assert!(!people.views()[0].admin);
 }

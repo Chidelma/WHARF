@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -119,6 +120,7 @@ impl ArchiveRoutes {
             items,
             truncated,
             read_only: true,
+            shares: BTreeMap::new(),
         }
     }
 

@@ -5,7 +5,7 @@ use axum::extract::{Path, State};
 
 use crate::{
     AdminRequest, BlockingWork, BrowseError, LocalOnly, NewPasswordRequest, PeerAddress,
-    PeopleReport, ServerState, VaultsRequest,
+    PeopleDriveRequest, PeopleLimits, PeopleReport, ServerState,
 };
 
 pub struct PeopleRoutes;
@@ -18,15 +18,31 @@ impl PeopleRoutes {
         Self::act(state, peer, |_| Ok(())).await
     }
 
-    pub async fn choose_vaults(
+    pub async fn set_drive(
         State(state): Shared,
         peer: PeerAddress,
-        Json(request): Json<VaultsRequest>,
+        Path(id): Path<String>,
+        Json(request): Json<PeopleDriveRequest>,
     ) -> Answer {
         Self::act(state, peer, move |state| {
-            state.catalog().keep_vaults_on(&request.drive)
+            Self::change_drive(state, &id, request.open)
         })
         .await
+    }
+
+    pub async fn set_limits(
+        State(state): Shared,
+        peer: PeerAddress,
+        Json(limits): Json<PeopleLimits>,
+    ) -> Answer {
+        Self::act(state, peer, move |state| state.catalog().set_limits(limits)).await
+    }
+
+    fn change_drive(state: &ServerState, id: &str, open: bool) -> Result<(), BrowseError> {
+        match open {
+            true => state.catalog().open_for_people(&state.volume(id)?),
+            false => state.catalog().close_for_people(id),
+        }
     }
 
     pub async fn set_admin(
@@ -68,7 +84,7 @@ impl PeopleRoutes {
         LocalOnly::check(peer)?;
         let report = BlockingWork::run(move || {
             work(&state)?;
-            Ok(state.catalog().people().report())
+            Ok(state.people_report())
         })
         .await?;
         Ok(Json(report))

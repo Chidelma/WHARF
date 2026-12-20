@@ -12,7 +12,7 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use crate::{
     BucketRoutes, CrossRoutes, FileRoutes, HealthReport, HostRule, MirrorRoutes, PeopleRoutes,
     PreviewRoutes, RecentRoutes, RequestGuard, SearchRoutes, ServerOptions, ServerState,
-    SessionRoutes, ShareRoutes, UploadRoutes, VisitorGuard, ZipRoutes,
+    SessionRoutes, ShareRoutes, SharingRoutes, UploadRoutes, VisitorGuard, ZipRoutes,
 };
 
 pub struct WebApp;
@@ -49,6 +49,11 @@ impl WebApp {
                 "/api/drives/{id}/share",
                 post(ShareRoutes::share).delete(ShareRoutes::stop),
             )
+            .route(
+                "/api/drives/{id}/sharing",
+                get(SharingRoutes::view).post(SharingRoutes::save),
+            )
+            .route("/api/drives/{id}/space", get(SharingRoutes::space))
             .route("/api/drives/{id}/items", get(ServerState::items))
             .route("/api/drives/{id}/watch", get(ServerState::watch))
             .route("/api/drives/{id}/file", get(PreviewRoutes::file))
@@ -57,7 +62,9 @@ impl WebApp {
             .route("/api/drives/{id}/rename", post(FileRoutes::rename))
             .route(
                 "/api/drives/{id}/trash",
-                post(FileRoutes::trash).get(FileRoutes::trash_list),
+                post(FileRoutes::trash)
+                    .get(FileRoutes::trash_list)
+                    .delete(FileRoutes::empty_trash),
             )
             .route("/api/drives/{id}/restore", post(FileRoutes::restore))
             .route("/api/drives/{id}/transfer", post(FileRoutes::transfer))
@@ -91,7 +98,8 @@ impl WebApp {
             .route("/api/mirrors/{id}/pause", post(MirrorRoutes::pause))
             .route("/api/mirrors/{id}/restore", post(MirrorRoutes::restore))
             .route("/api/settings", get(PeopleRoutes::report))
-            .route("/api/settings/vaults", post(PeopleRoutes::choose_vaults))
+            .route("/api/settings/drives/{id}", post(PeopleRoutes::set_drive))
+            .route("/api/settings/limits", post(PeopleRoutes::set_limits))
             .route("/api/settings/people/{id}", delete(PeopleRoutes::remove))
             .route(
                 "/api/settings/people/{id}/admin",

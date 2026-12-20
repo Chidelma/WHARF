@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::path::Path as FilePath;
 use std::sync::Arc;
@@ -88,6 +89,7 @@ impl BucketRoutes {
             items: folder.entries.into_iter().map(Self::item_of).collect(),
             truncated: folder.truncated,
             read_only: false,
+            shares: BTreeMap::new(),
         }))
     }
 

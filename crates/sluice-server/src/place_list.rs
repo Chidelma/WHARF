@@ -1,14 +1,16 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use sluice_volumes::Volume;
 
-use crate::{DriveCatalog, DriveView, HomePlace, PeopleBoard, VaultKey, Visitor};
+use crate::{
+    DriveAccess, DriveCatalog, DriveKey, DriveView, HomePlace, PlaceId, SharedDrive, Visitor,
+};
 
 pub struct PlaceList;
 
 impl PlaceList {
     pub fn of(catalog: &DriveCatalog, visitor: &Visitor, volumes: Vec<Volume>) -> Vec<DriveView> {
-        let homes = Self::homes(&catalog.people(), visitor, &volumes);
+        let homes = Self::homes(catalog, visitor, &volumes);
         let drives = Self::drives(catalog, visitor, volumes);
         homes.into_iter().chain(drives).collect()
     }
@@ -20,43 +22,42 @@ impl PlaceList {
         }
     }
 
-    pub fn homes(people: &PeopleBoard, visitor: &Visitor, volumes: &[Volume]) -> Vec<DriveView> {
-        let places = people.places();
-        let mine = visitor.name().map(VaultKey::of).zip(places.vaults);
-        let shared = places
-            .shared
-            .map(|folder| (VaultKey::SHARED.to_string(), folder));
-        [(HomePlace::Mine, mine), (HomePlace::Shared, shared)]
-            .into_iter()
-            .filter_map(|(place, found)| found.map(|(id, folder)| (place, id, folder)))
-            .map(|found| Self::view(found, visitor, volumes))
+    fn homes(catalog: &DriveCatalog, visitor: &Visitor, volumes: &[Volume]) -> Vec<DriveView> {
+        let drives = visitor.name().map(|_| catalog.people_drives());
+        drives
+            .unwrap_or_default()
+            .iter()
+            .flat_map(|drive| Self::of_drive(drive, visitor, volumes))
             .collect()
     }
 
-    fn view(
-        (place, id, folder): (HomePlace, String, PathBuf),
-        visitor: &Visitor,
-        volumes: &[Volume],
-    ) -> DriveView {
-        let volume = Self::holder(&folder, volumes);
+    fn of_drive(drive: &SharedDrive, visitor: &Visitor, volumes: &[Volume]) -> [DriveView; 2] {
+        let key = DriveKey::of(&drive.path);
+        let volume = volumes.iter().find(|volume| volume.path == drive.path);
         let space = volume.and_then(|volume| volume.space);
-        DriveView {
+        let name = volume.map_or_else(|| Self::last_part(&drive.path), |found| found.name.clone());
+        [
+            (HomePlace::Mine, PlaceId::mine(&key)),
+            (HomePlace::Shared, PlaceId::shared(&key)),
+        ]
+        .map(|(place, id)| DriveView {
             id,
             name: place.title().to_string(),
             path: String::new(),
+            drive: key.clone(),
+            drive_name: name.clone(),
             total_bytes: space.map(|space| space.total_bytes),
             free_bytes: space.map(|space| space.free_bytes),
             shared: true,
-            writable: true,
+            writable: drive.access == DriveAccess::ReadWrite,
             vault: !visitor.is_admin(),
             place: Some(place),
-        }
+        })
     }
 
-    fn holder<'a>(folder: &Path, volumes: &'a [Volume]) -> Option<&'a Volume> {
-        volumes
-            .iter()
-            .filter(|volume| folder.starts_with(&volume.path))
-            .max_by_key(|volume| volume.path.components().count())
+    fn last_part(path: &Path) -> String {
+        path.file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default()
     }
 }

@@ -68,6 +68,16 @@ impl TrashBin {
         Ok(old.len())
     }
 
+    pub fn clear(&self) -> Result<usize, FileError> {
+        let _guard = Self::guard();
+        let records = self.list();
+        records
+            .iter()
+            .try_for_each(|record| self.remove_stored(record))?;
+        self.write_when(!records.is_empty(), &[])?;
+        Ok(records.len())
+    }
+
     fn guard() -> MutexGuard<'static, ()> {
         static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
         let lock = LOCK.get_or_init(Mutex::default);

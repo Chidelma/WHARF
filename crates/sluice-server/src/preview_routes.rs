@@ -1,16 +1,15 @@
-use std::path::Path as FilePath;
 use std::sync::Arc;
 
-use axum::Json;
 use axum::body::Body;
 use axum::extract::{Path, Query, Request, State};
 use axum::response::Response;
+use axum::{Extension, Json};
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 
 use crate::{
     ArchivePlace, ArchiveRoutes, BlockingWork, BrowseError, BucketBoard, BucketRoutes, DriveFile,
-    FileQuery, PreviewHeaders, ServerState, TextReader, TextView,
+    FileQuery, Places, PreviewHeaders, ServerState, Spot, TextReader, TextView, Visitor,
 };
 
 pub struct PreviewRoutes;
@@ -18,49 +17,64 @@ pub struct PreviewRoutes;
 impl PreviewRoutes {
     pub async fn file(
         State(state): State<Arc<ServerState>>,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
         Query(query): Query<FileQuery>,
         request: Request,
     ) -> Result<Response, BrowseError> {
         match BucketBoard::is_place(&id) {
             true => BucketRoutes::file(&state, &id, &query, request.headers()).await,
-            false => Self::drive_file(&state, &id, &query, request).await,
+            false => {
+                Self::drive_file(
+                    &state,
+                    &Places::new(state.catalog(), &visitor).read(&id, &query.path)?,
+                    &query,
+                    request,
+                )
+                .await
+            }
         }
     }
 
     pub async fn text(
         State(state): State<Arc<ServerState>>,
+        Extension(visitor): Extension<Visitor>,
         Path(id): Path<String>,
         Query(query): Query<FileQuery>,
     ) -> Result<Json<TextView>, BrowseError> {
         match BucketBoard::is_place(&id) {
             true => BucketRoutes::text(&state, &id, &query.path).await,
-            false => Self::drive_text(&state, &id, &query.path).await,
+            false => {
+                Self::drive_text(
+                    &state,
+                    &Places::new(state.catalog(), &visitor).read(&id, &query.path)?,
+                )
+                .await
+            }
         }
     }
 
     async fn drive_file(
         state: &ServerState,
-        id: &str,
+        spot: &Spot,
         query: &FileQuery,
         request: Request,
     ) -> Result<Response, BrowseError> {
-        let root = state.catalog().shared_root(id)?;
-        match ArchivePlace::find_inside(&root, &query.path)? {
+        match ArchivePlace::find_inside(&spot.root, &spot.path)? {
             Some(place) => {
                 let library = state.archives();
                 ArchiveRoutes::file(library, place, request.headers(), query.download).await
             }
-            None => Self::plain_file(&root, query, request).await,
+            None => Self::plain_file(spot, query, request).await,
         }
     }
 
     async fn plain_file(
-        root: &FilePath,
+        spot: &Spot,
         query: &FileQuery,
         request: Request,
     ) -> Result<Response, BrowseError> {
-        let file = DriveFile::resolve(root, &query.path)?;
+        let file = DriveFile::resolve(&spot.root, &spot.path)?;
         let served = ServeFile::new(&file).oneshot(request).await;
         let mut response = served
             .map_err(|error| BrowseError::Unreadable(error.to_string()))?
@@ -69,21 +83,16 @@ impl PreviewRoutes {
         Ok(response)
     }
 
-    async fn drive_text(
-        state: &ServerState,
-        id: &str,
-        path: &str,
-    ) -> Result<Json<TextView>, BrowseError> {
-        let root = state.catalog().shared_root(id)?;
-        let view = match ArchivePlace::find_inside(&root, path)? {
+    async fn drive_text(state: &ServerState, spot: &Spot) -> Result<Json<TextView>, BrowseError> {
+        let view = match ArchivePlace::find_inside(&spot.root, &spot.path)? {
             Some(place) => ArchiveRoutes::text(state.archives(), place).await?,
-            None => Self::plain_text(&root, path).await?,
+            None => Self::plain_text(spot).await?,
         };
         Ok(Json(view))
     }
 
-    async fn plain_text(root: &FilePath, path: &str) -> Result<TextView, BrowseError> {
-        let file = DriveFile::resolve(root, path)?;
+    async fn plain_text(spot: &Spot) -> Result<TextView, BrowseError> {
+        let file = DriveFile::resolve(&spot.root, &spot.path)?;
         BlockingWork::run(move || TextReader::read(&file)).await
     }
 }

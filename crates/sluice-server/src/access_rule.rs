@@ -1,4 +1,4 @@
-use crate::{BrowseError, VaultKey, Visitor};
+use crate::{BrowseError, PlaceId, Visitor};
 
 pub struct AccessRule;
 
@@ -30,7 +30,7 @@ impl AccessRule {
         match visitor {
             _ if open => Ok(()),
             Visitor::Admin { .. } => Ok(()),
-            Visitor::Person { vault, .. } => Self::check_person(vault, path),
+            Visitor::Person { .. } => Self::check_person(path),
             Visitor::Refused { .. } | Visitor::Nobody => Err(BrowseError::SignInNeeded),
         }
     }
@@ -66,11 +66,11 @@ impl AccessRule {
         leave.then_some(Self::HOME)
     }
 
-    fn check_person(vault: &str, path: &str) -> Result<(), BrowseError> {
+    fn check_person(path: &str) -> Result<(), BrowseError> {
         let allowed = [
             Self::OWN_LISTS.contains(&path),
             path.starts_with(Self::JOBS),
-            Self::is_at_home(vault, path),
+            Self::is_at_home(path),
         ];
         allowed
             .contains(&true)
@@ -78,11 +78,9 @@ impl AccessRule {
             .ok_or(BrowseError::NotLocal)
     }
 
-    fn is_at_home(vault: &str, path: &str) -> bool {
+    fn is_at_home(path: &str) -> bool {
         path.strip_prefix(Self::DRIVES)
             .and_then(|rest| rest.split_once('/'))
-            .is_some_and(|(drive, action)| {
-                [vault, VaultKey::SHARED].contains(&drive) && action != Self::SHARING
-            })
+            .is_some_and(|(drive, action)| PlaceId::is_for_people(drive) && action != Self::SHARING)
     }
 }

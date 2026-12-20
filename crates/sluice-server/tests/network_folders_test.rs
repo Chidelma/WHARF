@@ -1,10 +1,10 @@
 use std::path::{Path, PathBuf};
 
-use sluice_accounts::AccountStore;
 use sluice_server::{
-    BrowseError, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeoplePlaces,
-    ServerConfig, SharedDrive,
+    BrowseError, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleSetup, ServerConfig,
+    SharedDrive,
 };
+use sluice_volumes::Volume;
 
 const DISK: &str = "/server/disk";
 const SHARE: &str = "/network/photos";
@@ -29,12 +29,16 @@ fn catalog() -> DriveCatalog {
     DriveCatalog::new(config, folders())
 }
 
-fn people(vaults: &str) -> PeopleBoard {
-    let places = PeoplePlaces {
-        vaults: Some(PathBuf::from(vaults)),
-        shared: None,
+fn with_people_on(disk: &Path) -> DriveCatalog {
+    let config = ServerConfig {
+        shared_drives: vec![drive(&disk.display().to_string(), "disk")],
+        people: PeopleSetup {
+            drives: vec![disk.to_path_buf()],
+            ..PeopleSetup::default()
+        },
+        ..ServerConfig::default()
     };
-    PeopleBoard::new(AccountStore::default(), places, folders())
+    DriveCatalog::new(config, folders())
 }
 
 fn id(path: &str) -> String {
@@ -96,26 +100,34 @@ fn the_system_disk_is_not_on_the_network() {
 }
 
 #[test]
-fn vaults_on_a_network_drive_are_open() {
-    assert_eq!(
-        people("/network/photos/Vaults").open_folder().unwrap(),
-        Path::new("/network/photos/Vaults")
-    );
-}
-
-#[test]
 fn no_vault_is_made_on_a_disk_of_the_server() {
     let disk = tempfile::TempDir::new().unwrap();
-    let board = people(&disk.path().display().to_string());
-    let answer = board.join("Ada", "a long password");
-    assert!(matches!(answer, Err(BrowseError::NoSuchDrive)));
-    assert!(!disk.path().join("Ada").exists());
+    let catalog = with_people_on(disk.path());
+    let answer = catalog.join("Ada", "a long password");
+    assert!(matches!(answer, Err(BrowseError::DriveAway)));
+    assert!(!disk.path().join("Vaults").exists());
 }
 
 #[test]
 fn no_person_from_the_network_gets_a_vault_on_a_disk_of_the_server() {
     let disk = tempfile::TempDir::new().unwrap();
-    let board = people(&disk.path().display().to_string());
-    assert!(board.network_visitor("ada@example.com").is_err());
-    assert!(!disk.path().join("ada@example.com").exists());
+    let catalog = with_people_on(disk.path());
+    assert!(catalog.network_visitor("ada@example.com").is_err());
+    assert!(!disk.path().join("Vaults").exists());
+}
+
+#[test]
+fn a_disk_of_the_server_is_never_opened_for_people() {
+    let disk = tempfile::TempDir::new().unwrap();
+    let volume = Volume {
+        name: String::from("Disk"),
+        path: disk.path().to_path_buf(),
+        space: None,
+    };
+    assert!(
+        with_people_on(disk.path())
+            .open_for_people(&volume)
+            .is_err()
+    );
+    assert!(!disk.path().join("Vaults").exists());
 }

@@ -51,6 +51,11 @@ impl FileChanges {
         Ok(TrashBin::open(&drive).restore(ids)?)
     }
 
+    pub fn empty_trash(root: &Path) -> Result<usize, BrowseError> {
+        let drive = DriveRoot::open(root)?;
+        Ok(TrashBin::open(&drive).clear()?)
+    }
+
     fn clash_when_exists(made: std::io::Result<()>, item: &ItemPath) -> Result<(), BrowseError> {
         match made {
             Err(error) if error.kind() == ErrorKind::AlreadyExists => {

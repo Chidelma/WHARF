@@ -19,6 +19,10 @@ fn shared(path: &str) -> ShareBook {
     book
 }
 
+fn label_of(book: &ShareBook, path: &str) -> String {
+    book.at(&place(path)).unwrap().label.clone()
+}
+
 fn paths_for(book: &ShareBook, name: &str) -> Vec<String> {
     let shares = book.shared_with(name, DRIVE);
     shares.into_iter().map(|share| share.place.path).collect()
@@ -147,4 +151,42 @@ fn only_the_server_can_read_the_shares() {
         .unwrap();
     let mode = std::fs::metadata(path).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
+}
+
+#[test]
+fn two_items_with_one_name_get_different_labels() {
+    let mut book = shared("2025/Trip.zip");
+    book.set(
+        &place("2026/Trip.zip"),
+        None,
+        &with("Bea", ShareLevel::View),
+    );
+    assert_eq!(label_of(&book, "2025/Trip.zip"), "Trip.zip");
+    assert_eq!(label_of(&book, "2026/Trip.zip"), "Trip 2.zip");
+}
+
+#[test]
+fn a_renamed_item_gets_a_new_label() {
+    let mut book = shared("Trip");
+    book.moved(&place("Trip"), &place("Summer"));
+    assert_eq!(label_of(&book, "Summer"), "Summer");
+}
+
+#[test]
+fn an_item_in_a_renamed_folder_keeps_its_label() {
+    let mut book = shared("Trip/day one.jpg");
+    book.moved(&place("Trip"), &place("Summer"));
+    assert_eq!(label_of(&book, "Summer/day one.jpg"), "day one.jpg");
+}
+
+#[test]
+fn only_the_items_right_in_a_folder_are_marked_there() {
+    let mut book = shared("Trip/day one.jpg");
+    book.set(&place("Plans"), None, &with("Bea", ShareLevel::View));
+    let names: Vec<String> = book
+        .inside(&place(""))
+        .iter()
+        .map(|share| share.place.name().to_string())
+        .collect();
+    assert_eq!(names, ["Plans"]);
 }

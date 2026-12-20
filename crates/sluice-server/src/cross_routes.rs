@@ -1,15 +1,16 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::{Extension, Json};
+use sluice_accounts::ShareLevel;
 use sluice_files::DriveRoot;
 use tokio::runtime::Handle;
 
 use crate::{
     ArchivePlace, BrowseError, BucketDownload, BucketUpload, CrossDirection, CrossNames,
-    CrossRequest, JobView, ServerState,
+    CrossRequest, JobView, Places, ServerState, Visitor,
 };
 
 pub struct CrossRoutes;
@@ -24,25 +25,28 @@ impl CrossRoutes {
 
     pub async fn copy(
         State(state): State<Arc<ServerState>>,
+        Extension(visitor): Extension<Visitor>,
         Json(request): Json<CrossRequest>,
     ) -> Started {
         let direction = CrossDirection::of(&request)?;
-        Self::start(state, request, direction).await
+        Self::start(state, &visitor, request, direction).await
     }
 
     async fn start(
         state: Arc<ServerState>,
+        visitor: &Visitor,
         request: CrossRequest,
         direction: CrossDirection,
     ) -> Started {
         match direction {
-            CrossDirection::Upload => Self::upload(state, request).await,
-            CrossDirection::Download => Self::download(state, request).await,
+            CrossDirection::Upload => Self::upload(state, visitor, request).await,
+            CrossDirection::Download => Self::download(state, visitor, request).await,
         }
     }
 
-    async fn upload(state: Arc<ServerState>, request: CrossRequest) -> Started {
-        let root = state.catalog().shared_root(&request.from)?;
+    async fn upload(state: Arc<ServerState>, visitor: &Visitor, request: CrossRequest) -> Started {
+        let places = Places::new(state.catalog(), visitor);
+        let root = places.whole(&request.from, ShareLevel::View)?;
         Self::check_on_disk(&root, &request.paths)?;
         state.check_not_mirrored(&request.to, Self::MIRROR_TARGET)?;
         let store = state.buckets().store(&request.to)?;
@@ -69,10 +73,15 @@ impl CrossRoutes {
         }
     }
 
-    async fn download(state: Arc<ServerState>, request: CrossRequest) -> Started {
-        let root = DriveRoot::open(&state.catalog().writable_root(&request.to)?)?;
+    async fn download(
+        state: Arc<ServerState>,
+        visitor: &Visitor,
+        request: CrossRequest,
+    ) -> Started {
+        let places = Places::new(state.catalog(), visitor);
+        let root = DriveRoot::open(&places.whole(&request.to, ShareLevel::Edit)?)?;
         let store = state.buckets().store(&request.from)?;
-        let title = CrossNames::title(&request.paths, &state.catalog().name_of(&request.to)?);
+        let title = CrossNames::title(&request.paths, &places.name_of(&request.to)?);
         let download = BucketDownload::new(root, store);
         let steps = download.plan(&request).await?;
         let job = state.jobs().start(None, title);

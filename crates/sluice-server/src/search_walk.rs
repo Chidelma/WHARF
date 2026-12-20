@@ -6,13 +6,14 @@ use sluice_core::SparseBundle;
 use sluice_files::ItemName;
 use tokio::sync::mpsc::Sender;
 
-use crate::{FolderReader, ItemView, SearchFilter, SearchHit};
+use crate::{FolderReader, ItemView, SearchFilter, SearchHit, WalkStart};
 
 pub struct SearchWalk {
     filter: SearchFilter,
     query: String,
     sender: Sender<SearchHit>,
     stack: Vec<(PathBuf, String)>,
+    files: Vec<ItemView>,
     scanned: u64,
     hits: usize,
     started: Instant,
@@ -29,7 +30,7 @@ impl SearchWalk {
     pub fn new(
         filter: SearchFilter,
         query: String,
-        start: (PathBuf, String),
+        start: WalkStart,
         sender: Sender<SearchHit>,
     ) -> Self {
         let now = Instant::now();
@@ -37,7 +38,8 @@ impl SearchWalk {
             filter,
             query,
             sender,
-            stack: vec![start],
+            stack: start.folders,
+            files: start.files,
             scanned: 0,
             hits: 0,
             started: now,
@@ -52,6 +54,14 @@ impl SearchWalk {
     }
 
     fn walk(&mut self) -> bool {
+        let files = std::mem::take(&mut self.files);
+        files
+            .into_iter()
+            .all(|file| self.send_match(Some(file), ""))
+            && self.walk_folders()
+    }
+
+    fn walk_folders(&mut self) -> bool {
         while let Some((folder, relative)) = self.stack.pop() {
             match self.within_limits() && self.read_folder(&folder, &relative) {
                 true => continue,

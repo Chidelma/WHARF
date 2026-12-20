@@ -45,8 +45,7 @@ fn router(drives: &Drives) -> axum::Router {
         hosts: Vec::new(),
         admin_from: Vec::new(),
         people_from: None,
-        shared_folder: None,
-        vaults_folder: None,
+        people: sluice_server::PeopleSetup::default(),
         connected_buckets: Vec::new(),
         shared_drives: vec![
             SharedDrive {

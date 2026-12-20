@@ -1,11 +1,10 @@
 use serde::Serialize;
 
-use crate::PersonView;
+use crate::{PeopleDrive, PeopleLimits, PersonView};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PeopleReport {
-    pub vaults_folder: String,
-    pub shared_folder: String,
-    pub vaults_connected: bool,
+    pub drives: Vec<PeopleDrive>,
+    pub limits: PeopleLimits,
     pub people: Vec<PersonView>,
 }
