@@ -13,7 +13,12 @@
             <button type="button" class="settings-button" :aria-label="'Close for people: ' + place.name" :disabled="setting.busy" on:click="setting.setDrive(place.id, false)">Close for people</button>
           </logic>
           <logic else>
-            <button type="button" class="settings-button" :aria-label="'Open for people: ' + place.name" :disabled="setting.busy" on:click="setting.askDrive(place.id)">Open for people…</button>
+            <logic :if="place.group === ''">
+              <button type="button" class="settings-button" :aria-label="'Open for people: ' + place.name" :disabled="setting.busy" on:click="setting.askDrive(place.id)">Open for people…</button>
+            </logic>
+            <logic else>
+              <p class="settings-note">For apps: the security group {place.group} keeps its files here.</p>
+            </logic>
           </logic>
           <logic :if="setting.askedDrive === place.id">
             <form class="settings-question" on:submit.prevent="setting.setDrive(place.id, true)">
@@ -25,7 +30,7 @@
         </li>
       </loop>
     </ul>
-    <p class="settings-note">Closing a drive deletes nothing.</p>
+    <p class="settings-note">Closing a drive deletes nothing. A drive is for people or for apps, not both: a drive that holds app folders cannot be opened for people.</p>
     <logic :if="setting.driveNotice !== ''">
       <p class="settings-error" role="alert">{setting.driveNotice}</p>
     </logic>

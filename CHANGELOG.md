@@ -66,6 +66,10 @@ Docker or K3s, behind your VPN or on your private network.
   Signed links work for up to 7 days.
 - Each group has its own limits: the largest file and the space. An admin can
   change its addresses, give it a new key or remove it; its files stay.
+- A drive is for people or for apps, not both. A drive that is open for
+  people is not offered for apps, a drive that holds an app's folder cannot be
+  opened for people, and Sluice does not start when its settings name one
+  drive for both.
 - Checked with the AWS CLI, the AWS SDK for Rust and rclone.
 
 ### Command line

@@ -49,6 +49,7 @@ impl ServerProgram {
         );
         let people = Self::open_people(&config_path)?;
         let apps = AppBoard::new(Self::open_apps(&config_path)?, options.s3_listen);
+        Self::check_one_use(&config, &apps)?;
         let machine_key = Self::open_machine_key(&config_path)?;
         Self::name_closed_folders(&config);
         let catalog = DriveCatalog::new(config, NetworkFolders::system())
@@ -62,6 +63,17 @@ impl ServerProgram {
         std::thread::spawn(move || Self::open_mirrors(&config_path, aws, &slot));
         let runtime = Builder::new_multi_thread().enable_all().build()?;
         runtime.block_on(Self::serve_web(options, state, stop))
+    }
+
+    fn check_one_use(config: &ServerConfig, apps: &AppBoard) -> Result<(), ServerError> {
+        let mixed = config
+            .people
+            .drives
+            .iter()
+            .find_map(|drive| apps.group_on(drive).map(|group| (drive.clone(), group)));
+        mixed.map_or(Ok(()), |(drive, group)| {
+            Err(ServerError::MixedDrive { drive, group })
+        })
     }
 
     fn name_closed_folders(config: &ServerConfig) {

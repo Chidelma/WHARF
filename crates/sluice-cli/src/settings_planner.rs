@@ -13,6 +13,7 @@ impl<'a> SettingsPlanner<'a> {
     }
 
     pub fn apply(&self, settings: &Settings) -> Result<Plan, CliError> {
+        Self::check_one_use(settings)?;
         Ok(self
             .drives(settings)?
             .and(self.limits(settings)?)
@@ -28,6 +29,28 @@ impl<'a> SettingsPlanner<'a> {
             network: NetworkPlanner::read(self.link)?.wanted(),
             groups: Self::shown_groups(&report),
         })
+    }
+
+    fn check_one_use(settings: &Settings) -> Result<(), CliError> {
+        Self::mixed(settings).map_or(Ok(()), |(drive, group)| {
+            Err(CliError::BadInput(format!(
+                "the drive {drive} is open for people and the group {group} uses it. A drive is for people or for apps, not both"
+            )))
+        })
+    }
+
+    fn mixed(settings: &Settings) -> Option<(String, String)> {
+        let open: Vec<&str> = settings
+            .drives
+            .iter()
+            .filter(|drive| drive.open)
+            .map(|drive| drive.name.as_str())
+            .collect();
+        let groups = settings.groups.iter();
+        groups
+            .filter(|group| open.contains(&group.drive.as_str()))
+            .map(|group| (group.drive.clone(), group.name.clone()))
+            .next()
     }
 
     fn drives(&self, settings: &Settings) -> Result<Plan, CliError> {

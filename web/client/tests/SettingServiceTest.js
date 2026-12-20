@@ -1,7 +1,7 @@
 @Test(SettingTestSetup, {"partition":"tests"})
 export default class SettingServiceTest {
   static ADA = { id: 'vault-1', name: 'Ada', admin: false, network: false }
-  static MUSIC = { id: 'c', name: 'Music', path: '/Volumes/Music', open: true, connected: true, writable: true }
+  static MUSIC = { id: 'c', name: 'Music', path: '/Volumes/Music', open: true, connected: true, writable: true, group: '' }
   static REPORT = { drives: [SettingServiceTest.MUSIC], limits: { file_bytes: 2500000000 }, people: [SettingServiceTest.ADA] }
 
   /** @type {PeopleClient} */

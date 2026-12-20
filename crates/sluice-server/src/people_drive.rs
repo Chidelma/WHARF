@@ -8,4 +8,5 @@ pub struct PeopleDrive {
     pub open: bool,
     pub connected: bool,
     pub writable: bool,
+    pub group: String,
 }

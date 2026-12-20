@@ -179,7 +179,7 @@ impl ServerState {
         let here = self.catalog.views(volumes.clone()).into_iter();
         PeopleReport {
             drives: here
-                .map(|view| Self::people_drive(view, &setup))
+                .map(|view| self.people_drive(view, &setup))
                 .chain(away)
                 .collect(),
             limits: setup.limits,
@@ -187,9 +187,17 @@ impl ServerState {
         }
     }
 
-    fn people_drive(view: DriveView, setup: &PeopleSetup) -> PeopleDrive {
+    pub fn open_for_people(&self, id: &str) -> Result<(), BrowseError> {
+        let volume = self.volume(id)?;
+        self.apps.check_free(&volume.path)?;
+        self.catalog.open_for_people(&volume)
+    }
+
+    fn people_drive(&self, view: DriveView, setup: &PeopleSetup) -> PeopleDrive {
+        let path = std::path::Path::new(&view.path);
         PeopleDrive {
-            open: view.shared && setup.is_open(std::path::Path::new(&view.path)),
+            group: self.apps.group_on(path).unwrap_or_default(),
+            open: view.shared && setup.is_open(path),
             writable: view.writable,
             connected: true,
             id: view.id,
@@ -207,6 +215,7 @@ impl ServerState {
             open: true,
             connected: false,
             writable: false,
+            group: String::new(),
         }
     }
 

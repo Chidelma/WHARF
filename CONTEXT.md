@@ -77,6 +77,8 @@
   only profile names and never shows or logs a key. The keys that Sluice makes
   for apps are in `apps.json`, for the user of Sluice only; a secret is shown
   once and never logged.
+- A drive is for people or for apps, never both: an open drive holds no app
+  folder, and a drive with an app folder is never opened for people.
 - An app never reads, changes or learns the name of anything outside its own
   folder. A request without a right signature, or from an address that its
   security group does not allow, gets nothing.

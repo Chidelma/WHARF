@@ -5,4 +5,5 @@ export interface PeopleDrive {
   open: boolean
   connected: boolean
   writable: boolean
+  group: string
 }

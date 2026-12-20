@@ -321,6 +321,37 @@ fn the_shown_settings_can_be_applied_again_and_hold_no_secret() {
 }
 
 #[test]
+fn a_file_with_a_drive_for_people_and_for_apps_changes_nothing() {
+    let server = Server::start();
+    let file = server.settings(&json!({
+        "drives": [{ "name": "ATLAS", "open": true }],
+        "groups": [{ "name": "photos", "drive": "ATLAS", "allow": ["10.42.0.0/16"] }]
+    }));
+    let error = server.error(&format!("apply {file}"));
+    assert_eq!(error.exit_code(), 2);
+    assert!(error.to_string().contains("not both"));
+    assert!(server.says("drives list").contains("not shared"));
+}
+
+#[test]
+fn a_group_cannot_be_made_on_a_drive_open_for_people() {
+    let server = Server::start();
+    server.run("drives share ATLAS");
+    server.run("drives open ATLAS");
+    let error = server.error("groups create photos --drive ATLAS --allow 10.42.0.0/16");
+    assert!(error.to_string().contains("not both"));
+    assert_eq!(server.says("groups list"), "none");
+}
+
+#[test]
+fn a_drive_with_a_group_cannot_be_opened_for_people() {
+    let server = Server::start().with_app();
+    let error = server.error("drives open ATLAS");
+    assert!(error.to_string().contains("security group photos"));
+    assert!(!server.says("drives list").contains("open for people"));
+}
+
+#[test]
 fn a_wrong_word_in_the_settings_file_is_named() {
     let server = Server::start();
     let file = server.settings(&json!({ "gruops": [] }));

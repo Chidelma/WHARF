@@ -84,6 +84,14 @@ pub enum BrowseError {
     Remote(String),
     #[error("{0}")]
     InUse(String),
+    #[error(
+        "the security group {0} keeps its files on this drive, so it cannot be opened for people. A drive is for people or for apps, not both"
+    )]
+    UsedByApps(String),
+    #[error(
+        "this drive is open for people, so an app cannot use it. A drive is for people or for apps, not both: choose another drive, or close this one for people first"
+    )]
+    OpenForPeople,
 }
 
 #[derive(Serialize)]
@@ -124,6 +132,8 @@ impl BrowseError {
                 StatusCode::FORBIDDEN
             }
             Self::InUse(_)
+            | Self::UsedByApps(_)
+            | Self::OpenForPeople
             | Self::Clash(_)
             | Self::Cancelled
             | Self::WrongOffset(_)

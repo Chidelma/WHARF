@@ -18,6 +18,10 @@ pub enum ServerError {
     BucketName(String),
     #[error("the settings file is not valid: {0}")]
     PeopleSource(&'static str),
+    #[error(
+        "{drive} is open for people in server.json, and the security group {group} keeps its files there (apps.json). A drive is for people or for apps, not both: close the drive for people or remove the group, then start Sluice again"
+    )]
+    MixedDrive { drive: PathBuf, group: String },
     #[error("{0}")]
     Io(#[from] io::Error),
 }

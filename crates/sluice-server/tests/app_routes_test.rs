@@ -13,6 +13,7 @@ use sluice_server::{
     AppBoard, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeopleSetup,
     ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
 };
+use sluice_volumes::Volume;
 use tempfile::TempDir;
 use tower::ServiceExt;
 
@@ -24,6 +25,7 @@ struct Fixture {
     web: axum::Router,
     state: Arc<ServerState>,
     drive: TempDir,
+    _settings: TempDir,
 }
 
 impl Fixture {
@@ -31,16 +33,23 @@ impl Fixture {
         Self::beside(access, &[])
     }
 
-    fn beside(access: DriveAccess, others: &[&TempDir]) -> Self {
+    fn beside(access: DriveAccess, for_people: &[&TempDir]) -> Self {
         let drive = TempDir::new().unwrap();
-        fs::create_dir(drive.path().join("Vaults")).unwrap();
         let path = drive.path().to_path_buf();
-        let others = others.iter().map(|other| other.path().to_path_buf());
-        let shared = [path.clone()].into_iter().chain(others);
+        let open: Vec<PathBuf> = for_people
+            .iter()
+            .map(|other| other.path().to_path_buf())
+            .collect();
+        let shared = [path.clone()].into_iter().chain(open.clone());
+        let volumes = shared.clone().map(|path| Volume {
+            name: String::from("drive"),
+            path,
+            space: None,
+        });
         let config = ServerConfig {
             shared_drives: shared.map(|path| SharedDrive { path, access }).collect(),
             people: PeopleSetup {
-                drives: vec![path],
+                drives: open,
                 ..PeopleSetup::default()
             },
             ..ServerConfig::default()
@@ -54,14 +63,20 @@ impl Fixture {
         };
         let people = PeopleBoard::new(AccountStore::default(), ShareStore::default());
         let folders = NetworkFolders::fixed(vec![std::env::temp_dir()]);
-        let catalog = DriveCatalog::new(config, folders).with_people(people);
-        let state = ServerState::new(catalog, VolumeSource::fixed(Vec::new()));
+        let settings = TempDir::new().unwrap();
+        let file = settings.path().join("server.json");
+        fs::write(&file, serde_json::to_string(&config).unwrap()).unwrap();
+        let catalog = DriveCatalog::new(config, folders)
+            .with_file(file)
+            .with_people(people);
+        let state = ServerState::new(catalog, VolumeSource::fixed(volumes.collect()));
         let apps = AppBoard::new(AppStore::default(), options.s3_listen);
         let state = Arc::new(state.with_apps(apps));
         Self {
             web: WebApp::shared_router(&options, Arc::clone(&state)),
             state,
             drive,
+            _settings: settings,
         }
     }
 
@@ -130,15 +145,76 @@ async fn the_report_lists_the_drives_for_new_apps() {
 }
 
 #[tokio::test]
-async fn a_drive_that_is_closed_for_people_comes_first() {
-    let closed = TempDir::new().unwrap();
-    let fixture = Fixture::beside(DriveAccess::ReadWrite, &[&closed]);
+async fn a_drive_open_for_people_is_not_offered_for_apps() {
+    let open = TempDir::new().unwrap();
+    let fixture = Fixture::beside(DriveAccess::ReadWrite, &[&open]);
     let report = fixture.report().await;
     assert_eq!(
-        report["drives"][0]["id"],
-        json!(DriveKey::of(closed.path()))
+        report["drives"],
+        json!([{ "id": DriveKey::of(fixture.drive.path()), "name": report["drives"][0]["name"] }])
     );
-    assert_eq!(report["drives"].as_array().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn an_app_cannot_use_a_drive_open_for_people() {
+    let open = TempDir::new().unwrap();
+    let fixture = Fixture::beside(DriveAccess::ReadWrite, &[&open]);
+    let body = json!({ "name": "photos", "drive": DriveKey::of(open.path()) });
+    let (status, answer) = fixture.ask(SERVER, "POST", APPS, body).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert!(
+        answer["message"]
+            .as_str()
+            .unwrap()
+            .contains("for people or for apps, not both")
+    );
+    assert!(!open.path().join("Apps").exists());
+}
+
+#[tokio::test]
+async fn a_drive_with_an_app_cannot_be_opened_for_people() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    fixture.add("photos").await;
+    let path = format!(
+        "/api/settings/drives/{}",
+        DriveKey::of(fixture.drive.path())
+    );
+    let (status, answer) = fixture
+        .ask(SERVER, "POST", &path, json!({ "open": true }))
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert!(
+        answer["message"]
+            .as_str()
+            .unwrap()
+            .contains("security group photos")
+    );
+    assert!(!fixture.drive.path().join("Vaults").exists());
+}
+
+#[tokio::test]
+async fn the_people_report_names_the_group_on_a_drive() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    fixture.add("photos").await;
+    let (_, report) = fixture
+        .ask(SERVER, "GET", "/api/settings", Value::Null)
+        .await;
+    assert_eq!(report["drives"][0]["group"], "photos");
+    assert_eq!(report["drives"][0]["open"], false);
+}
+
+#[tokio::test]
+async fn a_drive_without_an_app_can_be_opened_for_people() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    let path = format!(
+        "/api/settings/drives/{}",
+        DriveKey::of(fixture.drive.path())
+    );
+    let (status, report) = fixture
+        .ask(SERVER, "POST", &path, json!({ "open": true }))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(report["drives"][0]["group"], "");
 }
 
 #[tokio::test]

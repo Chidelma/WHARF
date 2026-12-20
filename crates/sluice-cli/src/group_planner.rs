@@ -57,10 +57,19 @@ impl<'a> GroupPlanner<'a> {
         }
     }
 
+    fn not_for_apps(error: CliError) -> CliError {
+        match error {
+            CliError::NotFound(text) => CliError::NotFound(format!(
+                "{text}. Apps can use a shared drive that Sluice can change and that is not open for people: a drive is for people or for apps, not both"
+            )),
+            other => other,
+        }
+    }
+
     fn add(&self, wanted: &WantedGroup, allow: Vec<String>) -> Result<Plan, CliError> {
         let name =
             AppName::check(&wanted.name).map_err(|error| CliError::BadInput(error.to_string()))?;
-        let drive = DrivePlanner::find(&self.drives, &wanted.drive)?;
+        let drive = DrivePlanner::find(&self.drives, &wanted.drive).map_err(Self::not_for_apps)?;
         let says = format!(
             "Make the security group {name} on the drive {}: allow {}",
             drive.name,

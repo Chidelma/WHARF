@@ -264,7 +264,11 @@ must be readable to check a signature, so `apps.json` holds them as text, in a
 file for the user of Sluice only (owner's choice, 2026-12-20). Each app is one
 security group (W29, merged into one in W31): `App::admits` checks the address
 of the connection against the group's list before the signature is checked,
-and `AppBoard` keeps the last refused address of each app in memory.
+and `AppBoard` keeps the last refused address of each app in memory. A drive
+is for people or for apps, not both (W32): `AppBoard::add` refuses a drive
+that is open for people, `ServerState::open_for_people` refuses a drive that
+`AppBoard::group_on` names, and `ServerProgram` checks `server.json` against
+`apps.json` before it starts.
 
 The command line `sluice` (W30, crate `sluice-cli`) talks to the same
 `/api/settings/...` routes as the web page. It plans every change first

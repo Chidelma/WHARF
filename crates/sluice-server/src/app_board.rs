@@ -59,6 +59,7 @@ impl AppBoard {
         request: &AppRequest,
     ) -> Result<AppKeyView, BrowseError> {
         let drive = catalog.writable_root(&request.drive)?;
+        Self::check_not_for_people(catalog, &drive)?;
         let allow = Self::ranges_of(&request.allow)?;
         let app = self
             .store
@@ -66,6 +67,25 @@ impl AppBoard {
                 AppFolder::make_new(&drive, name)
             })?;
         Ok(Self::key_of(app))
+    }
+
+    pub fn group_on(&self, drive: &Path) -> Option<String> {
+        let apps = self.store.book().apps.into_iter();
+        apps.filter(|app| app.drive == drive)
+            .map(|app| app.name)
+            .next()
+    }
+
+    pub fn check_free(&self, drive: &Path) -> Result<(), BrowseError> {
+        self.group_on(drive)
+            .map_or(Ok(()), |group| Err(BrowseError::UsedByApps(group)))
+    }
+
+    fn check_not_for_people(catalog: &DriveCatalog, drive: &Path) -> Result<(), BrowseError> {
+        match catalog.setup().is_open(drive) {
+            true => Err(BrowseError::OpenForPeople),
+            false => Ok(()),
+        }
     }
 
     pub fn renew_key(&self, name: &str) -> Result<AppKeyView, BrowseError> {
@@ -131,13 +151,10 @@ impl AppBoard {
 
     fn offered(catalog: &DriveCatalog, drives: &[SharedDrive]) -> Vec<AppDrive> {
         let open = catalog.people_drives();
-        let mut writable: Vec<&SharedDrive> = drives
+        drives
             .iter()
             .filter(|drive| Self::is_writable(drive))
-            .collect();
-        writable.sort_by_key(|drive| open.iter().any(|known| known.path == drive.path));
-        writable
-            .into_iter()
+            .filter(|drive| !open.iter().any(|known| known.path == drive.path))
             .map(|drive| AppDrive {
                 id: catalog.id_of(&drive.path),
                 name: Self::name_of(&drive.path),

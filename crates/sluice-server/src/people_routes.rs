@@ -40,7 +40,7 @@ impl PeopleRoutes {
 
     fn change_drive(state: &ServerState, id: &str, open: bool) -> Result<(), BrowseError> {
         match open {
-            true => state.catalog().open_for_people(&state.volume(id)?),
+            true => state.open_for_people(id),
             false => state.catalog().close_for_people(id),
         }
     }

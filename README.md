@@ -448,8 +448,12 @@ To add an app:
 1. Open **Settings** as an admin and press **Add a security group…** under
    **Security groups**.
 2. Give it the name of the app (3 to 32 small letters, numbers or dashes) and
-   choose a drive that Sluice can change. The drive does not have to be open
-   for people. Drives that are closed for people come first in the list.
+   choose a drive that Sluice can change and that is not open for people.
+   A drive is for people or for apps, not both: drives that are open for
+   people are not in the list, and a drive that holds the folder of an app
+   cannot be opened for people. If `server.json` and `apps.json` ever name the
+   same drive for both, Sluice does not start and names the drive and the
+   group.
 3. List the addresses that the app may come from, one on each line: an
    address such as `192.168.1.20` or a network such as `10.42.0.0/16` (the pod
    network of K3s). A request from any other address is refused, also with the
