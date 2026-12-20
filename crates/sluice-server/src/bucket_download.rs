@@ -40,15 +40,22 @@ impl BucketDownload {
         &self,
         steps: &[CrossStep],
         progress: &TransferProgress,
+        make_way: &dyn Fn(&CrossStep) -> Result<(), FileError>,
     ) -> Result<usize, FileError> {
         progress.set_total(steps.iter().map(|step| step.size).sum());
         for step in steps {
-            self.fetch(step, progress).await?;
+            let writer = self.fetch(step, progress).await?;
+            make_way(step)?;
+            self.keep(writer)?;
         }
         Ok(steps.len())
     }
 
-    async fn fetch(&self, step: &CrossStep, progress: &TransferProgress) -> Result<(), FileError> {
+    async fn fetch(
+        &self,
+        step: &CrossStep,
+        progress: &TransferProgress,
+    ) -> Result<ObjectWriter, FileError> {
         let key = S3Key::parse(&step.target).map_err(|_| FileError::BadPath)?;
         let mut writer = ObjectWriter::open(&self.root, &key).map_err(Self::failed)?;
         let opened = self.store.browser().open(&step.source, None).await;
@@ -66,11 +73,15 @@ impl BucketDownload {
             writer.write(&bytes).map_err(Self::failed)?;
             progress.add_done(bytes.len() as u64);
         }
+        Ok(writer)
+    }
+
+    fn keep(&self, writer: ObjectWriter) -> Result<(), FileError> {
         let placed = writer.finish(&self.root, &PutDetails::default(), Clock::now_seconds());
         placed.map(|_| ()).map_err(Self::failed)
     }
 
-    fn stop(writer: ObjectWriter, error: FileError) -> Result<(), FileError> {
+    fn stop(writer: ObjectWriter, error: FileError) -> Result<ObjectWriter, FileError> {
         writer.cancel();
         Err(error)
     }

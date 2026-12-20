@@ -1,4 +1,5 @@
 use std::fs::{self, File};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::{CopySource, FileError, TransferProgress};
@@ -23,12 +24,15 @@ impl PartCopy {
         Ok(part)
     }
 
-    pub fn can_rename(from: &Path, to: &Path) -> bool {
+    pub fn can_rename(from: &Path, to: &Path) -> Result<bool, FileError> {
         let (probe, moved) = (Self::new(from), Self::new(to));
-        let renamed =
-            File::create_new(&probe.path).and_then(|_| fs::rename(&probe.path, &moved.path));
+        File::create_new(&probe.path)?;
+        let renamed = fs::rename(&probe.path, &moved.path);
         [&probe, &moved].into_iter().for_each(Self::remove);
-        renamed.is_ok()
+        match renamed {
+            Err(error) if error.kind() == ErrorKind::CrossesDevices => Ok(false),
+            other => Ok(other.map(|()| true)?),
+        }
     }
 
     fn new(folder: &Path) -> Self {

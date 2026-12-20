@@ -39,15 +39,18 @@ impl TransferRunner<'_> {
         step: &TransferStep,
         folder: &Path,
     ) -> Result<(), FileError> {
-        match (action, self.must_copy(step, folder)) {
-            (TransferAction::Copy, _) => self.copy_step(step, folder),
-            (TransferAction::Move, true) => self.copy_then_trash(step, folder),
-            (TransferAction::Move, false) => self.move_step(step, folder),
+        match action {
+            TransferAction::Copy => self.copy_step(step, folder),
+            TransferAction::Move => self.move_step(step, folder),
         }
     }
 
-    fn must_copy(&self, step: &TransferStep, folder: &Path) -> bool {
-        self.leaves_owner(step) || !PartCopy::can_rename(&step.source.parent, folder)
+    fn move_step(&self, step: &TransferStep, folder: &Path) -> Result<(), FileError> {
+        let one_disk = PartCopy::can_rename(&step.source.parent, folder)?;
+        match one_disk && !self.leaves_owner(step) {
+            true => self.rename_step(step, folder),
+            false => self.copy_then_trash(step, folder),
+        }
     }
 
     fn leaves_owner(&self, step: &TransferStep) -> bool {
@@ -93,7 +96,7 @@ impl TransferRunner<'_> {
         Ok(())
     }
 
-    fn move_step(&self, step: &TransferStep, folder: &Path) -> Result<(), FileError> {
+    fn rename_step(&self, step: &TransferStep, folder: &Path) -> Result<(), FileError> {
         self.make_room(step, folder)?;
         let size = self.source.size_of(&step.source.full());
         fs::rename(step.source.full(), folder.join(&step.name))?;

@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use sluice_core::AtomicFile;
 
-use crate::{DriveRoot, FileError, FreeName, ItemName, ItemPath, TrashRecord};
+use crate::{DriveRoot, FileError, FreeName, ItemName, ItemPath, Relocation, TrashRecord};
 
 pub struct TrashBin {
     root: DriveRoot,
@@ -31,7 +31,7 @@ impl TrashBin {
         let _guard = Self::guard();
         fs::create_dir_all(&self.folder)?;
         let record = Self::record_of(item, now)?;
-        fs::rename(item.full(), self.folder.join(&record.id))?;
+        Relocation::run(&item.full(), &self.folder.join(&record.id))?;
         self.append(&record)?;
         Ok(record)
     }
@@ -135,7 +135,7 @@ impl TrashBin {
         Self::check_id(&record.id)?;
         let parent = self.parent_for(folder)?;
         let free = Self::free_in(&parent, name);
-        fs::rename(self.folder.join(&record.id), parent.join(&free))?;
+        Relocation::run(&self.folder.join(&record.id), &parent.join(&free))?;
         Ok(self.root.relative_of(&parent.join(free)))
     }
 

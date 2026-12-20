@@ -90,22 +90,16 @@ impl CrossRoutes {
         let view = job.view();
         let handle = Handle::current();
         tokio::task::spawn_blocking(move || {
-            let ended = Self::end_shares(&keeper, &folder, &steps);
-            let run = || handle.block_on(download.run(&steps, &job.progress));
-            job.finish(ended.and_then(|()| run()))
+            let make_way = |step: &CrossStep| Self::end_share(&keeper, &folder.join(&step.target));
+            job.finish(handle.block_on(download.run(&steps, &job.progress, &make_way)))
         });
         Ok((StatusCode::ACCEPTED, Json(view)))
     }
 
-    fn end_shares(
-        keeper: &ShareKeeper,
-        folder: &Path,
-        steps: &[CrossStep],
-    ) -> Result<(), FileError> {
-        steps
-            .iter()
-            .map(|step| folder.join(&step.target))
-            .try_for_each(|target| keeper.gone(&target).and_then(|()| keeper.new_at(&target)))
+    fn end_share(keeper: &ShareKeeper, target: &Path) -> Result<(), FileError> {
+        keeper
+            .gone(target)
+            .and_then(|()| keeper.new_at(target))
             .map_err(|error| FileError::Io(error.to_string()))
     }
 }

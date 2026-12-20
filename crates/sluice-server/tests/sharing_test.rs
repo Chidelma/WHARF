@@ -917,14 +917,33 @@ async fn a_vaults_folder_that_is_gone_ends_all_shares_on_its_drive() {
 async fn an_upload_is_counted_also_when_the_sender_goes_away() {
     let fixture = Fixture::with_limits(None, Some(1000));
     let ada = fixture.join("Ada").await;
-    let text = "x".repeat(900);
-    let sending = fixture.upload(&ada, "mine", "", "big.bin", &text, "ask");
-    tokio::time::timeout(Duration::ZERO, sending).await.ok();
+    let (sender, receiver) = tokio::sync::mpsc::channel::<Result<String, std::io::Error>>(1);
+    let parts = futures_util::stream::unfold(receiver, async |mut receiver| {
+        receiver.recv().await.map(|part| (part, receiver))
+    });
+    let hash = hex::encode(Sha256::digest("x".repeat(900)));
+    let path = fixture.mine(&format!(
+        "uploads?path=&name=big.bin&size=900&sha256={hash}&offset=0&clash=ask"
+    ));
+    let mut sending = Box::pin(fixture.ask(&ada, "PUT", &path, Body::from_stream(parts)));
+    let started = async {
+        while fixture
+            .state
+            .jobs()
+            .views(Some(&VaultKey::of("Ada")))
+            .is_empty()
+        {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::select! {
+        _ = &mut sending => panic!("the upload must still wait for its bytes"),
+        () = started => {}
+    }
+    drop(sending);
+    sender.send(Ok("x".repeat(900))).await.unwrap();
+    drop(sender);
     fixture.settled("Ada").await;
-    let (status, _) = fixture
-        .upload(&ada, "mine", "", "big.bin", &text, "skip")
-        .await;
-    assert_eq!(status, StatusCode::OK);
     let (_, space) = fixture.get(&ada, &fixture.mine("space")).await;
     assert_eq!(space["used_bytes"], 900);
 }
