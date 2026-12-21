@@ -20,6 +20,11 @@ use crate::{
     ServerError, ServerOptions, ServerState, StopSignal, VolumeSource, WebApp,
 };
 
+#[cfg(unix)]
+type Termination = Option<tokio::signal::unix::Signal>;
+#[cfg(not(unix))]
+type Termination = ();
+
 pub struct ServerProgram;
 
 impl ServerProgram {
@@ -126,15 +131,23 @@ impl ServerProgram {
         Self::serve(line, StopSignal::new())
     }
 
-    async fn stop_on_signal(stop: StopSignal) {
-        Self::termination().await;
+    async fn stop_on_signal(stop: StopSignal, terminate: Termination) {
+        Self::termination(terminate).await;
         stop.stop();
     }
 
     #[cfg(unix)]
-    async fn termination() {
+    fn listen_for_termination() -> Termination {
         use tokio::signal::unix::{SignalKind, signal};
-        Self::terminate_or_interrupt(signal(SignalKind::terminate()).ok()).await;
+        signal(SignalKind::terminate()).ok()
+    }
+
+    #[cfg(not(unix))]
+    fn listen_for_termination() -> Termination {}
+
+    #[cfg(unix)]
+    async fn termination(terminate: Termination) {
+        Self::terminate_or_interrupt(terminate).await;
     }
 
     #[cfg(unix)]
@@ -149,7 +162,7 @@ impl ServerProgram {
     }
 
     #[cfg(not(unix))]
-    async fn termination() {
+    async fn termination(_terminate: Termination) {
         drop(signal::ctrl_c().await);
     }
 
@@ -159,7 +172,10 @@ impl ServerProgram {
         stop: StopSignal,
     ) -> Result<(), ServerError> {
         let shared = Arc::new(state);
-        tokio::spawn(Self::stop_on_signal(stop.clone()));
+        tokio::spawn(Self::stop_on_signal(
+            stop.clone(),
+            Self::listen_for_termination(),
+        ));
         tokio::spawn(Self::refresh_buckets(Arc::clone(&shared)));
         let web = TcpListener::bind(options.listen).await?;
         let s3 = TcpListener::bind(options.s3_listen).await?;
