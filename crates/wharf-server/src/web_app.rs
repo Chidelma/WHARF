@@ -106,6 +106,11 @@ impl WebApp {
             )
             .route("/api/settings/apps/{name}", delete(AppRoutes::remove))
             .route("/api/settings/apps/{name}/key", post(AppRoutes::renew_key))
+            .route("/api/settings/apps/{name}/keys", post(AppRoutes::add_key))
+            .route(
+                "/api/settings/apps/{name}/keys/{key}",
+                delete(AppRoutes::remove_key),
+            )
             .route(
                 "/api/settings/apps/{name}/limits",
                 post(AppRoutes::set_limits),

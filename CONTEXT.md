@@ -55,9 +55,14 @@
 - **App**: a program that keeps its files on a shared drive through the S3 API.
   An app is not a person: it has no account and no vault.
 - **Security group**: everything about one app, under the app's name: its
-  folder `Apps/<name>`, which it sees as one bucket, one access key and one
-  secret key, the addresses it may come from, and its limits (largest file and
-  space). There is one group per app; the code calls it `App`.
+  folder `Apps/<name>`, which it sees as one bucket, one main access key and
+  secret key, any limited keys, the addresses it may come from, and its limits
+  (largest file and space). There is one group per app; the code calls it
+  `App`.
+- **Limited key**: one more named key of a security group, limited to a folder
+  of the bucket (a prefix), to reading, or to both (`LimitedKey`, `KeyLimit`).
+  The main key has no limit. Addresses and space limits belong to the group,
+  not to a key.
 - **Machine key**: the key in `admin.key` next to `server.json`. Wharf makes
   it once. Whoever sends it is an admin. Only the user that runs Wharf can
   read the file.

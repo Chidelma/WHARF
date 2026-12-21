@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Apps and security groups
+
+- A security group can have more keys besides its main key. Each one can be
+  limited to a folder of the bucket, to reading, or to both, such as a backup
+  key that may only read one folder. Make and remove them with
+  `wharf groups add-key` and `wharf groups remove-key`. Key files name the
+  folder as `WHARF_PREFIX`.
+- The S3 port lists unfinished multipart uploads and the parts of one upload,
+  so storage drivers such as Zot's can go on with an upload.
+
 ## [26.52.01] - 2026-12-21
 
 The first release. Wharf is cloud storage for your own network: people open

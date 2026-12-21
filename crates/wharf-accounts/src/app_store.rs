@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 
-use crate::{AccountError, AddressRange, App, AppBook, AppKey, AppName, KeptBook};
+use crate::{
+    AccountError, AddressRange, App, AppBook, AppKey, AppName, AppPass, KeptBook, KeyLimit,
+    LimitedKey,
+};
 
 #[derive(Default)]
 pub struct AppStore {
@@ -22,6 +25,10 @@ impl AppStore {
         self.kept.book().with_key(access_key).cloned()
     }
 
+    pub fn pass_for(&self, access_key: &str) -> Option<AppPass> {
+        self.kept.book().pass_for(access_key)
+    }
+
     pub fn add(
         &self,
         name: &str,
@@ -37,6 +44,7 @@ impl AppStore {
             file_bytes: None,
             space_bytes: None,
             allow,
+            keys: Vec::new(),
         };
         self.kept.change(|book| {
             Self::check_free(book, &app.name)?;
@@ -77,12 +85,49 @@ impl AppStore {
             .change(|book| book.change(name, &|app| app.allow.clone_from(&allow)))
     }
 
+    pub fn add_key(
+        &self,
+        name: &str,
+        key_name: &str,
+        limit: KeyLimit,
+    ) -> Result<LimitedKey, AccountError> {
+        limit.check()?;
+        let key = LimitedKey {
+            name: AppName::check(key_name)?,
+            access_key: AppKey::access(),
+            secret_key: AppKey::secret(),
+            limit,
+        };
+        self.kept.change(|book| {
+            let app = book.app(name).ok_or(AccountError::NoSuchApp)?;
+            Self::check_key_free(app, &key.name)?;
+            book.change(name, &|app| app.keys.push(key.clone()))
+        })?;
+        Ok(key)
+    }
+
+    pub fn remove_key(&self, name: &str, key_name: &str) -> Result<(), AccountError> {
+        self.kept.change(|book| {
+            let app = book.app(name).ok_or(AccountError::NoSuchApp)?;
+            app.limited_key(key_name).ok_or(AccountError::NoSuchKey)?;
+            book.change(name, &|app| app.keys.retain(|key| key.name != key_name))
+        })
+    }
+
     pub fn remove(&self, name: &str) -> Result<(), AccountError> {
         self.kept.change(|book| {
             book.change(name, &|_| ())?;
             book.apps.retain(|app| app.name != name);
             Ok(())
         })
+    }
+
+    fn check_key_free(app: &App, key_name: &str) -> Result<(), AccountError> {
+        let taken = app.name == key_name || app.limited_key(key_name).is_some();
+        match taken {
+            true => Err(AccountError::NameTaken),
+            false => Ok(()),
+        }
     }
 
     fn check_free(book: &AppBook, name: &str) -> Result<(), AccountError> {

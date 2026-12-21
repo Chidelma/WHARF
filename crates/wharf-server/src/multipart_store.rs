@@ -7,7 +7,7 @@ use wharf_files::DriveRoot;
 
 use crate::{
     CompletePart, HashedFile, ObjectRecord, ObjectWriter, PartId, Placement, PutDetails, S3Error,
-    S3Folders, S3Key, UploadInfo,
+    S3Folders, S3Key, SavedPart, UploadInfo,
 };
 
 pub struct MultipartStore {
@@ -48,6 +48,46 @@ impl MultipartStore {
     pub fn info(&self, id: &str) -> Result<UploadInfo, S3Error> {
         let text = fs::read(self.upload_folder(id)?.join(Self::INFO)).map_err(Self::missing)?;
         serde_json::from_slice(&text).map_err(|_| S3Error::NoSuchUpload)
+    }
+
+    pub fn uploads(&self) -> Vec<(String, UploadInfo)> {
+        let entries = fs::read_dir(&self.folder).into_iter().flatten().flatten();
+        let mut uploads: Vec<(String, UploadInfo)> = entries
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter_map(|id| self.info(&id).ok().map(|info| (id, info)))
+            .collect();
+        uploads.sort_by(|one, other| {
+            (&one.1.key, one.1.started).cmp(&(&other.1.key, other.1.started))
+        });
+        uploads
+    }
+
+    pub fn parts(&self, id: &str) -> Result<Vec<SavedPart>, S3Error> {
+        let folder = self.upload_folder(id)?;
+        let mut parts: Vec<SavedPart> = fs::read_dir(&folder)?
+            .flatten()
+            .filter_map(|entry| Self::saved_part(&folder, &entry.path()))
+            .collect();
+        parts.sort_by_key(|part| part.number);
+        Ok(parts)
+    }
+
+    fn saved_part(folder: &Path, path: &Path) -> Option<SavedPart> {
+        let is_part = path.extension() == Some(Self::PART_ENDING.as_ref());
+        let number: u32 = path
+            .file_stem()?
+            .to_str()?
+            .parse()
+            .ok()
+            .filter(|_| is_part)?;
+        let digest = fs::read(folder.join(Self::digest_name(number))).ok()?;
+        let metadata = fs::metadata(path).ok()?;
+        Some(SavedPart {
+            number,
+            etag: format!("\"{}\"", hex::encode(digest)),
+            size: metadata.len(),
+            modified: metadata.modified().ok()?,
+        })
     }
 
     pub fn drop_old(&self, now: u64) {

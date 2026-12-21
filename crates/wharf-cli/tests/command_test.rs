@@ -372,3 +372,73 @@ fn a_server_that_does_not_answer_is_named() {
     let error = Program::run(CommandLine::parse_from(line), None).unwrap_err();
     assert_eq!(error.exit_code(), 5);
 }
+
+#[test]
+fn a_limited_key_goes_to_its_file_with_its_folder() {
+    let server = Server::start().with_app();
+    let file = server.file("backup.env");
+    server.run(&format!(
+        "groups add-key photos backup --prefix albums/ --read-only --key-file {file}"
+    ));
+    let kept = fs::read_to_string(&file).unwrap();
+    assert!(
+        kept.contains("WHARF_BUCKET=photos\nWHARF_PREFIX=albums/\n"),
+        "{kept}"
+    );
+    let list = server.says("groups list");
+    assert!(
+        list.contains("more keys: backup (folder albums/, read only)"),
+        "{list}"
+    );
+}
+
+#[test]
+fn a_limited_key_is_shown_once_with_its_folder_and_access() {
+    let server = Server::start().with_app();
+    let made = server.says("groups add-key photos uploader --prefix new/");
+    assert!(made.contains("Folder:     new/"), "{made}");
+    assert!(made.contains("Access:     read and write"), "{made}");
+    assert!(made.contains("Secret key: "), "{made}");
+}
+
+#[test]
+fn a_second_add_of_the_same_key_keeps_it() {
+    let server = Server::start().with_app();
+    server.run("groups add-key photos backup --read-only");
+    let again = server.says("groups add-key photos backup --read-only");
+    assert!(again.contains("has a key backup already"), "{again}");
+}
+
+#[test]
+fn a_limited_key_is_removed_by_name() {
+    let server = Server::start().with_app();
+    server.run("groups add-key photos backup");
+    server.run("groups remove-key photos backup");
+    assert!(!server.says("groups list").contains("more keys"));
+    assert_eq!(
+        server.says("groups remove-key photos backup"),
+        "The security group photos has no key backup."
+    );
+}
+
+#[test]
+fn a_key_for_a_missing_group_is_refused() {
+    let server = Server::start().with_app();
+    let error = server.error("groups add-key music backup");
+    assert!(error.to_string().contains("no security group"), "{error}");
+}
+
+#[test]
+fn a_key_with_a_bad_folder_is_refused_by_the_server() {
+    let server = Server::start().with_app();
+    let error = server.error("groups add-key photos backup --prefix ../x/");
+    assert!(error.to_string().contains("plain path"), "{error}");
+}
+
+#[test]
+fn the_main_key_shows_the_whole_bucket() {
+    let server = Server::start();
+    server.run("drives share ATLAS");
+    let made = server.says("groups create photos --drive ATLAS --allow 10.0.0.1");
+    assert!(made.contains("Folder:     the whole bucket"), "{made}");
+}

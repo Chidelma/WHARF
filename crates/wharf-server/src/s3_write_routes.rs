@@ -56,7 +56,8 @@ impl S3WriteRoutes {
     pub async fn delete_objects(place: &AppPlace, body: Body) -> Answer {
         let root = place.writable_root()?;
         let request = DeleteRequest::parse(&ObjectCall::xml_text(body).await?)?;
-        let xml = S3Blocking::run(move || Ok(Self::deleted_xml(&root, &request))).await?;
+        let place = place.clone();
+        let xml = S3Blocking::run(move || Ok(Self::deleted_xml(&root, &place, &request))).await?;
         Ok(S3Answers::xml(xml))
     }
 
@@ -180,6 +181,7 @@ impl S3WriteRoutes {
         )))?;
         Self::visible(&source.key)?;
         call.visit.place.check_bucket(&source.bucket)?;
+        call.visit.place.check_key(&source.key)?;
         let file = DriveFile::resolve(&call.visit.place.folder, &source.key)?;
         Ok(fs::canonicalize(file)?)
     }
@@ -195,11 +197,12 @@ impl S3WriteRoutes {
         Ok(S3Answers::no_content())
     }
 
-    fn deleted_xml(root: &DriveRoot, request: &DeleteRequest) -> String {
+    fn deleted_xml(root: &DriveRoot, place: &AppPlace, request: &DeleteRequest) -> String {
         let mut xml = S3Xml::document();
         xml.open_root("DeleteResult");
         for target in &request.objects {
-            let result = S3Deleter::delete(root, &target.key);
+            let allowed = place.check_key(&target.key);
+            let result = allowed.and_then(|()| S3Deleter::delete(root, &target.key));
             Self::write_result(&mut xml, &target.key, result, request.quiet);
         }
         xml.close("DeleteResult");

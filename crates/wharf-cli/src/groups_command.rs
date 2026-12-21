@@ -45,6 +45,29 @@ pub enum GroupsCommand {
         )]
         key_file: Option<PathBuf>,
     },
+    #[command(
+        about = "Give a security group one more key, limited to a folder of its bucket, or to reading, or both"
+    )]
+    AddKey {
+        group: String,
+        #[arg(help = "A name for the key, such as backup")]
+        key: String,
+        #[arg(
+            long,
+            default_value = "",
+            help = "The key may use only keys that start with this text, such as production/"
+        )]
+        prefix: String,
+        #[arg(long, help = "The key may only read and list")]
+        read_only: bool,
+        #[arg(
+            long,
+            help = "Write the key to this file, and do not print it. Only you can read the file"
+        )]
+        key_file: Option<PathBuf>,
+    },
+    #[command(about = "Remove one extra key of a security group. It stops working at once")]
+    RemoveKey { group: String, key: String },
     #[command(about = "Remove a security group and its key. The files stay")]
     Remove { group: String },
 }

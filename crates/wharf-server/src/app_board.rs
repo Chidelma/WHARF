@@ -1,11 +1,12 @@
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
 
-use wharf_accounts::{AddressRange, App, AppStore};
+use wharf_accounts::{AddressRange, App, AppStore, KeyLimit, LimitedKey};
 
 use crate::{
     AppDrive, AppFolder, AppKeyView, AppLimits, AppReport, AppRequest, AppView, BrowseError, Clock,
-    DriveAccess, DriveCatalog, DriveKey, Refusal, RefusalBook, S3Error, SharedDrive,
+    DriveAccess, DriveCatalog, DriveKey, KeyRequest, KeyView, Refusal, RefusalBook, S3Error,
+    SharedDrive,
 };
 
 #[derive(Default)]
@@ -91,6 +92,19 @@ impl AppBoard {
         Ok(Self::key_of(self.store.renew_key(name)?))
     }
 
+    pub fn add_key(&self, name: &str, request: KeyRequest) -> Result<AppKeyView, BrowseError> {
+        let limit = KeyLimit {
+            prefix: request.prefix,
+            read_only: request.read_only,
+        };
+        let key = self.store.add_key(name, &request.name, limit)?;
+        Ok(Self::limited_key_of(name, key))
+    }
+
+    pub fn remove_key(&self, name: &str, key_name: &str) -> Result<(), BrowseError> {
+        Ok(self.store.remove_key(name, key_name)?)
+    }
+
     pub fn set_limits(&self, name: &str, limits: AppLimits) -> Result<(), BrowseError> {
         let AppLimits {
             file_bytes,
@@ -166,6 +180,29 @@ impl AppBoard {
             name: app.name,
             access_key: app.access_key,
             secret_key: app.secret_key,
+            key_name: String::new(),
+            prefix: String::new(),
+            read_only: false,
+        }
+    }
+
+    fn limited_key_of(name: &str, key: LimitedKey) -> AppKeyView {
+        AppKeyView {
+            name: name.to_string(),
+            access_key: key.access_key,
+            secret_key: key.secret_key,
+            key_name: key.name,
+            prefix: key.limit.prefix,
+            read_only: key.limit.read_only,
+        }
+    }
+
+    fn key_view_of(key: &LimitedKey) -> KeyView {
+        KeyView {
+            name: key.name.clone(),
+            access_key: key.access_key.clone(),
+            prefix: key.limit.prefix.clone(),
+            read_only: key.limit.read_only,
         }
     }
 
@@ -182,6 +219,7 @@ impl AppBoard {
             refused: self.refusal_of(app),
             file_bytes: app.file_bytes,
             space_bytes: app.space_bytes,
+            keys: app.keys.iter().map(Self::key_view_of).collect(),
         }
     }
 

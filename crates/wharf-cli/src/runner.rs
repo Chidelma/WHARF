@@ -86,7 +86,7 @@ impl<'a> Runner<'a> {
             Some(file) => Self::kept(&key, file, &report.address),
             None => Ok(json!({
                 "app": key.name, "access_key": key.access_key, "secret_key": key.secret_key,
-                "endpoint": report.address
+                "endpoint": report.address, "folder": key.folder_text(), "access": key.access_text()
             })),
         }
     }
@@ -109,6 +109,8 @@ impl<'a> Runner<'a> {
             None => vec![
                 format!("Endpoint:   {}", text("endpoint")),
                 format!("Bucket:     {}", text("app")),
+                format!("Folder:     {}", text("folder")),
+                format!("Access:     {}", text("access")),
                 format!("Access key: {}", text("access_key")),
                 format!("Secret key: {}", text("secret_key")),
                 String::from(Self::ONCE),

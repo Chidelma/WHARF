@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use wharf_accounts::App;
+use wharf_accounts::{App, KeyLimit};
 use wharf_files::DriveRoot;
 
 use crate::{
@@ -14,10 +14,11 @@ pub struct AppPlace {
     pub folder: PathBuf,
     access: DriveAccess,
     room: AppRoom,
+    limit: KeyLimit,
 }
 
 impl AppPlace {
-    pub fn open(state: &ServerState, app: App) -> Result<Self, S3Error> {
+    pub fn open(state: &ServerState, app: App, limit: KeyLimit) -> Result<Self, S3Error> {
         let drives = state.catalog().connected_drives();
         let drive = drives
             .into_iter()
@@ -35,6 +36,7 @@ impl AppPlace {
             folder,
             access: drive.access,
             room: AppRoom::new(state.space_rule_of(limits), spot),
+            limit,
         })
     }
 
@@ -45,7 +47,26 @@ impl AppPlace {
         }
     }
 
+    pub fn check_key(&self, key: &str) -> Result<(), S3Error> {
+        match self.limit.allows_key(key) {
+            true => Ok(()),
+            false => Err(S3Error::AccessDenied),
+        }
+    }
+
     pub fn writable_root(&self) -> Result<DriveRoot, S3Error> {
+        self.check_writes()?;
+        self.open_root()
+    }
+
+    fn check_writes(&self) -> Result<(), S3Error> {
+        match self.limit.allows_writes() {
+            true => Ok(()),
+            false => Err(S3Error::AccessDenied),
+        }
+    }
+
+    fn open_root(&self) -> Result<DriveRoot, S3Error> {
         match self.access {
             DriveAccess::ReadWrite => Ok(DriveRoot::open(&self.folder)?),
             DriveAccess::ReadOnly => Err(S3Error::AccessDenied),

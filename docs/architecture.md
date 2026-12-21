@@ -280,6 +280,16 @@ that is open for people, `ServerState::open_for_people` refuses a drive that
 `AppBoard::group_on` names, and `ServerProgram` checks `server.json` against
 `apps.json` before it starts.
 
+Limited keys (W35): an `App` may hold `LimitedKey`s, each with a `KeyLimit`
+(a prefix and a read-only flag). `AppStore::pass_for` finds the main key or a
+limited key and returns an `AppPass` with the secret to check and the limit.
+The limit travels in the `AppPlace`: `AppPlace::check_key` refuses an object
+key, a list prefix, a copy source or a key in a delete-many request outside
+the prefix, and `AppPlace::writable_root`, which every write uses, refuses a
+read-only key first. `S3UploadLists` answers `GET ?uploads` and
+`GET <key>?uploadId=`, which the storage driver of Zot uses to go on with an
+upload, from `MultipartStore::uploads` and `MultipartStore::parts`.
+
 The command line `wharf` (W30, crate `wharf-cli`) talks to the same
 `/api/settings/...` routes as the web page. It plans every change first
 (`Plan`, `Step`), so a second run changes nothing and `--dry-run` only prints.

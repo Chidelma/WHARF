@@ -144,13 +144,16 @@ impl BrowseError {
 impl BrowseError {
     fn account_status(error: &AccountError) -> StatusCode {
         match error {
-            AccountError::BadName | AccountError::BadAppName | AccountError::BadNetworkName(_) => {
-                StatusCode::BAD_REQUEST
-            }
+            AccountError::BadName
+            | AccountError::BadAppName
+            | AccountError::BadNetworkName(_)
+            | AccountError::BadPrefix => StatusCode::BAD_REQUEST,
             AccountError::NameTaken | AccountError::AppFolderInUse(_) => StatusCode::CONFLICT,
             AccountError::WrongPassword => StatusCode::FORBIDDEN,
             AccountError::TooManyAttempts => StatusCode::TOO_MANY_REQUESTS,
-            AccountError::NoSuchAccount | AccountError::NoSuchApp => StatusCode::NOT_FOUND,
+            AccountError::NoSuchAccount | AccountError::NoSuchApp | AccountError::NoSuchKey => {
+                StatusCode::NOT_FOUND
+            }
             AccountError::NotSaved(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }

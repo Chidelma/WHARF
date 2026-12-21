@@ -467,6 +467,23 @@ To add an app:
 Wharf uses the address that the connection comes from. A proxy header such as
 `X-Forwarded-For` does not change it.
 
+**More keys for one app.** A group can have more keys besides its main key,
+each with a name. A key can be limited to a folder of the bucket (every key
+it uses, lists or copies from must start with that text, such as
+`production/`), to reading and listing, or to both. Make them with the command
+line (see **The command line**):
+
+```sh
+wharf groups add-key tachyon tachyon-staging --prefix staging/ --key-file staging.env
+wharf groups add-key terrakube backup --prefix tfstate/one/ --read-only --key-file backup.env
+wharf groups remove-key terrakube backup
+```
+
+A limited key gets `AccessDenied` for anything outside its folder, a list of
+the whole bucket included, and a read-only key for every write. The addresses
+and limits of the group apply to all its keys. Removing a key stops it at
+once.
+
 The files are in the folder `Apps/<name>` on that drive. The app sees the
 folder as one bucket with its own name. Admins see it under **Apps** in
 **All files**. In **Settings** an admin can also change the addresses, set the
@@ -508,7 +525,8 @@ your own network or VPN.
 
 What works: list buckets, list objects (versions 1 and 2, with `/` as the only
 delimiter), head, get (with byte ranges), put, copy, delete, delete many,
-multipart uploads (also part copies), signed links, `x-amz-meta-*` metadata,
+multipart uploads (also part copies, the list of unfinished uploads and the
+list of the parts of one upload), signed links, `x-amz-meta-*` metadata,
 and `Content-Type`, `Cache-Control`, `Content-Disposition`, `Content-Encoding`,
 `Content-Language` and `Expires`.
 
@@ -547,6 +565,7 @@ wharf drives share ATLAS
 wharf drives close ATLAS
 wharf groups create photo-app --drive ATLAS --allow 10.42.0.0/16 --space 50GB --key-file photo-app.env
 wharf groups list
+wharf groups add-key photo-app reader --prefix public/ --read-only --key-file reader.env
 wharf limits --file-size 5GB
 wharf network set --header Tailscale-User-Login --from 127.0.0.1
 wharf show > settings.json
@@ -558,8 +577,8 @@ wharf apply settings.json --keys ./keys
   exit codes.
 - The key of a new group goes to the file of `--key-file` (only you can read
   it), as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`,
-  `AWS_ENDPOINT_URL_S3` and `WHARF_BUCKET`. Without the option it is shown
-  once.
+  `AWS_ENDPOINT_URL_S3`, `WHARF_BUCKET` and `WHARF_PREFIX` (the folder of a
+  limited key, empty for the main key). Without the option it is shown once.
 - `apply` reads a settings file with `drives`, `limits`, `network` and
   `groups`, such as the one `show` prints. It never removes anything, and
   `show` prints no secret.

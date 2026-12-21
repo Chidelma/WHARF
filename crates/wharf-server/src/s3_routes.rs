@@ -15,7 +15,8 @@ use wharf_files::ItemName;
 
 use crate::{
     AppPlace, AppVisit, CivilTime, DriveFile, ObjectCall, ObjectNotes, S3Error, S3Etag,
-    S3ListAnswer, S3ListQuery, S3Lister, S3Meta, S3MultipartRoutes, S3WriteRoutes, S3Xml,
+    S3ListAnswer, S3ListQuery, S3Lister, S3Meta, S3MultipartRoutes, S3UploadLists, S3WriteRoutes,
+    S3Xml,
 };
 
 pub struct S3Routes;
@@ -48,15 +49,11 @@ impl S3Routes {
         "tagging",
         "website",
     ];
-    const LIST_SUBRESOURCES: [&'static str; 3] = ["uploads", "versions", "versioning"];
-    const OBJECT_SUBRESOURCES: [&'static str; 6] = [
-        "acl",
-        "attributes",
-        "legal-hold",
-        "retention",
-        "torrent",
-        "uploadId",
-    ];
+    const LIST_SUBRESOURCES: [&'static str; 2] = ["versions", "versioning"];
+    const OBJECT_SUBRESOURCES: [&'static str; 5] =
+        ["acl", "attributes", "legal-hold", "retention", "torrent"];
+    const UPLOADS: &'static str = "uploads";
+    const UPLOAD_ID: &'static str = "uploadId";
     const TAGGING: &'static str = "tagging";
 
     pub async fn buckets(Extension(visit): Visit, method: Method) -> Answer {
@@ -89,6 +86,7 @@ impl S3Routes {
         request: Request,
     ) -> Answer {
         visit.place.check_bucket(&bucket)?;
+        visit.place.check_key(&key)?;
         let call = ObjectCall {
             visit,
             key,
@@ -105,6 +103,17 @@ impl S3Routes {
     }
 
     async fn read_bucket(
+        place: AppPlace,
+        query: HashMap<String, String>,
+        method: Method,
+    ) -> Answer {
+        match query.contains_key(Self::UPLOADS) {
+            true => S3UploadLists::uploads(place, &query).await,
+            false => Self::read_plain_bucket(place, query, method).await,
+        }
+    }
+
+    async fn read_plain_bucket(
         place: AppPlace,
         query: HashMap<String, String>,
         method: Method,
@@ -126,6 +135,13 @@ impl S3Routes {
     }
 
     async fn read_object(call: ObjectCall) -> Answer {
+        match call.has(Self::UPLOAD_ID) {
+            true => S3UploadLists::parts(call).await,
+            false => Self::read_file(call).await,
+        }
+    }
+
+    async fn read_file(call: ObjectCall) -> Answer {
         let root = call.visit.place.folder.clone();
         Self::supported(&call.query, &Self::OBJECT_SUBRESOURCES)?;
         Self::visible(&call.key)?;
@@ -147,6 +163,7 @@ impl S3Routes {
 
     async fn list(place: AppPlace, query: HashMap<String, String>) -> Answer {
         let list_query = S3ListQuery::of(&query)?;
+        place.check_key(&list_query.prefix)?;
         let bucket = place.bucket.clone();
         let listing = tokio::task::spawn_blocking(move || {
             let notes = ObjectNotes::of(&place.folder);

@@ -1,6 +1,8 @@
 use serde_json::{Value, json};
 
-use crate::{AppReport, Drive, NetworkReport, Outcome, Person, RefusedVisit, Size, WantedLimits};
+use crate::{
+    AppReport, Drive, GroupKey, NetworkReport, Outcome, Person, RefusedVisit, Size, WantedLimits,
+};
 
 pub struct Lister;
 
@@ -45,13 +47,14 @@ impl Lister {
         let rows = report.apps.iter().map(|app| {
             let refused = app.refused.as_ref();
             format!(
-                "{}: drive {}, allows {} to port {}, largest file {}, space {}{}",
+                "{}: drive {}, allows {} to port {}, largest file {}, space {}{}{}",
                 app.name,
                 app.drive_name,
                 Self::list(&app.allow),
                 report.port,
                 Size(app.file_bytes),
                 Size(app.space_bytes),
+                Self::keys(&app.keys),
                 refused.map_or_else(String::new, Self::refusal)
             )
         });
@@ -59,9 +62,19 @@ impl Lister {
             json!({ "name": app.name, "drive": app.drive_name, "allow": app.allow,
                 "file_size": Size(app.file_bytes), "space": Size(app.space_bytes),
                 "endpoint": report.address,
+                "keys": app.keys.iter().map(|key| json!({ "name": key.name, "access_key": key.access_key,
+                    "prefix": key.prefix, "read_only": key.read_only })).collect::<Vec<_>>(),
                 "refused_address": app.refused.as_ref().map(|refused| &refused.address) })
         });
         Self::page(rows.collect(), data.collect())
+    }
+
+    fn keys(keys: &[GroupKey]) -> String {
+        let shown: Vec<String> = keys.iter().map(GroupKey::shown).collect();
+        match shown.is_empty() {
+            true => String::new(),
+            false => format!(", more keys: {}", shown.join(", ")),
+        }
     }
 
     pub fn network(report: &NetworkReport) -> Outcome {

@@ -5,8 +5,8 @@ use serde_json::json;
 use crate::{
     AppReport, CliError, DrivePlanner, DrivesCommand, GroupPlanner, GroupsCommand, KeyPlace,
     Lister, NetworkCommand, NetworkPlanner, Outcome, PeopleCommand, PeoplePlanner, Plan, Runner,
-    ServerLink, Settings, SettingsPlanner, Size, Topic, WantedAccess, WantedGroup, WantedLimits,
-    WantedNetwork,
+    ServerLink, Settings, SettingsPlanner, Size, Topic, WantedAccess, WantedGroup, WantedKey,
+    WantedLimits, WantedNetwork,
 };
 
 pub struct Commander {
@@ -114,6 +114,24 @@ impl Commander {
             GroupsCommand::NewKey { group, key_file } => {
                 let place = key_file.map_or(KeyPlace::Shown, KeyPlace::File);
                 self.runner(place).run(&planner.new_key(&group)?)
+            }
+            GroupsCommand::AddKey {
+                group,
+                key,
+                prefix,
+                read_only,
+                key_file,
+            } => {
+                let wanted = WantedKey {
+                    name: key,
+                    prefix,
+                    read_only,
+                };
+                let place = key_file.map_or(KeyPlace::Shown, KeyPlace::NewFile);
+                self.runner(place).run(&planner.add_key(&group, &wanted)?)
+            }
+            GroupsCommand::RemoveKey { group, key } => {
+                self.change(&planner.remove_key(&group, &key)?)
             }
             GroupsCommand::Remove { group } => self.change(&planner.remove(&group)),
         }

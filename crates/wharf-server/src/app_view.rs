@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::Refusal;
+use crate::{KeyView, Refusal};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AppView {
@@ -17,4 +17,6 @@ pub struct AppView {
     pub file_bytes: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub space_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub keys: Vec<KeyView>,
 }

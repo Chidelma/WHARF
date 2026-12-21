@@ -24,6 +24,12 @@ pub enum AccountError {
         "the folder Apps/{0} on this drive already has files. Rename or move that folder first, or choose another name"
     )]
     AppFolderInUse(String),
+    #[error("there is no key with this name in this security group")]
+    NoSuchKey,
+    #[error(
+        "a folder for a key is a plain path inside the bucket, such as production/, with no leading /, no . or .. parts and no \\"
+    )]
+    BadPrefix,
     #[error("the accounts cannot be saved: {0}")]
     NotSaved(String),
 }

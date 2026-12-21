@@ -49,15 +49,15 @@ impl AppGuard {
         signed: &SignedRequest,
         address: Option<IpAddr>,
     ) -> Result<AppVisit, S3Error> {
-        let app = state
+        let pass = state
             .apps()
             .store()
-            .with_key(signed.access_key())
+            .pass_for(signed.access_key())
             .ok_or(S3Error::InvalidAccessKeyId)?;
-        let chunks = signed.check(&app.secret_key, Clock::now_seconds())?;
-        state.apps().check_address(&app, address)?;
+        let chunks = signed.check(&pass.secret_key, Clock::now_seconds())?;
+        state.apps().check_address(&pass.app, address)?;
         Ok(AppVisit {
-            place: AppPlace::open(state, app)?,
+            place: AppPlace::open(state, pass.app, pass.limit)?,
             chunks,
         })
     }

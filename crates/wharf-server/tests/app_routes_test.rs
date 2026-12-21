@@ -352,3 +352,83 @@ async fn others_cannot_change_the_addresses() {
         .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn a_limited_key_is_made_for_a_folder() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    fixture.add("tachyon").await;
+    let path = format!("{APPS}/tachyon/keys");
+    let body = json!({ "name": "tachyon-staging", "prefix": "staging/" });
+    let (status, key) = fixture.ask(SERVER, "POST", &path, body).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(key["name"], "tachyon");
+    assert_eq!(key["key_name"], "tachyon-staging");
+    assert_eq!(key["prefix"], "staging/");
+    assert_eq!(key["secret_key"].as_str().unwrap().len(), 64);
+    assert!(key.get("read_only").is_none());
+}
+
+#[tokio::test]
+async fn the_report_lists_limited_keys_without_secrets() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    fixture.add("terrakube").await;
+    let path = format!("{APPS}/terrakube/keys");
+    let body = json!({ "name": "backup", "prefix": "tfstate/one/", "read_only": true });
+    let (_, key) = fixture.ask(SERVER, "POST", &path, body).await;
+    let report = fixture.report().await;
+    let shown = &report["apps"][0]["keys"][0];
+    assert_eq!(shown["name"], "backup");
+    assert_eq!(shown["prefix"], "tfstate/one/");
+    assert_eq!(shown["read_only"], true);
+    assert_eq!(shown["access_key"], key["access_key"]);
+    assert!(
+        !report
+            .to_string()
+            .contains(key["secret_key"].as_str().unwrap())
+    );
+}
+
+#[tokio::test]
+async fn a_limited_key_with_a_bad_folder_is_refused() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    fixture.add("terrakube").await;
+    let path = format!("{APPS}/terrakube/keys");
+    let body = json!({ "name": "backup", "prefix": "../other/" });
+    let (status, _) = fixture.ask(SERVER, "POST", &path, body).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_limited_key_is_removed() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    fixture.add("terrakube").await;
+    let path = format!("{APPS}/terrakube/keys");
+    fixture
+        .ask(SERVER, "POST", &path, json!({ "name": "backup" }))
+        .await;
+    let (status, report) = fixture
+        .ask(SERVER, "DELETE", &format!("{path}/backup"), Value::Null)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(report["apps"][0].get("keys").is_none());
+}
+
+#[tokio::test]
+async fn removing_a_missing_key_is_not_found() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    fixture.add("terrakube").await;
+    let path = format!("{APPS}/terrakube/keys/backup");
+    let (status, _) = fixture.ask(SERVER, "DELETE", &path, Value::Null).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn others_cannot_make_limited_keys() {
+    let fixture = Fixture::new(DriveAccess::ReadWrite);
+    fixture.add("terrakube").await;
+    let path = format!("{APPS}/terrakube/keys");
+    let (status, _) = fixture
+        .ask(PHONE, "POST", &path, json!({ "name": "backup" }))
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}

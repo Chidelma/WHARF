@@ -4,8 +4,8 @@ use axum::Json;
 use axum::extract::{Path, State};
 
 use crate::{
-    AppAllow, AppKeyView, AppLimits, AppReport, AppRequest, BlockingWork, BrowseError, LocalOnly,
-    PeerAddress, ServerState,
+    AppAllow, AppKeyView, AppLimits, AppReport, AppRequest, BlockingWork, BrowseError, KeyRequest,
+    LocalOnly, PeerAddress, ServerState,
 };
 
 pub struct AppRoutes;
@@ -35,6 +35,29 @@ impl AppRoutes {
         Path(name): Path<String>,
     ) -> Answer<AppKeyView> {
         Self::work(state, peer, move |state| state.apps().renew_key(&name)).await
+    }
+
+    pub async fn add_key(
+        State(state): Shared,
+        peer: PeerAddress,
+        Path(name): Path<String>,
+        Json(request): Json<KeyRequest>,
+    ) -> Answer<AppKeyView> {
+        Self::work(state, peer, move |state| {
+            state.apps().add_key(&name, request)
+        })
+        .await
+    }
+
+    pub async fn remove_key(
+        State(state): Shared,
+        peer: PeerAddress,
+        Path((name, key)): Path<(String, String)>,
+    ) -> Answer<AppReport> {
+        Self::act(state, peer, move |state| {
+            state.apps().remove_key(&name, &key)
+        })
+        .await
     }
 
     pub async fn set_limits(

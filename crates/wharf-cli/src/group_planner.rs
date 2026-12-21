@@ -3,7 +3,7 @@ use wharf_accounts::AppName;
 
 use crate::{
     AddressList, App, AppReport, CliError, Drive, DrivePlanner, LimitsArgs, Plan, ServerLink, Size,
-    Step, WantedGroup,
+    Step, WantedGroup, WantedKey,
 };
 
 pub struct GroupPlanner<'a> {
@@ -47,6 +47,45 @@ impl<'a> GroupPlanner<'a> {
         )))
     }
 
+    pub fn add_key(&self, name: &str, wanted: &WantedKey) -> Result<Plan, CliError> {
+        let app = self.app(name)?;
+        let key =
+            AppName::check(&wanted.name).map_err(|error| CliError::BadInput(error.to_string()))?;
+        Ok(Self::new_key_plan(app, &key, wanted))
+    }
+
+    pub fn remove_key(&self, name: &str, key: &str) -> Result<Plan, CliError> {
+        let app = self.app(name)?;
+        Ok(Self::removed_key_plan(app, key))
+    }
+
+    fn new_key_plan(app: &App, key: &str, wanted: &WantedKey) -> Plan {
+        match app.keys.iter().any(|known| known.name == key) {
+            true => Plan::note(format!(
+                "The security group {} has a key {key} already, so it stays. For a new one, use: wharf groups remove-key {} {key}, then add it again",
+                app.name, app.name
+            )),
+            false => Plan::of(Step::make_key(
+                Self::path(&app.name, "/keys"),
+                json!({ "name": key, "prefix": wanted.prefix, "read_only": wanted.read_only }),
+                format!("Make the key {key} for the security group {}", app.name),
+            )),
+        }
+    }
+
+    fn removed_key_plan(app: &App, key: &str) -> Plan {
+        match app.keys.iter().any(|known| known.name == key) {
+            true => Plan::of(Step::remove(
+                Self::path(&app.name, &format!("/keys/{}", ServerLink::part(key))),
+                format!(
+                    "Remove the key {key} of the security group {}. It stops working",
+                    app.name
+                ),
+            )),
+            false => Plan::note(format!("The security group {} has no key {key}.", app.name)),
+        }
+    }
+
     pub fn remove(&self, name: &str) -> Plan {
         match self.report.app(name) {
             Some(_) => Plan::of(Step::remove(
@@ -84,6 +123,7 @@ impl<'a> GroupPlanner<'a> {
             refused: None,
             file_bytes: None,
             space_bytes: None,
+            keys: Vec::new(),
         };
         let step = Step::make_key(String::from(Self::PATH), body, says);
         Ok(Plan::of(step).and(Self::limits(&fresh, &Self::limits_of(wanted))))
