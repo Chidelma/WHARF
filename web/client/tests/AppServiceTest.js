@@ -1,8 +1,8 @@
 @Test(AppTestSetup, {"partition":"tests"})
 export default class AppServiceTest {
-  static PHOTOS = { name: 'photos', drive_name: 'Files', connected: true, writable: true, access_key: 'SL1', allow: ['192.168.1.5/32', 'fd00::1/128', '10.42.0.0/16'], file_bytes: 2500000000 }
+  static PHOTOS = { name: 'photos', drive_name: 'Files', connected: true, writable: true, access_key: 'WH1', allow: ['192.168.1.5/32', 'fd00::1/128', '10.42.0.0/16'], file_bytes: 2500000000 }
   static REPORT = { address: 'http://127.0.0.1:9000', port: 9000, drives: [{ id: 'd1', name: 'Files' }], apps: [AppServiceTest.PHOTOS] }
-  static KEY = { name: 'photos', access_key: 'SL2', secret_key: 'secret' }
+  static KEY = { name: 'photos', access_key: 'WH2', secret_key: 'secret' }
 
   /** @type {AppClient} */
   @Fake
@@ -39,7 +39,7 @@ export default class AppServiceTest {
 
   async testShowsTheApps() {
     const { rows, address } = await this.page()
-    Assert.equals('photos SL1 Largest file: 2.5 GB. Space: no limit. http://127.0.0.1:9000', `${rows[0].name} ${rows[0].accessKey} ${rows[0].limits} ${address}`)
+    Assert.equals('photos WH1 Largest file: 2.5 GB. Space: no limit. http://127.0.0.1:9000', `${rows[0].name} ${rows[0].accessKey} ${rows[0].limits} ${address}`)
   }
 
   async testShowsWhereTheFilesAre() {
@@ -104,7 +104,7 @@ export default class AppServiceTest {
   async testMakesANewKey() {
     const page = await this.asked('key')
     await page.renewKey(null)
-    Assert.equals('key ["photos"] SL2', `${this.calls.join()} ${page.key.access_key}`)
+    Assert.equals('key ["photos"] WH2', `${this.calls.join()} ${page.key.access_key}`)
   }
 
   async testAnEmptyKeyShowsNothing() {

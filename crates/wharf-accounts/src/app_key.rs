@@ -5,7 +5,7 @@ use crate::SessionToken;
 pub struct AppKey;
 
 impl AppKey {
-    const START: &'static str = "SL";
+    const START: &'static str = "WH";
     const LENGTH: usize = 20;
 
     pub fn access() -> String {

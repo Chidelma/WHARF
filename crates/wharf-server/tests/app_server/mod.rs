@@ -135,7 +135,7 @@ pub struct AppServer {
 }
 
 impl AppServer {
-    pub const ACCESS_KEY: &'static str = "SLTESTKEYTESTKEYTEST";
+    pub const ACCESS_KEY: &'static str = "WHTESTKEYTESTKEYTEST";
     pub const NEAR: &'static str = "127.0.0.1";
     pub const SECRET_KEY: &'static str = "a-secret-for-the-tests";
 

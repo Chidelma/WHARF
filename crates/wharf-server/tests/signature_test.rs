@@ -52,7 +52,7 @@ async fn a_request_without_a_key_is_denied() {
 #[tokio::test]
 async fn an_unknown_key_is_refused() {
     let signer = Signer {
-        access_key: String::from("SLNOBODY"),
+        access_key: String::from("WHNOBODY"),
         ..AppServer::signer()
     };
     assert_eq!(get_with(signer).await.code(), "InvalidAccessKeyId");

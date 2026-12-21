@@ -11,7 +11,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    const ACCESS_KEY: &'static str = "SLTESTKEYTESTKEYTEST";
+    const ACCESS_KEY: &'static str = "WHTESTKEYTESTKEYTEST";
     const SECRET_KEY: &'static str = "a-secret-for-the-tests";
 
     fn new() -> Self {
