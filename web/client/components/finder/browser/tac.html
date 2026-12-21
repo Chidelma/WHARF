@@ -232,7 +232,7 @@
         <button type="button" class="finder-context-item" role="menuitem" on:click="upload.chooseVersion(popup.itemName)">Upload a new version…</button>
       </logic>
       <logic :if="popup.onItem && browse.isMine">
-        <button type="button" class="finder-context-item" role="menuitem" :disabled="!browse.writable || browse.selectedPaths.length !== 1" on:click="sharing.open(browse.driveId, browse.selected)">Share…</button>
+        <button type="button" class="finder-context-item" role="menuitem" :disabled="!browse.writable || !browse.hasSelection" on:click="sharing.open(browse.driveId, browse.selectedPaths, browse.shareName)">Share…</button>
       </logic>
       <hr class="finder-context-line" />
       <button type="button" class="finder-context-item" role="menuitem" :disabled="!browse.writable" on:click="action.startNewFolder(browse.driveId, browse.path)">New folder</button>

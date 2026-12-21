@@ -1,10 +1,12 @@
+import { FocusUtils } from '/shared/utils/FocusUtils.js'
 import { ReplyUtils } from '/shared/utils/ReplyUtils.js'
 import { ShareUtils } from '/shared/utils/ShareUtils.js'
 
 @Service
 export default class SharingService {
-  static _EMPTY = /** @type {SharingView} */ ({ everyone: null, people: {}, names: [] })
+  static _EMPTY = /** @type {SharingView} */ ({ everyone: null, people: {}, names: [], mixed: false })
   static _SLASH = '/'
+  static _CHOSEN = '.finder-browser [aria-selected="true"]'
 
   /** @type {ServerClient} */
   @Needs
@@ -17,23 +19,27 @@ export default class SharingService {
   name = ''
   notice = ''
   everyone = ''
+  mixed = false
   /** @type {SharingRow[]} */
   people = []
   _drive = ''
-  _path = ''
+  /** @type {string[]} */
+  _paths = []
 
   /**
    * @param {Event | null} event
    * @param {string} drive
-   * @param {ItemRow} item
+   * @param {string[]} paths
+   * @param {string} name
    */
-  async open(event, drive, item) {
+  async open(event, drive, paths, name) {
     this._drive = drive
-    this._path = item.path
-    this.name = item.name
+    this._paths = paths
+    this.name = name
     this._show(SharingService._EMPTY)
     this.showing = true
-    await this._run(() => this.serverClient.getSharing(drive, item.path))
+    FocusUtils.intoDialog(event)
+    await this._run(() => this.serverClient.lookSharing(drive, { paths }))
   }
 
   /** @param {Event} event */
@@ -52,25 +58,31 @@ export default class SharingService {
 
   /** @param {Event | null} event */
   async save(event) {
-    const request = { path: this._path, everyone: SharingService._rightOf(this.everyone), people: ShareUtils.peopleOf(this.people) }
+    const request = { paths: this._paths, everyone: SharingService._rightOf(this.everyone), people: ShareUtils.peopleOf(this.people) }
     const reply = await this._run(() => this.serverClient.saveSharing(this._drive, request))
-    this._finishWhen(reply.ok)
+    this._finishWhen(reply.ok, event)
   }
 
   /** @param {Event | null} event */
   close(event) {
     this.showing = false
+    FocusUtils.into(event, SharingService._CHOSEN)
   }
 
-  /** @param {boolean} saved */
-  _finishWhen(saved) {
-    if (saved) this._finish()
+  /**
+   * @param {boolean} saved
+   * @param {Event | null} event
+   */
+  _finishWhen(saved, event) {
+    if (saved) this._finish(event)
   }
 
-  _finish() {
+  /** @param {Event | null} event */
+  _finish(event) {
     this.showing = false
+    FocusUtils.into(event, SharingService._CHOSEN)
     /** @type {FolderChange} */
-    const change = { path: this._path.split(SharingService._SLASH).slice(0, -1).join(SharingService._SLASH) }
+    const change = { path: this._paths[0].split(SharingService._SLASH).slice(0, -1).join(SharingService._SLASH) }
     this.applicationEventPublisher.publishEvent(change, false)
   }
 
@@ -90,6 +102,7 @@ export default class SharingService {
   _show(view) {
     this.everyone = SharingService._levelOf(view)
     this.people = ShareUtils.rowsOf(view)
+    this.mixed = view.mixed
   }
 
   /**

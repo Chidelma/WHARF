@@ -110,18 +110,18 @@ export default class ServerClient {
 
   /**
    * @param {string} drive
-   * @param {string} path
+   * @param {SharingLook} body
    * @returns {Promise<SharingView | void>}
    */
-  @GetRequest("/api/drives/{drive}/sharing")
-  async getSharing(@PathVariable("drive") drive, @RequestParam("path") path) {}
+  @PostRequest("/api/drives/{drive}/sharing/look")
+  async lookSharing(@PathVariable("drive") drive, @RequestBody body) {}
 
   /**
    * @param {string} drive
-   * @param {SharingRequest} body
+   * @param {SharingManyRequest} body
    * @returns {Promise<SharingView | void>}
    */
-  @PostRequest("/api/drives/{drive}/sharing")
+  @PostRequest("/api/drives/{drive}/sharing/many")
   async saveSharing(@PathVariable("drive") drive, @RequestBody body) {}
 
   /** @returns {Promise<BucketView[] | void>} */

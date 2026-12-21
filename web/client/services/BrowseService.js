@@ -50,6 +50,7 @@ export default class BrowseService {
   hasSelection = false
   manySelected = false
   selectionTitle = ''
+  shareName = ''
   selectionParts = ''
   selectionSize = ''
   _anchor = ''
@@ -272,6 +273,7 @@ export default class BrowseService {
     this.rows = ItemUtils.marked(this.rows, names)
     this.countText = this._statusText(names.length, this.rows.length, this._plainCount)
     this.selectionTitle = this._titleOf(names.length)
+    this.shareName = this._shareNameOf(names)
     this.selectionParts = this._partsText(this.rows, names)
     this.selectionSize = this._sizeTextOf(this.rows, names)
     this.chosenNamesText = names.join(BrowseService._NAME_SEPARATOR)
@@ -545,6 +547,15 @@ export default class BrowseService {
    */
   _titleOf(count) {
     return `${count} items selected`
+  }
+
+  /**
+   * @param {string[]} names
+   * @returns {string}
+   */
+  _shareNameOf(names) {
+    const choices = [names.slice(0, 1).join(''), `${names.length} items`]
+    return choices[Number(names.length > 1)]
   }
 
   /**

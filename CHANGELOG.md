@@ -32,6 +32,21 @@
   browser also says the request comes from the same site
   (`Sec-Fetch-Site: same-origin`).
 
+### Share many items
+
+- **Share…** in the toolbar and the right-click menu works when several items
+  are chosen. The window says how many ("Share 3 items"), and Save gives every
+  chosen item the same choices.
+- When the chosen items are shared in different ways, the window says so and
+  starts from "No access".
+- The server checks every item before it changes anything, and saves them all
+  in one write: if one item is missing or not yours, none is shared. New
+  routes `POST /api/drives/{id}/sharing/look` and
+  `POST /api/drives/{id}/sharing/many` take `paths` (at most 10,000); answers
+  now carry `mixed`.
+- The share window takes the keyboard focus when it opens, so Escape closes
+  it, and gives the focus back to the chosen items when it closes.
+
 ## [26.12.04.02] - 2026-12-21
 
 Admin view for people, private vaults that admins cannot open, and app keys

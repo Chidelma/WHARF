@@ -832,4 +832,16 @@ export default class BrowseServiceTest {
     browse.selectAll(null)
     Assert.equals(false, browse.canZipMany)
   }
+
+  async testOneChosenItemIsSharedByItsName() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.select(null, 'b.txt')
+    Assert.equals('b.txt', browse.shareName)
+  }
+
+  async testManyChosenItemsAreSharedAsACount() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.selectAll(null)
+    Assert.equals('3 items', browse.shareName)
+  }
 }
