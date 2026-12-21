@@ -201,6 +201,10 @@ runs the server. They sign in with the name and password of the account that
 runs Wharf on that computer. Only that one account works, and only while
 Wharf runs directly on the computer.
 
+- A person who comes in through the VPN sees an **Admin View** button at the
+  top right while the computer login is possible. It opens this page. After
+  the sign-in they are an admin and keep their own **My files**. **Leave admin
+  view** signs out and makes them a person again.
 - After the sign-in you are an admin, and the sidebar shows **This computer**:
   the computer's own disks, such as the start disk and USB drives. You can
   open, preview, download and copy from them, but not upload, rename, move or

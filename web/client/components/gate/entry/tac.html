@@ -3,16 +3,16 @@
   <h1>Computer login</h1>
 </div>
 <logic :if="signIn.signedIn">
-  <p class="gate-note">You are signed in with the login of this computer. You can open its own drives under This computer, for reading only.</p>
+  <p class="gate-note">You are in the admin view, signed in with the login of this computer. You manage Wharf, keep your own My files, and can open the drives of this computer under This computer, for reading only.</p>
   <logic :if="signIn.notice !== ''">
     <p class="gate-error" role="alert">{signIn.notice}</p>
   </logic>
-  <button type="button" class="gate-button gate-button-main" on:click="signIn.signOut()">Sign out</button>
+  <button type="button" class="gate-button gate-button-main" on:click="signIn.signOut()">Leave admin view</button>
   <p class="gate-other"><a class="gate-link" href="/">Back to the drives</a></p>
 </logic>
 <logic else>
   <logic :if="signIn.canSignIn">
-    <p class="gate-note">For the person who runs this server. Use the name and password of the account that runs Wharf on this computer. You then manage Wharf and can open the drives of this computer, for reading only.</p>
+    <p class="gate-note">The admin view is for the person who runs this server. Use the name and password of the account that runs Wharf on this computer. You then manage Wharf and can open the drives of this computer, for reading only.</p>
     <form class="gate-form" on:submit.prevent="signIn.enter()">
       <label class="gate-field"><span>Name of the account</span>
         <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required :value="signIn.form.name" on:input="signIn.typeField('name')" />
@@ -29,5 +29,5 @@
   <logic else>
     <p class="gate-note">This server cannot check the login of its computer, for example because it runs in a container.</p>
   </logic>
-  <p class="gate-other">Everyone else comes in through the VPN and needs no password here.</p>
+  <p class="gate-other">Everyone else comes in through the VPN and needs no password here. <a class="gate-link" href="/">Back to the drives</a></p>
 </logic>

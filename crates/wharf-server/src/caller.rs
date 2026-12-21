@@ -57,8 +57,14 @@ impl Caller {
     ) -> Visitor {
         Self::note_visit(state, headers, extensions);
         match Self::signed_in_here(state, headers) {
-            true => Visitor::Machine,
+            true => Self::machine(state.catalog(), headers, extensions),
             false => Self::from_network(state, headers, extensions).await,
+        }
+    }
+
+    fn machine(catalog: &DriveCatalog, headers: &HeaderMap, extensions: &Extensions) -> Visitor {
+        Visitor::Machine {
+            name: Self::network_name(catalog, headers, extensions),
         }
     }
 

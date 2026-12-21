@@ -226,7 +226,12 @@ signs everyone out. In a container (`WHARF_IN_CONTAINER`) the login is off.
 A computer login sees the computer's own disks (`MachineDrives`, from
 `VolumeList::read_machine`) as places `computer-<key>`; `Places` gives them
 only to a `Visitor::Machine` and refuses every change with
-`BrowseError::MachineReadOnly`.
+`BrowseError::MachineReadOnly`. The admin view (W37) is a computer login made
+from a person's own browser: `Visitor::Machine` keeps the name that the VPN
+header gives (`Caller::machine`), so `Places` still finds that person's
+vault. The page shows **Admin View** (`AdminViewService.canOpen`: the login is
+possible and the visitor is not an admin) and **Leave admin view** (a named
+computer login), which deletes the session.
 
 A proxy in front of Wharf can name the person (`people_from`, `PeopleSource`,
 W24). The name comes from one header, only from a listed proxy address, and

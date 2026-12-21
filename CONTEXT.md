@@ -36,6 +36,9 @@
   account that runs Wharf on its computer. The computer checks the password.
   It makes an admin who can also read the **computer drives**. Off in a
   container.
+- **Admin view**: what a person gets after the computer login. The button
+  **Admin View** opens the sign-in page; the person stays named, so they keep
+  their **My files**. **Leave admin view** signs out.
 - **Computer drive**: a disk inside the server or plugged into it, shown under
   **This computer** to the computer login only, and only for reading.
 - **Open drive** (**open for people**): a shared drive that people find in their

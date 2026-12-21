@@ -22,6 +22,7 @@
 .finder-cmd-divider { width: 1px; height: 1.5rem; margin: 0 0.25rem; background: var(--w-border); }
 .finder-spacer { flex: 1; }
 .finder-account { text-decoration: none; }
+.finder-admin-notice { color: var(--w-error); font-size: 0.875rem; }
 .finder-badge { min-width: 1.1rem; padding: 0 0.3rem; border-radius: 999px; background: var(--w-primary); color: var(--w-on-primary); font-size: 0.6875rem; line-height: 1.1rem; }
 .finder-menu-wrap { position: relative; }
 .finder-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; display: flex; flex-direction: column; box-sizing: border-box; min-width: 13rem; max-width: calc(100vw - 2rem); padding: 0.25rem; border: 1px solid var(--w-border); border-radius: 10px; background: var(--w-surface); box-shadow: 0 10px 30px rgb(0 0 0 / 30%); }

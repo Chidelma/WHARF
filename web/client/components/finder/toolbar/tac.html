@@ -20,6 +20,15 @@
       <span class="finder-hidden">Search</span>
       <input type="search" :placeholder="browse.isBucket ? 'Search works on drives only' : (browse.driveId === '' ? 'Search' : 'Search ' + browse.driveName)" :value="search.text" :disabled="browse.driveId === '' || browse.isBucket" on:input="search.typed()" on:keydown.escape="search.clear()" />
     </label>
+    <logic :if="adminView.canOpen">
+      <a class="finder-cmd finder-account" href="/signin" aria-label="Admin View"><w-svg-icon path="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5zm0 2.2 6 2.2V11c0 4-2.6 7.8-6 8.9-3.4-1.1-6-4.9-6-8.9V6.4z"></w-svg-icon><span class="finder-cmd-label">Admin View</span></a>
+    </logic>
+    <logic :if="adminView.canLeave">
+      <button type="button" class="finder-cmd" aria-label="Leave admin view" on:click="adminView.leave()"><w-svg-icon path="M10 17l1.4-1.4L8.8 13H20v-2H8.8l2.6-2.6L10 7l-5 5zM4 3h8v2H4v14h8v2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></w-svg-icon><span class="finder-cmd-label">Leave admin view</span></button>
+    </logic>
+    <logic :if="adminView.notice !== ''">
+      <span class="finder-admin-notice" role="alert">{adminView.notice}</span>
+    </logic>
     <logic :if="drive.visitor === 'admin'">
       <a class="finder-cmd finder-account" href="/settings" aria-label="Settings"><w-svg-icon path="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3H9l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L4.6 11a7.5 7.5 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L9 21h6l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"></w-svg-icon></a>
     </logic>

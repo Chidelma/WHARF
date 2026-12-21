@@ -24,7 +24,7 @@ impl AccessRule {
         let open = !path.starts_with(Self::API) || Self::OPEN.contains(&path);
         match visitor {
             _ if open => Ok(()),
-            Visitor::Admin { .. } | Visitor::Machine => Ok(()),
+            Visitor::Admin { .. } | Visitor::Machine { .. } => Ok(()),
             Visitor::Person { .. } => Self::check_person(path),
             Visitor::Refused { .. } | Visitor::Nobody => Err(BrowseError::SignInNeeded),
         }
@@ -43,7 +43,7 @@ impl AccessRule {
         match visitor {
             Visitor::Refused { .. } | Visitor::Nobody => Self::page_for_nobody(page),
             Visitor::Person { .. } => Self::home_when(page == Self::SETTINGS),
-            Visitor::Admin { .. } | Visitor::Machine => None,
+            Visitor::Admin { .. } | Visitor::Machine { .. } => None,
         }
     }
 

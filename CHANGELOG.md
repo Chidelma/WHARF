@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Admin view
+
+- A person who comes in through the VPN can press **Admin View** at the top
+  right. It opens the computer login; after the sign-in they are an admin and
+  keep their own **My files**. **Leave admin view** makes them a person again.
+
 ### People and privacy
 
 - Admins no longer see the folder `Vaults` and cannot open it. The files of
