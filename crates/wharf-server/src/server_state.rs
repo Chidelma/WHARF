@@ -126,12 +126,15 @@ impl ServerState {
     }
 
     pub fn check_not_mirrored(&self, place: &str, message: &str) -> Result<(), BrowseError> {
+        Self::refuse_when(self.is_mirror_bucket(place)?, message)
+    }
+
+    pub fn is_mirror_bucket(&self, place: &str) -> Result<bool, BrowseError> {
         let bucket = self.buckets.connected(place)?;
-        let used = self
+        Ok(self
             .mirrors
             .get()
-            .is_some_and(|host| host.uses_bucket(&bucket.endpoint, &bucket.bucket));
-        Self::refuse_when(used, message)
+            .is_some_and(|host| host.uses_bucket(&bucket.endpoint, &bucket.bucket)))
     }
 
     fn refuse_when(used: bool, message: &str) -> Result<(), BrowseError> {

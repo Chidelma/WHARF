@@ -15,9 +15,9 @@ use wharf_core::RelativePath;
 use wharf_s3::{ByteStream, RemoteEntry, RemoteStore};
 
 use crate::{
-    BrowseError, BucketRequest, BucketView, ContentType, FileQuery, FolderView, ItemKind, ItemView,
-    LocalOnly, PeerAddress, PreviewHeaders, RemoteProblem, ServerState, SettingsView, TextReader,
-    TextView,
+    BrowseError, BucketPrivacy, BucketRequest, BucketView, ContentType, FileQuery, FolderView,
+    ItemKind, ItemView, LocalOnly, PeerAddress, PreviewHeaders, RemoteProblem, ServerState,
+    SettingsView, TextReader, TextView,
 };
 
 pub struct BucketRoutes;
@@ -78,15 +78,21 @@ impl BucketRoutes {
         path: &str,
     ) -> Result<Json<FolderView>, BrowseError> {
         Self::check_path(path)?;
+        let privacy = BucketPrivacy::of(state, place)?;
+        privacy.check(path)?;
         let store = state.buckets().store(place)?;
         let folder = store
             .browser()
             .folder(path, Self::MOST_ITEMS)
             .await
             .map_err(Self::remote)?;
+        let shown = folder
+            .entries
+            .into_iter()
+            .filter(|entry| privacy.shows(path, &entry.name));
         Ok(Json(FolderView {
             path: path.to_string(),
-            items: folder.entries.into_iter().map(Self::item_of).collect(),
+            items: shown.map(Self::item_of).collect(),
             truncated: folder.truncated,
             read_only: false,
             shares: BTreeMap::new(),
@@ -150,6 +156,7 @@ impl BucketRoutes {
     ) -> Result<RemoteStore, BrowseError> {
         Self::check_path(path)?;
         Self::check_filled(path)?;
+        BucketPrivacy::of(state, place)?.check(path)?;
         let store = state.buckets().store(place)?;
         Self::size(&store, path).await?;
         Ok(store)

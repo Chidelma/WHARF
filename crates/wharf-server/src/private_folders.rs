@@ -22,13 +22,18 @@ impl PrivateFolders {
 
     pub fn covers(&self, root: &Path, path: &str) -> bool {
         let wanted = root.join(path);
-        self.holds(&wanted) || self.holds(&Self::real_part(&wanted))
+        let real = Self::real_part(&wanted);
+        self.holds_either(&wanted, &real)
     }
 
     pub fn hides(&self, entry: &Path) -> bool {
         self.folders
             .iter()
             .any(|folder| Self::same_names(entry, folder))
+    }
+
+    fn holds_either(&self, wanted: &Path, real: &Path) -> bool {
+        [wanted, real].into_iter().any(|path| self.holds(path))
     }
 
     fn holds(&self, path: &Path) -> bool {

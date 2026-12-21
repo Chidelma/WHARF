@@ -6,7 +6,8 @@
 
 - Admins no longer see the folder `Vaults` and cannot open it. The files of
   people stay out of **All files**, **This computer**, search, zip downloads
-  and bucket copies. Only the mirror of a drive still copies them, as a backup.
+  and bucket copies. The mirror of a drive still copies them, as a backup,
+  and Wharf hides them in the mirror bucket too.
 
 ### Apps and security groups
 

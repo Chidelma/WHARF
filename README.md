@@ -176,8 +176,10 @@ gets the same files on every device.
 - The folder `Vaults` is private to the people. Admins do not see it in
   **All files** or on **This computer**, and cannot open, search, download,
   change or copy anything in it, also not by typing its path. A zip, a search
-  or a bucket copy of the whole drive leaves it out. Only the mirror of a drive
-  (see **Mirrors in the web page**) still copies it, so that a lost drive can come back whole.
+  or a bucket copy of the whole drive leaves it out. The mirror of a drive
+  (see **Mirrors in the web page**) still copies it, so that a lost drive can
+  come back whole, but Wharf hides `Vaults` in the mirror bucket too. Whoever
+  has the keys of that bucket can still read it with other S3 tools.
 - When you remove a person, their folders in `Vaults` stay. The next visit
   through the VPN adds them again: to keep a person out, remove them from the
   VPN or the sign-in service.

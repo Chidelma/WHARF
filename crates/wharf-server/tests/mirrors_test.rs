@@ -413,3 +413,68 @@ async fn mirrors_that_are_still_opening_say_so() {
     let body = response.into_body().collect().await.unwrap().to_bytes();
     assert!(String::from_utf8_lossy(&body).contains("not ready yet"));
 }
+
+async fn mirrored_with_a_vault(fixture: &Fixture) -> (String, String) {
+    let vault = fixture.drive.path().join("Vaults").join("ada");
+    fs::create_dir_all(&vault).unwrap();
+    fs::write(vault.join("secret.txt"), "private").unwrap();
+    let mirrored = fixture.mirrored().await;
+    fixture.settled(3).await;
+    mirrored
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mirror_bucket_hides_the_vaults_folder() {
+    let fixture = Fixture::new().await;
+    let (bucket, _) = mirrored_with_a_vault(&fixture).await;
+    assert_eq!(
+        fixture.names_in(&bucket, "").await,
+        vec!["Photos", "notes.txt"]
+    );
+    let folder = format!("/api/drives/{bucket}/items?path=vaults/ada");
+    assert_eq!(
+        fixture.send("GET", &folder, Value::Null).await.status,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_in_the_vaults_of_a_mirror_cannot_be_read() {
+    let fixture = Fixture::new().await;
+    let (bucket, _) = mirrored_with_a_vault(&fixture).await;
+    let file = format!("/api/drives/{bucket}/file?path=Vaults/ada/secret.txt");
+    let text = format!("/api/drives/{bucket}/text?path=Vaults/ada/secret.txt");
+    let answer = fixture.send("GET", &file, Value::Null).await;
+    assert_eq!(answer.status, StatusCode::NOT_FOUND);
+    assert!(!String::from_utf8_lossy(&answer.body).contains("private"));
+    assert_eq!(
+        fixture.send("GET", &text, Value::Null).await.status,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_vaults_of_a_mirror_cannot_be_copied_to_a_drive() {
+    let fixture = Fixture::new().await;
+    let (bucket, _) = mirrored_with_a_vault(&fixture).await;
+    let body = json!({"from": bucket, "paths": ["Vaults/ada/secret.txt"], "to": fixture.drive_id(), "folder": "Photos"});
+    let answer = fixture.send("POST", "/api/copy", body).await;
+    assert_eq!(answer.status, StatusCode::NOT_FOUND);
+    assert!(!fixture.drive.path().join("Photos/secret.txt").exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_mirror_still_backs_up_the_vaults() {
+    let fixture = Fixture::new().await;
+    let (bucket, id) = mirrored_with_a_vault(&fixture).await;
+    let removed = fixture
+        .send("DELETE", &format!("/api/mirrors/{id}"), Value::Null)
+        .await;
+    assert_eq!(removed.status, StatusCode::OK);
+    assert!(
+        fixture
+            .names_in(&bucket, "")
+            .await
+            .contains(&String::from("Vaults"))
+    );
+}

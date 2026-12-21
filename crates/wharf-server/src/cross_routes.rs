@@ -9,8 +9,8 @@ use wharf_accounts::ShareLevel;
 use wharf_files::{DriveRoot, FileError};
 
 use crate::{
-    ArchivePlace, BrowseError, BucketDownload, BucketUpload, CrossDirection, CrossNames,
-    CrossRequest, CrossStep, JobView, Places, ServerState, ShareKeeper, Visitor,
+    ArchivePlace, BrowseError, BucketDownload, BucketPrivacy, BucketUpload, CrossDirection,
+    CrossNames, CrossRequest, CrossStep, JobView, Places, ServerState, ShareKeeper, Visitor,
 };
 
 pub struct CrossRoutes;
@@ -77,6 +77,17 @@ impl CrossRoutes {
         })
     }
 
+    fn check_mirror_sources(
+        state: &ServerState,
+        request: &CrossRequest,
+    ) -> Result<(), BrowseError> {
+        let privacy = BucketPrivacy::of(state, &request.from)?;
+        request
+            .paths
+            .iter()
+            .try_for_each(|path| privacy.check(path))
+    }
+
     fn check_on_disk(root: &Path, paths: &[String]) -> Result<(), BrowseError> {
         let places = paths
             .iter()
@@ -96,6 +107,7 @@ impl CrossRoutes {
         let places = Places::new(state.catalog(), visitor);
         let folder = places.whole(&request.to, ShareLevel::Edit)?;
         Self::check_targets(&places, &request)?;
+        Self::check_mirror_sources(&state, &request)?;
         let root = DriveRoot::open(&folder)?;
         let keeper = state.catalog().share_keeper();
         let store = state.buckets().store(&request.from)?;

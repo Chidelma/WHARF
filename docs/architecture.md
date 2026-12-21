@@ -243,7 +243,9 @@ its own. For the admin places (a drive and **This computer**), `Places` also
 refuses any path in a `Vaults` folder of a drive open for people (W36,
 `PrivateFolders`, matched without case and also through links), and puts the
 same folders in the `Spot`, so the folder listing, search and zip leave them
-out. The bucket copy checks each path with `Places::check_open`. Shares are in `shares.json`, per drive and owner. `ShareKeeper` ends
+out. The bucket copy checks each path with `Places::check_open`. A mirror still
+copies the vaults; `BucketPrivacy` hides the top folder `Vaults` of a bucket
+that a mirror uses, in the bucket listing, file, text and copy routes. Shares are in `shares.json`, per drive and owner. `ShareKeeper` ends
 the share of a path before a job puts another item there, and moves it along
 with a rename or a move. It works on every drive that Wharf knows, also while
 the drive is closed for people. When two names may be

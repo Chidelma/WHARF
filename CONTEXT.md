@@ -103,7 +103,8 @@
 - A person never reads, changes or learns the name of anything outside their
   vaults and the shares they were given. What has no rule is refused.
 - An admin never sees, reads or changes anything in a `Vaults` folder, through
-  **All files** or **This computer**. Only a mirror copies it, as a backup.
+  **All files** or **This computer**, or in the bucket of a mirror. A mirror
+  still copies it, as a backup.
 - A share ends before the item at its path is replaced or deleted, so another
   item that gets the same name is never shared by accident.
 - The name header is believed only from an address in `proxies`, and a request
