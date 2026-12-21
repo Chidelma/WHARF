@@ -68,7 +68,10 @@ impl WebApp {
                 put(UploadRoutes::send).layer(DefaultBodyLimit::disable()),
             )
             .route("/api/drives/{id}/uploads/check", post(UploadRoutes::check))
-            .route("/api/drives/{id}/zip", get(ZipRoutes::folder))
+            .route(
+                "/api/drives/{id}/zip",
+                get(ZipRoutes::folder).post(ZipRoutes::many),
+            )
             .route("/api/drives/{id}/search", get(SearchRoutes::search))
             .route(
                 "/api/buckets",

@@ -17,6 +17,21 @@
 - **Rename** works only when one item is chosen.
 - In a narrow window the details list shows only the name and size.
 
+### Download many items as one zip
+
+- When several items are chosen, **Download as zip** in the details pane and
+  in the right-click menu downloads them all in one zip file, named after the
+  folder they are in. Folders come with everything inside them.
+- Items inside an archive or a bucket still download one at a time.
+- The server takes the chosen names in a form post
+  (`POST /api/drives/{id}/zip` with `path` and `names`), so a large choice
+  (up to 10,000 names) fits. It checks every name like any other request:
+  no `..`, no links out of the drive, no vaults the visitor may not open.
+- A form post from Wharf's own page is accepted when the browser hides its
+  address (`Origin: null`, because Wharf sends no referrer) only when the
+  browser also says the request comes from the same site
+  (`Sec-Fetch-Site: same-origin`).
+
 ## [26.12.04.02] - 2026-12-21
 
 Admin view for people, private vaults that admins cannot open, and app keys

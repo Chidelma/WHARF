@@ -44,14 +44,15 @@ fn empty_host_is_refused() {
 
 #[test]
 fn missing_origin_is_allowed() {
-    assert!(OriginRule::allows(None, "localhost:8080"));
+    assert!(OriginRule::allows(None, "localhost:8080", None));
 }
 
 #[test]
 fn same_origin_is_allowed() {
     assert!(OriginRule::allows(
         Some("http://localhost:8080"),
-        "localhost:8080"
+        "localhost:8080",
+        None
     ));
 }
 
@@ -59,7 +60,8 @@ fn same_origin_is_allowed() {
 fn other_origin_is_refused() {
     assert!(!OriginRule::allows(
         Some("http://attacker.example"),
-        "localhost:8080"
+        "localhost:8080",
+        None
     ));
 }
 
@@ -67,11 +69,48 @@ fn other_origin_is_refused() {
 fn other_port_is_refused() {
     assert!(!OriginRule::allows(
         Some("http://localhost:3000"),
-        "localhost:8080"
+        "localhost:8080",
+        None
     ));
 }
 
 #[test]
 fn null_origin_is_refused() {
-    assert!(!OriginRule::allows(Some("null"), "localhost:8080"));
+    assert!(!OriginRule::allows(Some("null"), "localhost:8080", None));
+}
+
+#[test]
+fn a_hidden_origin_from_the_same_site_is_allowed() {
+    assert!(OriginRule::allows(
+        Some("null"),
+        "localhost:8080",
+        Some("same-origin")
+    ));
+}
+
+#[test]
+fn a_hidden_origin_from_another_site_is_refused() {
+    assert!(!OriginRule::allows(
+        Some("null"),
+        "localhost:8080",
+        Some("cross-site")
+    ));
+}
+
+#[test]
+fn a_hidden_origin_from_a_sister_site_is_refused() {
+    assert!(!OriginRule::allows(
+        Some("null"),
+        "localhost:8080",
+        Some("same-site")
+    ));
+}
+
+#[test]
+fn another_origin_stays_refused_whatever_the_browser_says() {
+    assert!(!OriginRule::allows(
+        Some("http://attacker.example"),
+        "localhost:8080",
+        Some("same-origin")
+    ));
 }

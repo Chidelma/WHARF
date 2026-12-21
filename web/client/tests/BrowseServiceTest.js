@@ -802,4 +802,34 @@ export default class BrowseServiceTest {
     browse.selectAll(BrowseServiceTest.pageFor(focused))
     Assert.equals('.finder-browser [aria-selected="true"]', focused.join())
   }
+
+  async testManyChosenItemsSendTheirNames() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.select(null, 'a.jpg')
+    browse.select({ metaKey: true }, 'c.mov')
+    Assert.equals('a.jpg/c.mov /api/drives/a1/zip true', `${browse.chosenNamesText} ${browse.zipManyAddress} ${browse.canZipMany}`)
+  }
+
+  async testOneChosenItemUsesItsOwnDownload() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.select(null, 'a.jpg')
+    Assert.equals(false, browse.canZipMany)
+  }
+
+  async testItemsInAnArchiveCannotComeInOneZip() {
+    const archive = { ...BrowseServiceTest.FILES, read_only: true, archive: true }
+    const browse = await this.openedWith(archive)
+    browse.selectAll(null)
+    Assert.equals(false, browse.canZipMany)
+  }
+
+  async testItemsInABucketCannotComeInOneZip() {
+    this.serverClient = { getItems: async () => BrowseServiceTest.FILES }
+    this.folderClient = {}
+    this.applicationEventPublisher = { publishEvent: () => true }
+    const browse = this.construct(BrowseService)
+    await browse.openDrive(null, 'bucket-x1', 'Backup', false)
+    browse.selectAll(null)
+    Assert.equals(false, browse.canZipMany)
+  }
 }

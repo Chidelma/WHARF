@@ -145,6 +145,20 @@ async fn a_zip_file_lists_like_a_read_only_folder() {
 }
 
 #[tokio::test]
+async fn a_zip_file_is_marked_as_an_archive() {
+    let drive = drive();
+    let view = get(&drive, "items", "Docs/files.zip").await.json();
+    assert_eq!(view["archive"], true);
+}
+
+#[tokio::test]
+async fn a_plain_folder_is_not_marked_as_an_archive() {
+    let drive = drive();
+    let view = get(&drive, "items", "Docs").await.json();
+    assert_eq!(view["archive"], false);
+}
+
+#[tokio::test]
 async fn a_folder_inside_a_zip_file_lists() {
     let drive = drive();
     let view = get(&drive, "items", "Docs/files.zip/2024/trip")

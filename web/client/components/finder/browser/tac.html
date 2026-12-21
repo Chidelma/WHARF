@@ -212,8 +212,15 @@
     <div class="finder-context" role="menu" :aria-label="popup.onItem ? 'Actions for ' + popup.itemName : 'Actions for this folder'" :style="popup.place" on:click="popup.close()" on:click.outside="popup.close()" on:contextmenu.prevent.stop="popup.close()" on:keydown.escape="popup.dismiss()" on:keydown.down.prevent="popup.next()" on:keydown.up.prevent="popup.previous()" on:window:resize="popup.close()" on:window:blur="popup.close()" on:window:scroll="popup.close()">
       <button type="button" class="finder-context-item" role="menuitem" :disabled="!popup.onItem" on:click="browse.openItem(popup.itemName, popup.opens)">Open</button>
       <button type="button" class="finder-context-item" role="menuitem" :disabled="popup.onItem && !popup.opens" on:click="tab.openFolder(browse.driveId, browse.driveName, popup.onItem ? popup.itemPath : browse.path)">Open in new tab</button>
-      <logic :if="popup.onItem">
+      <logic :if="popup.onItem && !browse.manySelected">
         <a class="finder-context-item" role="menuitem" :href="popup.downloadUrl" download>{popup.onFolderItem ? 'Download as zip' : 'Download'}</a>
+      </logic>
+      <logic :if="popup.onItem && browse.manySelected">
+        <form class="finder-context-form" role="none" method="post" :action="browse.zipManyAddress" target="finder-download">
+          <input type="hidden" name="path" :value="browse.path" />
+          <input type="hidden" name="names" :value="browse.chosenNamesText" />
+          <button type="submit" class="finder-context-item" role="menuitem" :disabled="!browse.canZipMany">Download as zip</button>
+        </form>
       </logic>
       <logic :if="!popup.onItem && !browse.isBucket">
         <a class="finder-context-item" role="menuitem" :href="browse.zipUrl" download>Download this folder as zip</a>
@@ -242,3 +249,4 @@
     </div>
   </logic>
 </section>
+<iframe name="finder-download" class="finder-download" title="Downloads" tabindex="-1" aria-hidden="true" hidden="hidden"></iframe>

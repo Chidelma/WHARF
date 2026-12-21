@@ -36,6 +36,7 @@ impl FolderReader {
             items,
             truncated,
             read_only: false,
+            archive: false,
             shares: BTreeMap::new(),
         })
     }

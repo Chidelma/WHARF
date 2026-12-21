@@ -39,6 +39,7 @@ mod caller;
 mod canonical_request;
 mod channel_writer;
 mod checked_body;
+mod chosen_names;
 mod chunk_body;
 mod chunk_check;
 mod chunk_signature;
@@ -244,6 +245,8 @@ mod web_app;
 #[cfg(windows)]
 mod windows_login;
 mod zip_folder;
+mod zip_form;
+mod zip_item;
 mod zip_routes;
 mod zip_time;
 
@@ -288,6 +291,7 @@ pub use caller::Caller;
 pub use canonical_request::CanonicalRequest;
 pub use channel_writer::ChannelWriter;
 pub use checked_body::CheckedBody;
+pub use chosen_names::ChosenNames;
 pub use chunk_body::ChunkBody;
 pub use chunk_check::ChunkCheck;
 pub use chunk_signature::ChunkSignature;
@@ -493,5 +497,7 @@ pub use web_app::WebApp;
 #[cfg(windows)]
 pub use windows_login::WindowsLogin;
 pub use zip_folder::ZipFolder;
+pub use zip_form::ZipForm;
+pub use zip_item::ZipItem;
 pub use zip_routes::ZipRoutes;
 pub use zip_time::ZipTime;
