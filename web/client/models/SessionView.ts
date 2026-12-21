@@ -1,7 +1,7 @@
 export interface SessionView {
   name: string
   admin: boolean
-  vaults_ready: boolean
-  network: boolean
+  machine: boolean
+  can_sign_in: boolean
   problem: string
 }

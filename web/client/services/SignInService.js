@@ -4,8 +4,6 @@ import { ReplyUtils } from '/shared/utils/ReplyUtils.js'
 @Service
 export default class SignInService {
   static _HOME = '/'
-  static _CLOSED = 'New accounts cannot be made yet. Ask the person who runs this server'
-  static _DIFFERENT = 'The two passwords are not the same.'
 
   /** @type {SessionClient} */
   @Needs
@@ -13,69 +11,44 @@ export default class SignInService {
   /** @type {DocumentTitle} */
   @Needs
   documentTitle
-  joining = false
-  vaultsReady = false
-  admin = false
-  closed = ''
+  canSignIn = false
+  signedIn = false
   busy = false
   notice = ''
-  /** @type {SignInForm} */
+  /** @type {SignInRequest} */
   form = SignInService._emptyForm()
 
   @OnStart
   async initialize() {
-    this.documentTitle.set("Sign in - Sluice")
+    this.documentTitle.set("Computer login - Sluice")
     const session = await this.sessionClient.getSession()
-    this.vaultsReady = this._readyOf(session)
-    this.closed = this._problemOf(session)
-    this.admin = this._adminOf(session)
+    this.canSignIn = this._canSignInOf(session)
+    this.signedIn = this._signedInOf(session)
   }
 
   /**
    * @param {Event} event
-   * @param {keyof SignInForm} field
+   * @param {keyof SignInRequest} field
    */
   typeField(event, field) {
     const input = /** @type {HTMLInputElement} */ (event.target)
     this.form = { ...this.form, [field]: input.value }
   }
 
-  /**
-   * @param {Event | null} event
-   * @param {boolean} joining
-   */
-  choose(event, joining) {
-    this.joining = joining
-    this.notice = ''
-    this.form = { ...SignInService._emptyForm(), name: this.form.name }
-  }
-
   /** @param {Event | null} event */
   async enter(event) {
-    await this._send((body) => this.sessionClient.signIn(body))
+    this.busy = true
+    const reply = await ReplyUtils.of(() => this.sessionClient.signIn(this.form))
+    this.notice = reply.message
+    this.busy = false
+    this.form = { ...this.form, password: '' }
+    this._openWhen(reply.ok)
   }
 
   /** @param {Event | null} event */
-  async join(event) {
-    this.notice = this._mistake()
-    await this._joinWhenRight()
-  }
-
-  async _joinWhenRight() {
-    if (this.notice === '') await this._send((body) => this.sessionClient.join(body))
-  }
-
-  /** @returns {string} */
-  _mistake() {
-    return this.form.password === this.form.again ? '' : SignInService._DIFFERENT
-  }
-
-  /** @param {(body: SignInRequest) => Promise<void>} work */
-  async _send(work) {
-    this.busy = true
-    const reply = await ReplyUtils.of(() => work({ name: this.form.name, password: this.form.password }))
+  async signOut(event) {
+    const reply = await ReplyUtils.of(() => this.sessionClient.signOut())
     this.notice = reply.message
-    this.busy = false
     this._openWhen(reply.ok)
   }
 
@@ -88,28 +61,20 @@ export default class SignInService {
    * @param {SessionView | void} session
    * @returns {boolean}
    */
-  _readyOf(session) {
-    return session?.vaults_ready === true
+  _canSignInOf(session) {
+    return session?.can_sign_in === true
   }
 
   /**
    * @param {SessionView | void} session
    * @returns {boolean}
    */
-  _adminOf(session) {
-    return session?.admin === true
+  _signedInOf(session) {
+    return session?.machine === true
   }
 
-  /**
-   * @param {SessionView | void} session
-   * @returns {string}
-   */
-  _problemOf(session) {
-    return ReplyUtils.sentence(session?.problem || SignInService._CLOSED)
-  }
-
-  /** @returns {SignInForm} */
+  /** @returns {SignInRequest} */
   static _emptyForm() {
-    return { name: '', password: '', again: '' }
+    return { name: '', password: '' }
   }
 }

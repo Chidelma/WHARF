@@ -7,9 +7,9 @@ use sluice_accounts::{AccountError, AccountStore, AddressRange, ShareStore};
 use sluice_volumes::Volume;
 
 use crate::{
-    BrowseError, ConfigFile, DriveAccess, DriveKey, DriveView, NetworkFolders, PeopleBoard,
-    PeopleLimits, PeopleSetup, PeopleSource, ServerConfig, ShareKeeper, SharedDrive, VaultFolder,
-    Visitor,
+    BrowseError, ConfigFile, DriveAccess, DriveKey, DriveView, MachineDrives, NetworkFolders,
+    PeopleBoard, PeopleLimits, PeopleSetup, PeopleSource, ServerConfig, ShareKeeper, SharedDrive,
+    VaultFolder, Visitor,
 };
 
 pub struct DriveCatalog {
@@ -20,6 +20,7 @@ pub struct DriveCatalog {
     people: Arc<PeopleBoard>,
     setup: RwLock<PeopleSetup>,
     people_from: RwLock<Option<PeopleSource>>,
+    machine: MachineDrives,
 }
 
 impl DriveCatalog {
@@ -37,7 +38,16 @@ impl DriveCatalog {
             admin_from: config.admin_from,
             config: None,
             people_from: RwLock::new(config.people_from),
+            machine: MachineDrives::default(),
         }
+    }
+
+    pub fn with_machine(self, machine: MachineDrives) -> Self {
+        Self { machine, ..self }
+    }
+
+    pub fn machine(&self) -> &MachineDrives {
+        &self.machine
     }
 
     pub fn with_file(self, path: PathBuf) -> Self {
@@ -75,21 +85,6 @@ impl DriveCatalog {
         Ok(())
     }
 
-    pub fn check_joining(&self) -> Result<(), BrowseError> {
-        match self.people_from() {
-            Some(_) => Err(BrowseError::JoinThroughNetwork),
-            None => Ok(()),
-        }
-    }
-
-    pub fn join(&self, name: &str, password: &str) -> Result<String, BrowseError> {
-        self.check_joining()?;
-        let drives = self.setup().drives;
-        self.check_all_connected(&drives)?;
-        self.people
-            .join(name, password, &drives, &self.known_drives())
-    }
-
     pub fn network_visitor(&self, name: &str) -> Result<Visitor, BrowseError> {
         let drives: Vec<PathBuf> = self
             .people_drives()
@@ -98,18 +93,6 @@ impl DriveCatalog {
             .collect();
         Self::check_any(&drives)?;
         self.people.network_visitor(name, &drives)
-    }
-
-    pub fn can_join(&self) -> bool {
-        self.check_joining().is_ok() && !self.people_drives().is_empty()
-    }
-
-    fn check_all_connected(&self, drives: &[PathBuf]) -> Result<(), BrowseError> {
-        Self::check_any(drives)?;
-        drives
-            .iter()
-            .try_for_each(|drive| self.folders.check(drive))
-            .map_err(|_| BrowseError::DriveAway)
     }
 
     fn check_any(drives: &[PathBuf]) -> Result<(), BrowseError> {
@@ -240,11 +223,6 @@ impl DriveCatalog {
 
     pub fn may_change_settings(&self, address: IpAddr) -> bool {
         let address = address.to_canonical();
-        let first_visit = address.is_loopback() && !self.people.has_admin();
-        [first_visit, self.listed_admin(address)].contains(&true)
-    }
-
-    fn listed_admin(&self, address: IpAddr) -> bool {
         self.admin_from
             .iter()
             .any(|network| network.contains(address))
@@ -331,6 +309,7 @@ impl DriveCatalog {
             name: volume.name,
             vault: false,
             place: None,
+            machine: false,
         }
     }
 

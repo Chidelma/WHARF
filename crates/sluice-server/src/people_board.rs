@@ -22,22 +22,6 @@ impl PeopleBoard {
         &self.shares
     }
 
-    pub fn join(
-        &self,
-        name: &str,
-        password: &str,
-        drives: &[PathBuf],
-        known: &[PathBuf],
-    ) -> Result<String, BrowseError> {
-        self.accounts
-            .create(name, password, &|name| {
-                VaultFolder::check_unused(known, name)?;
-                VaultFolder::make_new(drives, name)
-            })
-            .inspect_err(|error| Self::undo(error, drives, name))
-            .map_err(BrowseError::from)
-    }
-
     pub fn network_visitor(&self, name: &str, drives: &[PathBuf]) -> Result<Visitor, BrowseError> {
         let person = self.accounts.from_network(name, &|name| {
             drives
@@ -45,20 +29,6 @@ impl PeopleBoard {
                 .try_for_each(|drive| VaultFolder::open(drive, name))
         })?;
         Ok(Self::visitor_of(person.name, person.admin))
-    }
-
-    pub fn has_admin(&self) -> bool {
-        self.accounts.people().iter().any(|person| person.admin)
-    }
-
-    pub fn is_from_network(&self, name: &str) -> bool {
-        self.person(&VaultKey::of(name))
-            .is_some_and(|person| person.network)
-    }
-
-    pub fn visitor(&self, token: &str) -> Option<Visitor> {
-        let person = self.accounts.signed_in(token)?;
-        Some(Self::visitor_of(person.name, person.admin))
     }
 
     pub fn full_name(&self, name: &str) -> Option<String> {
@@ -76,11 +46,6 @@ impl PeopleBoard {
     pub fn set_admin(&self, id: &str, admin: bool) -> Result<(), BrowseError> {
         let name = self.name_of(id)?;
         Ok(self.accounts.set_admin(&name, admin)?)
-    }
-
-    pub fn set_password(&self, id: &str, password: &str) -> Result<(), BrowseError> {
-        let name = self.name_of(id)?;
-        Ok(self.accounts.set_password(&name, password)?)
     }
 
     pub fn remove(&self, id: &str) -> Result<(), BrowseError> {
@@ -106,7 +71,6 @@ impl PeopleBoard {
             id: VaultKey::of(&person.name),
             name: person.name,
             admin: person.admin,
-            network: person.network,
         }
     }
 
@@ -117,12 +81,6 @@ impl PeopleBoard {
                 vault: VaultKey::of(&name),
                 name,
             },
-        }
-    }
-
-    fn undo(error: &AccountError, drives: &[PathBuf], name: &str) {
-        if matches!(error, AccountError::NotSaved(_)) {
-            VaultFolder::take_back(drives, name.trim());
         }
     }
 }

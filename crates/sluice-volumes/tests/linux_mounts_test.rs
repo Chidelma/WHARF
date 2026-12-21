@@ -49,3 +49,18 @@ fn every_network_share_is_kept() {
     let text = "nas:/a /mnt/a nfs4 rw 0 0\n/dev/sda2 / ext4 rw 0 0\n//nas/b /mnt/b cifs rw 0 0";
     assert_eq!(LinuxMounts::parse(text).len(), 2);
 }
+
+#[test]
+fn the_disks_of_the_computer_are_found_for_the_machine_sign_in() {
+    let text = "/dev/sda2 / ext4 rw 0 0\n/dev/sdb1 /media/sam/Photos exfat rw 0 0\nnas:/haven /mnt/haven nfs4 rw 0 0";
+    let entries = LinuxMounts::parse_machine(text);
+    let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+    assert_eq!(names, ["Computer", "Photos"]);
+    assert_eq!(entries[0].path, Path::new("/"));
+}
+
+#[test]
+fn boot_and_system_folders_are_not_disks_of_the_computer() {
+    let text = "/dev/sda1 /boot/efi vfat rw 0 0\n/dev/loop3 /snap/core/1 squashfs ro 0 0\n/dev/sda2 /var/lib/docker ext4 rw 0 0\nproc /proc proc rw 0 0";
+    assert!(LinuxMounts::parse_machine(text).is_empty());
+}

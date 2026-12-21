@@ -1,7 +1,7 @@
 # Sluice
 
 Sluice is cloud storage for your own network. People open its address in the
-web browser, sign in, and store their files. They do not connect to a network
+web browser through your VPN, and store their files. They do not connect to a network
 drive and have nothing to set up. Behind the page, the files are on your own
 network drives (NFS or SMB shares, such as a NAS) and in S3 buckets. Sluice
 finds the network drives of its server, gives your apps their own folders
@@ -15,8 +15,8 @@ People choose a network drive from a list. On each drive they see two places:
 **My files**, a folder that is only theirs, and **Shared**, the files and
 folders that other people share with them or with everyone. The person who runs
 the server chooses which drives are in the list, and how much room each person
-gets. People sign in with a name and a password, or your VPN or sign-in
-service tells Sluice who they are. Run Sluice behind your VPN or on your
+gets. Your VPN or sign-in service tells Sluice who people are, so there are no
+Sluice accounts and no passwords. Run Sluice behind your VPN or on your
 private network.
 
 A sluice is a controlled channel between two bodies of water. Sluice is a
@@ -133,12 +133,11 @@ the container:
 - `admin_from` lists the addresses or networks (such as `192.168.1.0/24`)
   whose browsers may change settings: share drives, connect and disconnect
   buckets, and start, pause, stop or restore mirrors. They see every shared
-  drive without signing in. Everyone else
-  signs in and sees only My files and Shared. The server itself is an admin
-  too, but only until there is an admin account: after that it must sign in, so
-  that an app on the server is not an admin. If every admin password is lost,
-  list `127.0.0.1` here and restart Sluice. Sluice does not start when
-  an entry is not an address or a network.
+  drive. Everyone else sees only My files and Shared. The server itself is
+  not an admin, so that an app on the server is not one. Tools on the server
+  use the key in `admin.key` (see **The command line**), and a person at the
+  server uses the **computer login**. Sluice does not start when an entry is
+  not an address or a network.
 - `people` lists the drives that are open for people, and the limits. Both can
   be set in **Settings** too. See **People and their files**.
 - `people_from` lets your VPN or sign-in service name the people. See
@@ -159,11 +158,11 @@ starts, so restarting the pod updates Sluice; put a version in place of
 
 ## People and their files
 
-A visitor who is not an admin gets a sign-in page. A new person chooses
-**Create an account**, then a name and a password. On every drive that is open
-for people they get **My files**, their own folder, and **Shared**. They see
-nothing else of the drive, no buckets and no mirrors. The same name and
-password open the same files on any device and on any network or VPN.
+People come in through your VPN or sign-in service (see **People from your
+network**). There are no Sluice accounts and no passwords. On every drive that
+is open for people they get **My files**, their own folder, and **Shared**.
+They see nothing else of the drive, no buckets and no mirrors. The same person
+gets the same files on every device.
 
 - To open a drive, go to **Settings** (the gear at the top right) and press
   **Open for people…** next to the drive. Sluice makes a folder `Vaults` at the
@@ -171,34 +170,42 @@ password open the same files on any device and on any network or VPN.
   files on the drive. People see **My files** and **Shared** at once. With more
   than one open drive, each drive is a heading in the sidebar with its own
   **My files** and **Shared**. **Close for people** hides the drive again and
-  deletes nothing. Until a drive is open, the sign-in page says that new
-  accounts cannot be made yet.
-- When you remove a person, their folders in `Vaults` stay. Move or delete those
-  folders on every drive, also on drives that are closed or not connected,
-  before somebody else uses the same name.
+  deletes nothing. Until a drive is open, people see a note that says so.
+- A drive is either for people or for apps, never both (see **Apps and
+  security groups**).
+- When you remove a person, their folders in `Vaults` stay. The next visit
+  through the VPN adds them again: to keep a person out, remove them from the
+  VPN or the sign-in service.
 - When a drive is not connected, it leaves the list, and Sluice writes nothing
   to another disk.
-- Anyone who can reach the page can make an account, so keep Sluice on your own
-  network or VPN, and set limits.
-- A name has 1 to 32 characters, and a password 8 to 128. Five wrong passwords for
-  one name from one address mean a wait of one minute.
-- A browser on the server itself, or at an address in `admin_from`, is an
-  admin without signing in, so Sluice does not know the name. Press **My
-  files** in the sidebar (or the round person button) and sign in or make an
-  account. You then have My files and Shared too, and still see all the drives. Signing in
-  there does not make the name an admin on other devices.
-- The round person button opens the account page, to change the password or
-  to sign out. A new password signs out every other device.
-- In **Settings** an admin can make a person an admin, give them a new
-  password, or remove them. A removed person cannot sign in, and their files
-  stay. An admin account works from any device and through a proxy.
-- Names, password hashes (Argon2id) and sign-ins are in `accounts.json` next
-  to `server.json`, readable only by the user that runs Sluice. Back it up
-  with `server.json`. Passwords and sign-in codes are never stored as text.
+- In **Settings** an admin can make a person an admin, or remove them. An admin
+  sees every drive from any device.
+- Names and who is an admin are in `accounts.json` next to `server.json`,
+  readable only by the user that runs Sluice. Back it up with `server.json`.
+  Files from older versions with passwords still open: their names now come in
+  through the VPN, and the passwords are no longer used.
 - The folders of the people are normal folders. Admins can open them, and so
   can anyone with access to the network drive. They are not encrypted.
-- Over plain `http://` a password can be read on the way. A VPN encrypts the
-  traffic; on an open network put Sluice behind `https://`.
+
+### The computer login
+
+The page `/signin` (the screen button at the top right) is for the person who
+runs the server. They sign in with the name and password of the account that
+runs Sluice on that computer. Only that one account works, and only while
+Sluice runs directly on the computer.
+
+- After the sign-in you are an admin, and the sidebar shows **This computer**:
+  the computer's own disks, such as the start disk and USB drives. You can
+  open, preview, download and copy from them, but not upload, rename, move or
+  delete there.
+- Sluice asks the computer to check the password (PAM on macOS and Linux, the
+  Windows logon on Windows) and never stores it. The sign-in lasts 12 hours,
+  or until you sign out or Sluice restarts.
+- Five wrong passwords from one address mean a wait of one minute.
+- In a container the computer login is off, because the container has no such
+  account.
+- Over plain `http://` the password can be read on the way. Use the computer
+  login through a VPN or over `https://`.
 
 ### Sharing
 
@@ -217,7 +224,7 @@ with your name and what they may do.
 - When two people share items with the same name, the second one shows a
   number, such as `plan 2.txt`.
 - Sharing ends when you choose **No access**, when the item is deleted or
-  replaced by another item, or when your account is removed. It goes along when
+  replaced by another item, or when you are removed. It goes along when
   you rename or move the item. Names that differ only in capital letters or in
   the way accents are written count as one name here, because many network
   drives treat them so.
@@ -242,12 +249,11 @@ An empty field means no limit. A person sees how full the drive is.
   security groups**).
 
 **Behind a proxy.** A request that comes through a proxy on the server, such
-as `tailscale serve`, nginx or a K3s ingress, is never taken for the server
-itself, because it can come from anyone. It gets the sign-in page. To manage
-Sluice through the proxy, sign in with an admin account. To make the first
-one, open Sluice directly on the server, at an address in `admin_from`, or
-through `kubectl port-forward`, and use **Settings**. From then on the server
-itself must sign in as well.
+as `tailscale serve`, nginx or a K3s ingress, is never taken for an address in
+`admin_from`, because it can come from anyone. To manage Sluice through the
+proxy, be a person that is an admin, or use the computer login. To make the
+first admin, use the computer login, open **Settings** from an address in
+`admin_from`, or run `sluice people admin <name>` on the server.
 
 ## People from your network
 
@@ -291,19 +297,17 @@ Add it to `server.json` and start Sluice again:
 - The proxy must keep the `Host` header and send `X-Forwarded-For`. Put the
   name that people type in the browser in `hosts`.
 - Let people reach Sluice only through the proxy. Someone who opens it
-  directly has no name, and sees the sign-in page with the reason.
+  directly has no name, and sees the computer login page.
 - A VPN that knows only devices, such as plain WireGuard or OpenVPN, cannot
   say who a person is. Put a sign-in service such as Authelia or authentik
   behind it. People then sign in there once per device.
 - Tailscale sends no name for a device with a tag, or for visits through
   Funnel.
-- With `people_from`, nobody can make an account on the page. Accounts with a
-  password that exist already keep working. If one has the same name as a
-  person from the network, Sluice does not join the two, and says so.
-- In **Settings** people from the network are in the same list. They can be
-  made admins. Removing one takes the account away, but the next visit makes
-  it again: to keep a person out, remove them from the network or the sign-in
-  service. Their files stay either way.
+- Without `people_from`, people cannot come in at all; only admins can.
+- In **Settings** people from the network can be made admins. Removing one
+  takes them off the list, but the next visit adds them again: to keep a
+  person out, remove them from the network or the sign-in service. Their files
+  stay either way.
 
 For Tailscale, on the computer that runs Sluice:
 
@@ -318,8 +322,8 @@ keep the name out of it, use `tailscale serve --bg --http=80 8080` and open the
 cases.
 
 To be an admin on your own devices, open the page through Tailscale once. Then
-open **Settings** on the server itself and choose **Make admin** next to your
-name.
+use the computer login, open **Settings** and choose **Make admin** next to
+your name, or run `sluice people admin <your name>` on the server.
 
 ## Connected buckets in the web page
 
@@ -386,8 +390,6 @@ Notes:
   a bucket is overwritten and cannot be restored by Sluice.
 - In a bucket you can open, preview, download and copy. Rename, delete, new
   folder, upload, search and folder zips work on drives only for now.
-- "The server itself" means requests from a loopback address that did not
-  come through a proxy. See **Behind a proxy**.
 
 ## Mirrors in the web page
 
@@ -574,8 +576,7 @@ So whoever can log in to the computer as that user, or as root, can change
 Sluice, and nobody else needs a key. Programs in other containers and pods
 cannot read the file. In the container image `SLUICE_KEY_FILE` already names
 it, so `kubectl exec deploy/sluice -- sluice groups list` works. Without the
-key, the command line is an admin only where the web page is: on the server
-itself while there is no admin account, or from an address in `admin_from`.
+key, the command line is an admin only from an address in `admin_from`.
 
 ## Principles
 

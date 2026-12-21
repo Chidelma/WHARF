@@ -37,7 +37,11 @@ const OTHER: &str = "192.168.1.5:50000";
 
 impl Fixture {
     async fn new() -> Self {
-        Self::with_admins(Vec::new()).await
+        Self::with_admins(Self::local()).await
+    }
+
+    fn local() -> Vec<AddressRange> {
+        vec![AddressRange::parse("127.0.0.1").unwrap()]
     }
 
     async fn with_admins(admin_from: Vec<AddressRange>) -> Self {
@@ -45,7 +49,7 @@ impl Fixture {
     }
 
     async fn with_account() -> Self {
-        Self::build(Vec::new(), true).await
+        Self::build(Self::local(), true).await
     }
 
     async fn build(admin_from: Vec<AddressRange>, account: bool) -> Self {

@@ -1,48 +1,33 @@
 <div class="gate-brand">
   <img src="/shared/assets/icon.svg" alt="" aria-hidden="true" width="40" height="40" />
-  <h1>{signIn.joining ? 'Create your account' : 'Sign in to Sluice'}</h1>
+  <h1>Computer login</h1>
 </div>
-<logic :if="signIn.joining">
-  <p class="gate-note">You get your own folder, My files. Other people cannot open it, but the person who runs the server can. You choose what to share.</p>
-  <form class="gate-form" on:submit.prevent="signIn.join()">
-    <label class="gate-field"><span>Name</span>
-      <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required :value="signIn.form.name" on:input="signIn.typeField('name')" />
-    </label>
-    <label class="gate-field"><span>Password</span>
-      <input type="password" name="new-password" autocomplete="new-password" minlength="8" maxlength="128" required :value="signIn.form.password" on:input="signIn.typeField('password')" />
-      <small>At least 8 characters.</small>
-    </label>
-    <label class="gate-field"><span>Password again</span>
-      <input type="password" name="new-password-again" autocomplete="new-password" required :value="signIn.form.again" on:input="signIn.typeField('again')" />
-    </label>
-    <logic :if="signIn.notice !== ''">
-      <p class="gate-error" role="alert">{signIn.notice}</p>
-    </logic>
-    <button type="submit" class="gate-button gate-button-main" :disabled="signIn.busy">{signIn.busy ? 'One moment…' : 'Create my account'}</button>
-  </form>
-  <p class="gate-other">Do you have an account already? <button type="button" class="gate-link" on:click="signIn.choose(false)">Sign in</button></p>
+<logic :if="signIn.signedIn">
+  <p class="gate-note">You are signed in with the login of this computer. You can open its own drives under This computer, for reading only.</p>
+  <logic :if="signIn.notice !== ''">
+    <p class="gate-error" role="alert">{signIn.notice}</p>
+  </logic>
+  <button type="button" class="gate-button gate-button-main" on:click="signIn.signOut()">Sign out</button>
+  <p class="gate-other"><a class="gate-link" href="/">Back to the drives</a></p>
 </logic>
 <logic else>
-  <p class="gate-note">Use the same name and password on all your devices.</p>
-  <form class="gate-form" on:submit.prevent="signIn.enter()">
-    <label class="gate-field"><span>Name</span>
-      <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required :value="signIn.form.name" on:input="signIn.typeField('name')" />
-    </label>
-    <label class="gate-field"><span>Password</span>
-      <input type="password" name="password" autocomplete="current-password" required :value="signIn.form.password" on:input="signIn.typeField('password')" />
-    </label>
-    <logic :if="signIn.notice !== ''">
-      <p class="gate-error" role="alert">{signIn.notice}</p>
-    </logic>
-    <button type="submit" class="gate-button gate-button-main" :disabled="signIn.busy">{signIn.busy ? 'One moment…' : 'Sign in'}</button>
-  </form>
-  <logic :if="signIn.vaultsReady">
-    <p class="gate-other">Are you new here? <button type="button" class="gate-link" on:click="signIn.choose(true)">Create an account</button></p>
+  <logic :if="signIn.canSignIn">
+    <p class="gate-note">For the person who runs this server. Use the name and password of the account that runs Sluice on this computer. You then manage Sluice and can open the drives of this computer, for reading only.</p>
+    <form class="gate-form" on:submit.prevent="signIn.enter()">
+      <label class="gate-field"><span>Name of the account</span>
+        <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required :value="signIn.form.name" on:input="signIn.typeField('name')" />
+      </label>
+      <label class="gate-field"><span>Password</span>
+        <input type="password" name="password" autocomplete="current-password" required :value="signIn.form.password" on:input="signIn.typeField('password')" />
+      </label>
+      <logic :if="signIn.notice !== ''">
+        <p class="gate-error" role="alert">{signIn.notice}</p>
+      </logic>
+      <button type="submit" class="gate-button gate-button-main" :disabled="signIn.busy">{signIn.busy ? 'One moment…' : 'Sign in'}</button>
+    </form>
   </logic>
   <logic else>
-    <p class="gate-other">{signIn.closed}</p>
+    <p class="gate-note">This server cannot check the login of its computer, for example because it runs in a container.</p>
   </logic>
-</logic>
-<logic :if="signIn.admin">
-  <p class="gate-other">You manage this server, so you see all drives. Sign in to get My files and Shared too. <a class="gate-link" href="/">Back to the drives</a></p>
+  <p class="gate-other">Everyone else comes in through the VPN and needs no password here.</p>
 </logic>

@@ -88,7 +88,10 @@ mod job_list;
 mod job_state;
 mod job_view;
 mod local_only;
+mod machine_door;
+mod machine_drives;
 mod machine_key;
+mod machine_login;
 mod mirror_host;
 mod mirror_list;
 mod mirror_problem;
@@ -103,15 +106,23 @@ mod network_folders;
 mod network_request;
 mod network_routes;
 mod network_view;
-mod new_password_request;
 mod note_shelf;
 mod object_call;
 mod object_notes;
 mod object_record;
 mod object_writer;
 mod origin_rule;
+#[cfg(unix)]
+mod pam_answers;
+#[cfg(unix)]
+mod pam_conversation;
+#[cfg(unix)]
+mod pam_login;
+#[cfg(unix)]
+mod pam_message;
+#[cfg(unix)]
+mod pam_response;
 mod part_id;
-mod password_request;
 mod paths_answer;
 mod paths_request;
 mod pause_request;
@@ -208,6 +219,8 @@ mod transfer_request;
 mod transfer_sources;
 mod transfer_start;
 mod transfer_work;
+#[cfg(unix)]
+mod unix_account;
 mod upload_info;
 mod upload_query;
 mod upload_routes;
@@ -222,6 +235,8 @@ mod visitor_guard;
 mod volume_source;
 mod walk_start;
 mod web_app;
+#[cfg(windows)]
+mod windows_login;
 mod zip_folder;
 mod zip_routes;
 mod zip_time;
@@ -316,7 +331,10 @@ pub use job_list::JobList;
 pub use job_state::JobState;
 pub use job_view::JobView;
 pub use local_only::LocalOnly;
+pub use machine_door::MachineDoor;
+pub use machine_drives::MachineDrives;
 pub use machine_key::MachineKey;
+pub use machine_login::MachineLogin;
 pub use mirror_host::MirrorHost;
 pub use mirror_list::MirrorList;
 pub use mirror_problem::MirrorProblem;
@@ -331,15 +349,23 @@ pub use network_folders::NetworkFolders;
 pub use network_request::NetworkRequest;
 pub use network_routes::NetworkRoutes;
 pub use network_view::NetworkView;
-pub use new_password_request::NewPasswordRequest;
 pub use note_shelf::NoteShelf;
 pub use object_call::ObjectCall;
 pub use object_notes::ObjectNotes;
 pub use object_record::ObjectRecord;
 pub use object_writer::ObjectWriter;
 pub use origin_rule::OriginRule;
+#[cfg(unix)]
+pub use pam_answers::PamAnswers;
+#[cfg(unix)]
+pub use pam_conversation::PamConversation;
+#[cfg(unix)]
+pub use pam_login::PamLogin;
+#[cfg(unix)]
+pub use pam_message::PamMessage;
+#[cfg(unix)]
+pub use pam_response::PamResponse;
 pub use part_id::PartId;
-pub use password_request::PasswordRequest;
 pub use paths_answer::PathsAnswer;
 pub use paths_request::PathsRequest;
 pub use pause_request::PauseRequest;
@@ -436,6 +462,8 @@ pub use transfer_request::TransferRequest;
 pub use transfer_sources::TransferSources;
 pub use transfer_start::TransferStart;
 pub use transfer_work::TransferWork;
+#[cfg(unix)]
+pub use unix_account::UnixAccount;
 pub use upload_info::UploadInfo;
 pub use upload_query::UploadQuery;
 pub use upload_routes::UploadRoutes;
@@ -450,6 +478,8 @@ pub use visitor_guard::VisitorGuard;
 pub use volume_source::VolumeSource;
 pub use walk_start::WalkStart;
 pub use web_app::WebApp;
+#[cfg(windows)]
+pub use windows_login::WindowsLogin;
 pub use zip_folder::ZipFolder;
 pub use zip_routes::ZipRoutes;
 pub use zip_time::ZipTime;

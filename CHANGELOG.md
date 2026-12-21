@@ -5,7 +5,7 @@
 ## [26.51.07] - 2026-12-20
 
 The first release. Sluice is cloud storage for your own network: people open
-its address, sign in and store their files, with nothing to set up. The files
+its address through the VPN and store their files, with nothing to set up. The files
 are on your network drives and in S3 buckets. Apps on your network keep their
 files there too, with any S3 SDK. It runs as a container, on
 Docker or K3s, behind your VPN or on your private network.
@@ -43,16 +43,27 @@ Docker or K3s, behind your VPN or on your private network.
   what others delete goes to the owner's Trash.
 - A limit for people, set in **Settings**: the largest file that a person may
   upload.
-- A new person chooses a name and a password on the first visit, and uses them
-  on every device.
-- Or your network names the person: with `people_from`, a proxy such as
+- Your network names the person: with `people_from`, a proxy such as
   Tailscale Serve, Authelia, authentik or oauth2-proxy tells Sluice who the
-  visitor is, and the first visit makes their folder.
-- Admins are the addresses in `admin_from` and the people who are made an admin
-  in **Settings**. The server itself is an admin until there is an admin account. Admins see all network drives and buckets,
-  and have **My files** too, after they sign in.
+  visitor is, and the first visit makes their folder. There are no Sluice
+  accounts and no passwords.
+- Admins are the addresses in `admin_from`, the people who are made an admin
+  in **Settings**, and the **computer login**. The server itself is not an
+  admin. Admins see all network drives and buckets.
 - **Settings** opens and closes drives for people, sets the limits, makes a
-  person an admin, gives a new password, or removes a person.
+  person an admin, or removes a person.
+
+### The computer login
+
+- The person who runs the server signs in on `/signin` with the name and
+  password of the account that runs Sluice. The computer checks the password
+  (PAM on macOS and Linux, the Windows logon on Windows); Sluice never stores
+  it. Five wrong tries from one address mean a wait of one minute.
+- After the sign-in they are an admin and see **This computer**: the
+  computer's own disks, which they can open, preview, download and copy from,
+  but never change.
+- Off in a container. The sign-in lasts 12 hours, or until sign-out or a
+  restart.
 
 ### Apps and security groups
 

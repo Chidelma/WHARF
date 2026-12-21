@@ -13,21 +13,29 @@ export default class SignInServiceTest {
     throw { status: 403, body: { message: 'the name or the password is not right' } }
   }
 
-  async page(answer) {
+  static session(machine, canSignIn) {
+    return { name: '', admin: machine, machine, can_sign_in: canSignIn, problem: '' }
+  }
+
+  async page(answer, session = SignInServiceTest.session(false, true)) {
     this.sent = []
     this.opened = []
     this.titles = []
     globalThis.location = { assign: (address) => this.opened.push(address) }
-    const send = (kind) => async (body) => {
-      this.sent.push(`${kind} ${body.name} ${body.password}`)
+    const signIn = async (body) => {
+      this.sent.push(`${body.name} ${body.password}`)
       return answer()
     }
-    this.sessionClient = { getSession: async () => ({ name: '', admin: false, vaults_ready: true }), signIn: send('enter'), join: send('join') }
+    const signOut = async () => {
+      this.sent.push('out')
+      return answer()
+    }
+    this.sessionClient = { getSession: async () => session, signIn, signOut }
     this.documentTitle = { set: (title) => this.titles.push(title) }
     const page = this.construct(SignInService)
     await page.initialize()
-    page.typeField({ target: { value: 'Ada' } }, 'name')
-    page.typeField({ target: { value: 'correct horse' } }, 'password')
+    page.typeField({ target: { value: 'kestrel' } }, 'name')
+    page.typeField({ target: { value: 'the right word' } }, 'password')
     return page
   }
 
@@ -37,30 +45,33 @@ export default class SignInServiceTest {
     return page
   }
 
-  async joined(again) {
-    const page = await this.page(() => undefined)
-    page.typeField({ target: { value: again } }, 'again')
-    await page.join(null)
-    return page
-  }
-
-  async testTheTabSaysSignIn() {
+  async testTheTabSaysComputerLogin() {
     await this.page(() => undefined)
-    Assert.equals('Sign in - Sluice', this.titles.join())
+    Assert.equals('Computer login - Sluice', this.titles.join())
   }
 
-  async testNewPeopleMayJoinWhenVaultsAreReady() {
-    Assert.equals(true, (await this.page(() => undefined)).vaultsReady)
+  async testTheFormShowsWhenTheServerCanCheckTheLogin() {
+    Assert.equals(true, (await this.page(() => undefined)).canSignIn)
+  }
+
+  async testTheFormIsHiddenInAContainer() {
+    const page = await this.page(() => undefined, SignInServiceTest.session(false, false))
+    Assert.equals(false, page.canSignIn)
   }
 
   async testSigningInSendsTheNameAndPassword() {
     await this.entered(() => undefined)
-    Assert.equals('enter Ada correct horse', this.sent.join())
+    Assert.equals('kestrel the right word', this.sent.join())
   }
 
-  async testSigningInOpensTheFiles() {
+  async testSigningInOpensTheDrives() {
     await this.entered(() => undefined)
     Assert.equals('/', this.opened.join())
+  }
+
+  async testThePasswordIsClearedAfterSending() {
+    const page = await this.entered(() => undefined)
+    Assert.equals('kestrel ', `${page.form.name} ${page.form.password}`)
   }
 
   async testAWrongPasswordShowsTheReason() {
@@ -73,39 +84,14 @@ export default class SignInServiceTest {
     Assert.equals(0, this.opened.length)
   }
 
-  async testJoiningOpensTheVault() {
-    await this.joined('correct horse')
-    Assert.equals('join Ada correct horse > /', `${this.sent.join()} > ${this.opened.join()}`)
+  async testASignedInAdminSeesTheSignOut() {
+    const page = await this.page(() => undefined, SignInServiceTest.session(true, true))
+    Assert.equals(true, page.signedIn)
   }
 
-  async testTwoDifferentPasswordsAreNotSent() {
-    const page = await this.joined('correct house')
-    Assert.equals('0 The two passwords are not the same.', `${this.sent.length} ${page.notice}`)
-  }
-
-  async testChangingTheFormKeepsOnlyTheName() {
-    const page = await this.page(() => undefined)
-    page.choose(null, true)
-    Assert.equals('true {"name":"Ada","password":"","again":""}', `${page.joining} ${JSON.stringify(page.form)}`)
-  }
-
-  async testTheServerSaysWhyAVaultCannotBeMade() {
-    await this.page(() => undefined)
-    this.sessionClient.getSession = async () => ({ name: '', admin: false, vaults_ready: false, network: false, problem: 'this visit has no name' })
-    const page = this.construct(SignInService)
-    await page.initialize()
-    Assert.equals('This visit has no name.', page.closed)
-  }
-
-  async testAPersonIsNotSentToTheDrives() {
-    Assert.equals(false, (await this.page(() => undefined)).admin)
-  }
-
-  async testAnAdminCanGoBackToTheDrives() {
-    await this.page(() => undefined)
-    this.sessionClient.getSession = async () => ({ name: '', admin: true, vaults_ready: true, network: false, problem: '' })
-    const page = this.construct(SignInService)
-    await page.initialize()
-    Assert.equals(true, page.admin)
+  async testSigningOutGoesBackToTheStart() {
+    const page = await this.page(() => undefined, SignInServiceTest.session(true, true))
+    await page.signOut(null)
+    Assert.equals('out > /', `${this.sent.join()} > ${this.opened.join()}`)
   }
 }

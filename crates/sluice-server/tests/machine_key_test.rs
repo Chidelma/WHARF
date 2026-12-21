@@ -126,13 +126,11 @@ async fn the_key_of_the_machine_opens_the_settings_from_any_address() {
 }
 
 #[tokio::test]
-async fn the_key_still_works_when_there_is_an_admin_account() {
+async fn the_key_still_works_when_a_person_is_an_admin() {
     let fixture = Fixture::new();
     let drives = [fixture.drive.path().to_path_buf()];
     let people = fixture.state.catalog().people();
-    people
-        .join("Ada", "correct horse", &drives, &drives)
-        .unwrap();
+    people.network_visitor("Ada", &drives).unwrap();
     people
         .set_admin(&sluice_server::VaultKey::of("Ada"), true)
         .unwrap();

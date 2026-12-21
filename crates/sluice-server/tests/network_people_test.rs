@@ -129,12 +129,6 @@ impl Fixture {
     fn people(&self) -> usize {
         self.state.catalog().people().accounts().people().len()
     }
-
-    fn add_with_password(&self, name: &str) {
-        let drives = [self.drive.path().to_path_buf()];
-        let people = self.state.catalog().people();
-        people.join(name, PASSWORD, &drives, &drives).unwrap();
-    }
 }
 
 #[tokio::test]
@@ -142,7 +136,7 @@ async fn the_first_visit_makes_the_vault() {
     let fixture = Fixture::new();
     let session = fixture.session(PROXY, &[ADA]).await;
     assert_eq!(session["name"], ADA);
-    assert_eq!(session["network"], true);
+    assert_eq!(session["machine"], false);
     assert_eq!(session["admin"], false);
     assert!(fixture.vault(ADA).is_dir());
 }
@@ -219,18 +213,11 @@ async fn a_proxy_on_the_server_does_not_make_a_person_an_admin() {
 }
 
 #[tokio::test]
-async fn the_server_itself_is_the_admin_at_first() {
+async fn the_server_itself_is_no_admin() {
     let fixture = Fixture::new();
-    assert_eq!(fixture.session(SERVER, &[]).await["admin"], true);
-}
-
-#[tokio::test]
-async fn the_server_itself_must_sign_in_once_there_is_an_admin() {
-    let fixture = Fixture::new();
-    fixture.session(PROXY, &[ADA]).await;
-    let people = fixture.state.catalog().people();
-    people.set_admin(&VaultKey::of(ADA), true).unwrap();
     assert_eq!(fixture.session(SERVER, &[]).await["admin"], false);
+    let (status, _) = fixture.visit(SERVER, "/api/settings", &[]).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
@@ -243,18 +230,9 @@ async fn a_person_from_the_network_can_be_an_admin() {
 }
 
 #[tokio::test]
-async fn a_name_with_a_password_is_never_taken_over() {
-    let fixture = Fixture::new();
-    fixture.add_with_password("ada");
-    let session = fixture.session(PROXY, &["ada"]).await;
-    assert_eq!(session["name"], "");
-    assert!(session["problem"].as_str().unwrap().contains("password"));
-}
-
-#[tokio::test]
 async fn a_removed_person_finds_the_same_files_again() {
     let fixture = Fixture::new();
-    fixture.add_with_password("ada");
+    fixture.session(PROXY, &["ada"]).await;
     fs::write(fixture.vault("ada").join("old.txt"), "old").unwrap();
     let people = fixture.state.catalog().people();
     people.remove(&VaultKey::of("ada")).unwrap();
@@ -284,12 +262,12 @@ async fn a_visit_before_the_vaults_are_chosen_says_why() {
 }
 
 #[tokio::test]
-async fn nobody_chooses_a_name_when_the_network_gives_the_names() {
+async fn nobody_can_make_an_account() {
     let fixture = Fixture::new();
     let form = json!({ "name": "ada", "password": PASSWORD });
     let (status, _) = Fixture::ask(&fixture.web, "POST", PHONE, "/api/people", &[], form).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(fixture.session(PHONE, &[]).await["vaults_ready"], false);
+    assert_ne!(status, StatusCode::NO_CONTENT);
+    assert_eq!(fixture.people(), 0);
 }
 
 #[tokio::test]
@@ -297,7 +275,7 @@ async fn settings_shows_who_comes_from_the_network() {
     let fixture = Fixture::new();
     fixture.session(PROXY, &[ADA]).await;
     let (_, report) = fixture.visit(ADMIN, "/api/settings", &[]).await;
-    assert_eq!(report["people"][0]["network"], true);
+    assert_eq!(report["people"][0]["name"], ADA);
 }
 
 fn load(people_from: &str) -> Result<ServerConfig, String> {

@@ -66,6 +66,7 @@ fn a_running_server_stops_when_asked() {
 fn a_server_stops_while_a_page_is_open() {
     let folder = TempDir::new().unwrap();
     let config = folder.path().join("server.json");
+    std::fs::write(&config, r#"{"admin_from": ["127.0.0.1"]}"#).unwrap();
     let address = TcpListener::bind("127.0.0.1:0")
         .unwrap()
         .local_addr()

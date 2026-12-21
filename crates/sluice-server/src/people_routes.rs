@@ -4,8 +4,8 @@ use axum::Json;
 use axum::extract::{Path, State};
 
 use crate::{
-    AdminRequest, BlockingWork, BrowseError, LocalOnly, NewPasswordRequest, PeerAddress,
-    PeopleDriveRequest, PeopleLimits, PeopleReport, ServerState,
+    AdminRequest, BlockingWork, BrowseError, LocalOnly, PeerAddress, PeopleDriveRequest,
+    PeopleLimits, PeopleReport, ServerState,
 };
 
 pub struct PeopleRoutes;
@@ -53,19 +53,6 @@ impl PeopleRoutes {
     ) -> Answer {
         Self::act(state, peer, move |state| {
             state.catalog().people().set_admin(&id, request.admin)
-        })
-        .await
-    }
-
-    pub async fn set_password(
-        State(state): Shared,
-        peer: PeerAddress,
-        Path(id): Path<String>,
-        Json(request): Json<NewPasswordRequest>,
-    ) -> Answer {
-        Self::act(state, peer, move |state| {
-            let people = state.catalog().people();
-            people.set_password(&id, &request.password)
         })
         .await
     }

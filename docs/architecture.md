@@ -181,7 +181,7 @@ Each layer depends only on the layers below it.
 | Archives | `crates/sluice-archives` | Rust | Reads a compressed file as a tree of folders and files (`ReadTree`: list, find, copy a part), without unpacking it to disk. The file list of the last 8 archives stays in memory, until the file's size or date changes; an archive may hold at most 500,000 items. Links, and paths that lead out of the archive, are left out. |
 | Disks | `crates/sluice-disks` | Rust | Reads a virtual disk as the same `ReadTree`. Three layers: the image format gives the bytes of the disk (`DiskImage`, `BlockMap`), the partition table gives the parts (GPT, MBR, Apple), and the file system gives the files. Nothing is written, no other file is followed (a disk that needs a parent disk is refused), and a packed block may be at most 64 MB. Links, and volumes that only start or repair a computer, are left out. A volume that cannot be opened shows as a folder that says why. |
 | Files | `crates/sluice-files` | Rust | File actions on a shared drive: names, the drive's Trash, safe writes. |
-| Accounts | `crates/sluice-accounts` | Rust | Names, password hashes (Argon2id) and sessions in one JSON file, with a wait after wrong passwords; the shares; the apps and their keys. |
+| Accounts | `crates/sluice-accounts` | Rust | Names and admin marks in one JSON file (old files with passwords still load), the wait after wrong passwords and sign-in codes; the shares; the apps and their keys. |
 | Volumes | `crates/sluice-volumes` | Rust | Lists the network drives that are mounted on the computer, with their free space. |
 | Server | `crates/sluice-server` | Rust (axum) | The web API, the S3 API for apps, connected buckets, copies between drives and buckets, and mirrors (it runs the service in `server-mirrors/`). |
 | Web page | `web/` | KWYCKR, DuVay web components | The Finder-style page in the browser. |
@@ -206,17 +206,27 @@ stays the same across refreshes and mirrors can use it. W14 replaced the
 `secrets.json` of W13 (owner's request, 2026-12-19): apps that use the S3 SDK
 already keep their keys there.
 
-Who may change settings: a browser whose address is in `admin_from` in
-`server.json` (addresses or networks, `AdminNetwork`), and, only while there
-is no admin account, the server itself (a loopback address). After that a
-program on the server is nobody special (W28). In a container no browser is on the
-server, so `admin_from` is how the owner keeps settings to their own
-computers (owner's choice, 2026-12-19). An admin account may do the same from
-any address. Everyone else is a person with a vault, or sees only the sign-in
-page (W22, see "Who sees what" in `docs/web-plan.md`). An admin by address
-has no name until they sign in on the sign-in page; `Caller` then keeps the
-admin rights from the address and takes the name, and so the vault, from the
-session (W25).
+Who may change settings: a request with the machine key, a browser whose
+address is in `admin_from` in `server.json` (addresses or networks,
+`AdminNetwork`), a person from the network who was made an admin, and the
+computer login (W33). The server itself is nobody special, so a program on
+the server is not an admin. `Caller` checks them in this order: the machine
+key, a computer login cookie (`MachineDoor::knows`), the address, then the
+name header. Everyone else sees the computer login page (W22, see "Who sees
+what" in `docs/web-plan.md`).
+
+The computer login (W33, owner's request, 2026-12-20) replaces the Sluice
+accounts. `MachineLogin` knows the one user that runs Sluice and asks the
+computer to check a password: PAM through `PamLogin` on macOS (service
+`checkpw`) and Linux (service `login`), loaded at run time with `dlopen`, and
+`LogonUserW` through `WindowsLogin` on Windows. The name must be that user's.
+`MachineDoor` keeps the sign-ins in memory as SHA-256 fingerprints for 12
+hours, with the `AttemptLimit` of five tries a minute per address; a restart
+signs everyone out. In a container (`SLUICE_IN_CONTAINER`) the login is off.
+A computer login sees the computer's own disks (`MachineDrives`, from
+`VolumeList::read_machine`) as places `computer-<key>`; `Places` gives them
+only to a `Visitor::Machine` and refuses every change with
+`BrowseError::MachineReadOnly`.
 
 A proxy in front of Sluice can name the person (`people_from`, `PeopleSource`,
 W24). The name comes from one header, only from a listed proxy address, and

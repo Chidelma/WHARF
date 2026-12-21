@@ -14,18 +14,4 @@ export default class SessionClient {
   /** @returns {Promise<void>} */
   @DeleteRequest("/api/session")
   async signOut() {}
-
-  /**
-   * @param {SignInRequest} body
-   * @returns {Promise<void>}
-   */
-  @PostRequest("/api/people")
-  async join(@RequestBody body) {}
-
-  /**
-   * @param {PasswordRequest} body
-   * @returns {Promise<void>}
-   */
-  @PostRequest("/api/session/password")
-  async changePassword(@RequestBody body) {}
 }

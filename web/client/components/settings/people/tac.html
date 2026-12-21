@@ -1,23 +1,20 @@
 <section class="settings-card" aria-labelledby="settings-people-title">
   <h2 id="settings-people-title">People</h2>
-  <p class="settings-note">An admin sees every drive and can change these settings from any device. Everyone else sees only My files and Shared.</p>
+  <p class="settings-note">People come in through the VPN, and the VPN gives their names. An admin sees every drive and can change these settings from any device. Everyone else sees only My files and Shared.</p>
   <logic :if="setting.saved !== ''">
     <p class="settings-saved" role="status">{setting.saved}</p>
   </logic>
   <logic :if="setting.ready">
     <logic :if="setting.people.length === 0">
-      <p>Nobody has an account yet.</p>
+      <p>Nobody has come in through the VPN yet.</p>
     </logic>
     <ul class="settings-people">
       <loop :for="person of setting.people">
         <li class="settings-person">
           <div class="settings-row">
-            <p class="settings-name"><strong>{person.name}</strong><span>{person.admin ? 'Admin' : 'Own files and Shared'}{person.network ? ', signed in by the network' : ''}</span></p>
+            <p class="settings-name"><strong>{person.name}</strong><span>{person.admin ? 'Admin' : 'Own files and Shared'}</span></p>
             <div class="settings-buttons">
               <button type="button" class="settings-button" :aria-label="(person.admin ? 'Remove admin: ' : 'Make admin: ') + person.name" :disabled="setting.busy" on:click="setting.ask('admin', person.id)">{person.admin ? 'Remove admin' : 'Make admin'}</button>
-              <logic :if="!person.network">
-                <button type="button" class="settings-button" :aria-label="'New password: ' + person.name" :disabled="setting.busy" on:click="setting.ask('password', person.id)">New password</button>
-              </logic>
               <button type="button" class="settings-button" :aria-label="'Remove: ' + person.name" :disabled="setting.busy" on:click="setting.ask('remove', person.id)">Remove</button>
             </div>
           </div>
@@ -31,21 +28,9 @@
                 </div>
               </form>
             </logic>
-            <logic :if="setting.question === 'password'">
-              <form class="settings-question" on:submit.prevent="setting.setPassword()">
-                <label class="settings-field"><span>New password for {person.name}</span>
-                  <input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="8" maxlength="128" required :value="setting.password" on:input="setting.typePassword()" />
-                  <small>At least 8 characters. {person.name} must sign in again on every device.</small>
-                </label>
-                <div class="settings-buttons">
-                  <button type="submit" class="settings-button settings-main" :disabled="setting.busy">Save the password</button>
-                  <button type="button" class="settings-button" on:click="setting.cancel()">Cancel</button>
-                </div>
-              </form>
-            </logic>
             <logic :if="setting.question === 'remove'">
               <form class="settings-question" on:submit.prevent="setting.removePerson()">
-                <p>{person.network ? person.name + ' is removed from this list, and their files stay in the Vaults folder. The next visit from the network adds them again. To keep them out, remove them from the network.' : person.name + ' can no longer sign in. Their files stay in the Vaults folder. To let a new person use this name, move or rename that folder first.'}</p>
+                <p>{person.name} is removed from this list, and their files stay in the Vaults folder. The next visit through the VPN adds them again. To keep them out, remove them from the VPN.</p>
                 <div class="settings-buttons">
                   <button type="submit" class="settings-button settings-danger" :disabled="setting.busy">Remove {person.name}</button>
                   <button type="button" class="settings-button" on:click="setting.cancel()">Cancel</button>

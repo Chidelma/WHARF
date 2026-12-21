@@ -39,11 +39,6 @@ impl WebApp {
                     .post(SessionRoutes::sign_in)
                     .delete(SessionRoutes::sign_out),
             )
-            .route(
-                "/api/session/password",
-                post(SessionRoutes::change_password),
-            )
-            .route("/api/people", post(SessionRoutes::join))
             .route("/api/drives", get(ServerState::drives))
             .route("/api/recent", get(RecentRoutes::list))
             .route(
@@ -104,10 +99,6 @@ impl WebApp {
             .route(
                 "/api/settings/people/{id}/admin",
                 post(PeopleRoutes::set_admin),
-            )
-            .route(
-                "/api/settings/people/{id}/password",
-                post(PeopleRoutes::set_password),
             )
             .route(
                 "/api/settings/apps",

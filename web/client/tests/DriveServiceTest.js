@@ -317,18 +317,14 @@ export default class DriveServiceTest {
     Assert.equals('25 bytes free of 100 bytes', service.storage[0].text)
   }
 
-  async testAnAdminCanSignInWhenADriveIsOpenForPeople() {
-    Assert.equals(true, (await this.greeted([{ ...DriveServiceTest.PHOTOS, open: true }])).canSignIn)
+  async testTheDrivesOfTheComputerHaveTheirOwnList() {
+    const disk = { id: 'computer-c1', name: 'Macintosh HD', drive: 'c1', drive_name: 'Macintosh HD', total_bytes: null, free_bytes: null, shared: false, writable: false, machine: true }
+    const service = await this.greeted([DriveServiceTest.PHOTOS, disk])
+    Assert.equals('Photos | Macintosh HD', `${service.choices.map((choice) => choice.name).join()} | ${service.computer.map((row) => row.name).join()}`)
   }
 
-  async testNobodySignsInWhenNoDriveIsOpen() {
-    Assert.equals(false, (await this.greeted([DriveServiceTest.PHOTOS])).canSignIn)
-  }
-
-  async testAnAdminWithTheirOwnFilesIsSignedIn() {
-    const drives = [{ ...DriveServiceTest.VAULT, vault: false }, { ...DriveServiceTest.PHOTOS, open: true }]
-    const { canSignIn, visitor } = await this.greeted(drives)
-    Assert.equals('false admin', `${canSignIn} ${visitor}`)
+  async testWithoutTheComputerLoginThereAreNoComputerDrives() {
+    Assert.equals(0, (await this.greeted([DriveServiceTest.PHOTOS])).computer.length)
   }
 
   async testTheFilesOfAPersonCannotBeMirrored() {

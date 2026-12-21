@@ -11,9 +11,9 @@ use sluice_volumes::Volume;
 use crate::{
     AppBoard, ArchivePlace, ArchiveRoutes, BlockingWork, BrowseError, BucketBoard, BucketRoutes,
     ContainerLibrary, DriveCatalog, DriveFolder, DriveKey, DriveView, FolderEvents, FolderQuery,
-    FolderReader, FolderView, JobBoard, MachineKey, MirrorHost, MirrorView, PeopleDrive,
-    PeopleReport, PeopleSetup, PlaceList, Places, ShareMark, SpaceBook, SpaceLimits, SpaceRule,
-    Spot, VisitBook, Visitor, VolumeSource,
+    FolderReader, FolderView, JobBoard, MachineDoor, MachineDrives, MachineKey, MachineLogin,
+    MirrorHost, MirrorView, PeopleDrive, PeopleReport, PeopleSetup, PlaceList, Places, ShareMark,
+    SpaceBook, SpaceLimits, SpaceRule, Spot, VisitBook, Visitor, VolumeSource,
 };
 
 pub struct ServerState {
@@ -26,6 +26,7 @@ pub struct ServerState {
     space: Arc<SpaceBook>,
     apps: AppBoard,
     machine_key: MachineKey,
+    machine_door: Arc<MachineDoor>,
     visits: VisitBook,
 }
 
@@ -41,6 +42,7 @@ impl ServerState {
             space: Arc::default(),
             apps: AppBoard::default(),
             machine_key: MachineKey::default(),
+            machine_door: Arc::new(MachineDoor::new(MachineLogin::off())),
             visits: VisitBook::default(),
         }
     }
@@ -62,6 +64,17 @@ impl ServerState {
 
     pub fn machine_key(&self) -> &MachineKey {
         &self.machine_key
+    }
+
+    pub fn with_machine_login(self, login: MachineLogin) -> Self {
+        Self {
+            machine_door: Arc::new(MachineDoor::new(login)),
+            ..self
+        }
+    }
+
+    pub fn machine_door(&self) -> &MachineDoor {
+        &self.machine_door
     }
 
     pub fn apps(&self) -> &AppBoard {
@@ -228,10 +241,21 @@ impl ServerState {
         Extension(visitor): Extension<Visitor>,
     ) -> Json<Vec<DriveView>> {
         let source = state.volumes.clone();
-        let volumes = tokio::task::spawn_blocking(move || source.read())
-            .await
-            .unwrap_or_default();
-        Json(PlaceList::of(&state.catalog, &visitor, volumes))
+        let machine = state.catalog.machine().clone();
+        let wanted = visitor.is_machine();
+        let (volumes, computer) = tokio::task::spawn_blocking(move || {
+            (source.read(), Self::machine_volumes(&machine, wanted))
+        })
+        .await
+        .unwrap_or_default();
+        Json(PlaceList::of(&state.catalog, &visitor, volumes, computer))
+    }
+
+    fn machine_volumes(machine: &MachineDrives, wanted: bool) -> Vec<Volume> {
+        match wanted {
+            true => machine.read(),
+            false => Vec::new(),
+        }
     }
 
     pub async fn items(

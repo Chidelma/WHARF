@@ -4,8 +4,6 @@ pub enum AccountError {
         "a name has 1 to 32 letters or numbers, and may have spaces, dots, dashes and underscores between them"
     )]
     BadName,
-    #[error("a password has at least 8 characters, and at most 128")]
-    BadPassword,
     #[error("this name is already used, choose another one")]
     NameTaken,
     #[error("the name or the password is not right")]
@@ -16,12 +14,6 @@ pub enum AccountError {
     NoSuchAccount,
     #[error("the network gave the name \"{0}\", and Sluice cannot use it for a folder")]
     BadNetworkName(String),
-    #[error(
-        "the name {0} already belongs to a person with a password. Sign in with that password, or ask the person who runs this server to remove that person: the files stay, and the next visit from the network opens them"
-    )]
-    HasPassword(String),
-    #[error("the network signs this person in, so there is no password to change")]
-    NoPassword,
     #[error(
         "an app name has 3 to 32 small letters, numbers or dashes, and starts and ends with a letter or a number"
     )]

@@ -2,9 +2,6 @@
   <h2 id="settings-groups-title">Security groups</h2>
   <p class="settings-note">Each security group is one app. The app keeps its files here with any S3 SDK, in its own folder and with its own key, and never sees the files of people or of other apps. It may come only from the addresses that its group allows. Admins see the folders in All files, under Apps.</p>
   <logic :if="app.ready">
-    <logic :if="!app.guarded">
-      <p class="settings-warning">Every program on this server can open this page as an admin now. To stop that, make an account an admin under People, and do not list 127.0.0.1 under admin_from.</p>
-    </logic>
     <logic :if="app.saved !== ''">
       <p class="settings-saved" role="status">{app.saved}</p>
     </logic>

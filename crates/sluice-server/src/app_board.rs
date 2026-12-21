@@ -1,4 +1,4 @@
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
 
 use sluice_accounts::{AddressRange, App, AppStore};
@@ -43,7 +43,6 @@ impl AppBoard {
         AppReport {
             address: self.address.clone(),
             port: self.port,
-            guarded: !catalog.may_change_settings(IpAddr::V4(Ipv4Addr::LOCALHOST)),
             apps: book
                 .apps
                 .iter()

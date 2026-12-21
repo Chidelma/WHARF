@@ -11,8 +11,8 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sluice_accounts::{AccountStore, AddressRange, ShareStore};
 use sluice_server::{
-    DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeopleSetup, ServerConfig,
-    ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
+    DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeopleSetup, PeopleSource,
+    ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
 };
 use sluice_volumes::Volume;
 use tempfile::TempDir;
@@ -22,7 +22,7 @@ const SERVER: &str = "127.0.0.1:50000";
 const PHONE: &str = "100.64.0.9:50000";
 const LAPTOP: &str = "192.168.1.5:50000";
 const LISTED: &str = "192.168.1.9:50000";
-const PASSWORD: &str = "correct horse";
+const HEADER: &str = "x-vpn-user";
 
 struct Answer {
     status: StatusCode,
@@ -31,11 +31,6 @@ struct Answer {
 }
 
 impl Answer {
-    fn cookie(&self) -> String {
-        let line = self.headers["set-cookie"].to_str().unwrap();
-        line.split(';').next().unwrap().to_string()
-    }
-
     fn place(&self) -> &str {
         self.headers["location"].to_str().unwrap()
     }
@@ -97,7 +92,7 @@ struct Fixture {
     web: axum::Router,
     state: Arc<ServerState>,
     drive: TempDir,
-    settings: TempDir,
+    _settings: TempDir,
 }
 
 impl Fixture {
@@ -127,6 +122,13 @@ impl Fixture {
                 ..PeopleSetup::default()
             },
             admin_from: vec![AddressRange::parse("192.168.1.9").unwrap()],
+            people_from: Some(PeopleSource {
+                header: String::from(HEADER),
+                proxies: vec![
+                    AddressRange::parse("100.64.0.9").unwrap(),
+                    AddressRange::parse("192.168.1.5").unwrap(),
+                ],
+            }),
             ..ServerConfig::default()
         };
         let accounts = AccountStore::open(settings.path().join("accounts.json")).unwrap();
@@ -152,7 +154,7 @@ impl Fixture {
             web: WebApp::shared_router(&options, Arc::clone(&state)),
             state,
             drive,
-            settings,
+            _settings: settings,
         }
     }
 
@@ -171,24 +173,18 @@ impl Fixture {
         }
     }
 
-    async fn enter(&self, peer: &str, path: &str, name: &str, password: &str) -> Answer {
-        let form = json!({ "name": name, "password": password });
-        self.send(Call::new(peer, "POST", path).body(form)).await
-    }
-
     async fn join(&self, name: &str) -> String {
-        self.enter(PHONE, "/api/people", name, PASSWORD)
-            .await
-            .cookie()
+        self.get(name, "/api/session").await;
+        name.to_string()
     }
 
-    async fn get(&self, cookie: &str, path: &str) -> Answer {
-        self.send(Call::new(PHONE, "GET", path).header("cookie", cookie))
+    async fn get(&self, person: &str, path: &str) -> Answer {
+        self.send(Call::new(PHONE, "GET", path).header(HEADER, person))
             .await
     }
 
-    async fn post(&self, cookie: &str, path: &str, body: Value) -> Answer {
-        let call = Call::new(PHONE, "POST", path).header("cookie", cookie);
+    async fn post(&self, person: &str, path: &str, body: Value) -> Answer {
+        let call = Call::new(PHONE, "POST", path).header(HEADER, person);
         self.send(call.body(body)).await
     }
 
@@ -218,8 +214,8 @@ async fn joining_makes_a_vault() {
 #[tokio::test]
 async fn a_person_sees_only_their_files_and_the_shared_files() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
-    let answer = fixture.get(&cookie, "/api/drives").await;
+    let person = fixture.join("Ada").await;
+    let answer = fixture.get(&person, "/api/drives").await;
     let key = DriveKey::of(fixture.drive.path());
     let place = |id: String, name: &str, place: &str| {
         json!({
@@ -240,10 +236,10 @@ async fn a_person_sees_only_their_files_and_the_shared_files() {
 #[tokio::test]
 async fn a_person_can_use_their_vault() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
+    let person = fixture.join("Ada").await;
     let body = json!({ "path": "", "name": "Trip" });
-    let made = fixture.post(&cookie, &fixture.mine("folders"), body).await;
-    let seen = fixture.get(&cookie, &fixture.mine("items?path=")).await;
+    let made = fixture.post(&person, &fixture.mine("folders"), body).await;
+    let seen = fixture.get(&person, &fixture.mine("items?path=")).await;
     assert_eq!(
         (made.status, &seen.body["items"][0]["name"]),
         (StatusCode::OK, &json!("Trip"))
@@ -255,11 +251,9 @@ async fn the_same_name_on_another_device_opens_the_same_vault() {
     let fixture = Fixture::new();
     fixture.join("Ada").await;
     fs::write(fixture.in_vault("Ada/notes.txt"), "hello").unwrap();
-    let cookie = fixture
-        .enter(LAPTOP, "/api/session", "ada", PASSWORD)
-        .await
-        .cookie();
-    let seen = fixture.get(&cookie, &fixture.mine("items?path=")).await;
+    let address = fixture.mine("items?path=");
+    let call = Call::new(LAPTOP, "GET", &address).header(HEADER, "ada");
+    let seen = fixture.send(call).await;
     assert_eq!(seen.body["items"][0]["name"], json!("notes.txt"));
 }
 
@@ -267,19 +261,19 @@ async fn the_same_name_on_another_device_opens_the_same_vault() {
 async fn my_files_are_never_the_files_of_another_person() {
     let fixture = Fixture::new();
     fixture.join("Ben").await;
-    let cookie = fixture.join("Ada").await;
+    let person = fixture.join("Ada").await;
     fs::write(fixture.in_vault("Ben/diary.txt"), "mine").unwrap();
-    let answer = fixture.get(&cookie, &fixture.mine("items?path=")).await;
+    let answer = fixture.get(&person, &fixture.mine("items?path=")).await;
     assert_eq!(answer.body["items"], json!([]));
 }
 
 #[tokio::test]
 async fn a_person_cannot_open_a_shared_drive() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
+    let person = fixture.join("Ada").await;
     let address = fixture.drive_address("items?path=");
     assert_eq!(
-        fixture.get(&cookie, &address).await.status,
+        fixture.get(&person, &address).await.status,
         StatusCode::FORBIDDEN
     );
 }
@@ -287,9 +281,9 @@ async fn a_person_cannot_open_a_shared_drive() {
 #[tokio::test]
 async fn a_person_cannot_leave_their_vault_with_dots() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
+    let person = fixture.join("Ada").await;
     let answer = fixture
-        .get(&cookie, &fixture.mine("text?path=../../secret.txt"))
+        .get(&person, &fixture.mine("text?path=../../secret.txt"))
         .await;
     assert_eq!(answer.status, StatusCode::BAD_REQUEST);
 }
@@ -298,19 +292,19 @@ async fn a_person_cannot_leave_their_vault_with_dots() {
 #[tokio::test]
 async fn a_person_cannot_leave_their_vault_with_a_link() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
+    let person = fixture.join("Ada").await;
     std::os::unix::fs::symlink(fixture.drive.path(), fixture.in_vault("Ada/out")).unwrap();
-    let answer = fixture.get(&cookie, &fixture.mine("items?path=out")).await;
+    let answer = fixture.get(&person, &fixture.mine("items?path=out")).await;
     assert_eq!(answer.status, StatusCode::FORBIDDEN);
 }
 
 #[tokio::test]
 async fn a_person_cannot_share_a_drive() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
+    let person = fixture.join("Ada").await;
     let body = json!({ "access": "read-write" });
     let answer = fixture
-        .post(&cookie, &fixture.drive_address("share"), body)
+        .post(&person, &fixture.drive_address("share"), body)
         .await;
     assert_eq!(answer.status, StatusCode::FORBIDDEN);
 }
@@ -318,33 +312,33 @@ async fn a_person_cannot_share_a_drive() {
 #[tokio::test]
 async fn a_person_cannot_share_their_vault() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
+    let person = fixture.join("Ada").await;
     let body = json!({ "access": "read-write" });
-    let answer = fixture.post(&cookie, &fixture.mine("share"), body).await;
+    let answer = fixture.post(&person, &fixture.mine("share"), body).await;
     assert_eq!(answer.status, StatusCode::FORBIDDEN);
 }
 
 #[tokio::test]
 async fn a_person_cannot_list_the_buckets() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
-    let answer = fixture.get(&cookie, "/api/buckets").await;
+    let person = fixture.join("Ada").await;
+    let answer = fixture.get(&person, "/api/buckets").await;
     assert_eq!(answer.message(), "only an admin can do this");
 }
 
 #[tokio::test]
 async fn a_person_cannot_list_the_mirrors() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
-    let answer = fixture.get(&cookie, "/api/mirrors").await;
+    let person = fixture.join("Ada").await;
+    let answer = fixture.get(&person, "/api/mirrors").await;
     assert_eq!(answer.status, StatusCode::FORBIDDEN);
 }
 
 #[tokio::test]
 async fn a_person_hears_nothing_about_the_mirrors() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
-    let call = Call::new(PHONE, "GET", "/api/mirrors/watch").header("cookie", &cookie);
+    let person = fixture.join("Ada").await;
+    let call = Call::new(PHONE, "GET", "/api/mirrors/watch").header(HEADER, &person);
     let response = fixture.web.clone().oneshot(call.request()).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let news = tokio::time::timeout(Duration::from_secs(2), response.into_body().frame()).await;
@@ -361,40 +355,19 @@ async fn a_stranger_sees_no_drives() {
 
 #[tokio::test]
 async fn a_made_up_cookie_is_a_stranger() {
-    let answer = Fixture::new()
-        .get("sluice_session=abc", "/api/drives")
-        .await;
-    assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
+    let call = Call::new(PHONE, "GET", "/api/drives").header("cookie", "sluice_session=abc");
+    assert_eq!(
+        Fixture::new().send(call).await.status,
+        StatusCode::UNAUTHORIZED
+    );
 }
 
 #[tokio::test]
-async fn the_server_itself_is_admin_without_signing_in() {
+async fn the_server_itself_is_a_stranger() {
     let answer = Fixture::new()
         .send(Call::new(SERVER, "GET", "/api/drives"))
         .await;
-    assert_eq!(names(&answer.body), ["Photos"]);
-}
-
-#[tokio::test]
-async fn an_admin_on_the_server_who_signs_in_also_sees_their_files() {
-    let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
-    let call = Call::new(SERVER, "GET", "/api/drives").header("cookie", &cookie);
-    let answer = fixture.send(call).await;
-    assert_eq!(names(&answer.body), ["My files", "Shared", "Photos"]);
-}
-
-#[tokio::test]
-async fn signing_in_on_the_server_does_not_give_admin_rights_to_the_name() {
-    let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
-    let call = Call::new(SERVER, "GET", "/api/session").header("cookie", &cookie);
-    let here = fixture.send(call).await;
-    let away = fixture.get(&cookie, "/api/session").await;
-    assert_eq!(
-        (&here.body["admin"], &away.body["admin"]),
-        (&json!(true), &json!(false))
-    );
+    assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
@@ -403,14 +376,14 @@ async fn a_made_up_cookie_on_the_server_gives_no_name() {
     let answer = Fixture::new().send(call).await;
     assert_eq!(
         (&answer.body["admin"], &answer.body["name"]),
-        (&json!(true), &json!(""))
+        (&json!(false), &json!(""))
     );
 }
 
 #[tokio::test]
-async fn an_admin_without_a_name_signs_in_before_the_account_page() {
+async fn the_old_account_page_leads_to_the_sign_in_page() {
     let answer = Fixture::new()
-        .send(Call::new(SERVER, "GET", "/account"))
+        .send(Call::new(LISTED, "GET", "/account"))
         .await;
     assert_eq!(answer.place(), "/signin");
 }
@@ -418,17 +391,9 @@ async fn an_admin_without_a_name_signs_in_before_the_account_page() {
 #[tokio::test]
 async fn an_admin_without_a_name_can_open_the_sign_in_page() {
     let answer = Fixture::new()
-        .send(Call::new(SERVER, "GET", "/signin"))
+        .send(Call::new(LISTED, "GET", "/signin"))
         .await;
     assert!(!answer.headers.contains_key("location"));
-}
-
-#[tokio::test]
-async fn an_admin_with_a_name_does_not_see_the_sign_in_page() {
-    let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
-    let call = Call::new(SERVER, "GET", "/signin").header("cookie", &cookie);
-    assert_eq!(fixture.send(call).await.place(), "/");
 }
 
 #[tokio::test]
@@ -443,35 +408,18 @@ async fn a_request_through_a_proxy_on_the_server_is_a_stranger() {
 #[tokio::test]
 async fn a_person_who_becomes_an_admin_sees_the_drives() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
+    let person = fixture.join("Ada").await;
     let people = fixture.state.catalog().people();
     people.accounts().set_admin("Ada", true).unwrap();
-    let answer = fixture.get(&cookie, "/api/drives").await;
+    let answer = fixture.get(&person, "/api/drives").await;
     assert_eq!(names(&answer.body), ["My files", "Shared", "Photos"]);
-}
-
-#[tokio::test]
-async fn a_folder_that_is_already_there_is_not_given_away() {
-    let fixture = Fixture::new();
-    fs::create_dir(fixture.in_vault("Ada")).unwrap();
-    let answer = fixture.enter(PHONE, "/api/people", "Ada", PASSWORD).await;
-    assert_eq!(answer.status, StatusCode::CONFLICT);
-}
-
-#[tokio::test]
-async fn a_name_cannot_lead_out_of_the_vaults() {
-    let fixture = Fixture::new();
-    let answer = fixture
-        .enter(PHONE, "/api/people", "../Ada", PASSWORD)
-        .await;
-    assert_eq!(answer.status, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
 async fn nobody_can_join_before_the_vaults_are_set_up() {
     let fixture = Fixture::without_vaults();
-    let answer = fixture.enter(PHONE, "/api/people", "Ada", PASSWORD).await;
-    assert!(answer.message().contains("ask the person who runs it"));
+    let answer = fixture.get("Ada", "/api/session").await;
+    assert!(answer.body["problem"].as_str().unwrap().contains("vaults"));
 }
 
 #[tokio::test]
@@ -480,99 +428,20 @@ async fn no_account_is_made_when_the_folder_cannot_be_made() {
     let vaults = fixture.drive.path().join("Vaults");
     fs::remove_dir(&vaults).unwrap();
     fs::write(&vaults, "not a folder").unwrap();
-    let answer = fixture.enter(PHONE, "/api/people", "Ada", PASSWORD).await;
+    let answer = fixture.get("Ada", "/api/session").await;
     let people = fixture.state.catalog().people().accounts().people();
-    assert_eq!(
-        (answer.status, people.len()),
-        (StatusCode::INTERNAL_SERVER_ERROR, 0)
-    );
-}
-
-#[tokio::test]
-async fn an_account_that_cannot_be_saved_leaves_no_folder() {
-    let fixture = Fixture::new();
-    fs::create_dir(fixture.settings.path().join("accounts.new")).unwrap();
-    let answer = fixture.enter(PHONE, "/api/people", "Ada", PASSWORD).await;
-    assert_eq!(
-        (answer.status, fixture.in_vault("Ada").exists()),
-        (StatusCode::INTERNAL_SERVER_ERROR, false)
-    );
-}
-
-#[tokio::test]
-async fn a_wrong_password_is_refused() {
-    let fixture = Fixture::new();
-    fixture.join("Ada").await;
-    let answer = fixture
-        .enter(PHONE, "/api/session", "Ada", "wrong word")
-        .await;
-    assert_eq!(answer.message(), "the name or the password is not right");
-}
-
-#[tokio::test]
-async fn signing_out_ends_the_visit() {
-    let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
-    let call = Call::new(PHONE, "DELETE", "/api/session").header("cookie", &cookie);
-    let gone = fixture.send(call).await;
-    let answer = fixture.get(&cookie, "/api/drives").await;
-    assert_eq!(
-        (gone.cookie().as_str(), answer.status),
-        ("sluice_session=", StatusCode::UNAUTHORIZED)
-    );
-}
-
-#[tokio::test]
-async fn a_person_can_change_their_password() {
-    let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
-    let body = json!({ "old_password": PASSWORD, "new_password": "another word" });
-    let changed = fixture.post(&cookie, "/api/session/password", body).await;
-    let answer = fixture
-        .enter(LAPTOP, "/api/session", "Ada", "another word")
-        .await;
-    assert_eq!(
-        (changed.status, answer.status),
-        (StatusCode::NO_CONTENT, StatusCode::NO_CONTENT)
-    );
-}
-
-#[tokio::test]
-async fn a_stranger_cannot_change_a_password() {
-    let fixture = Fixture::new();
-    let body = json!({ "old_password": PASSWORD, "new_password": "another word" });
-    let answer = fixture.post("other=1", "/api/session/password", body).await;
-    assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
+    assert_eq!((&answer.body["name"], people.len()), (&json!(""), 0));
 }
 
 #[tokio::test]
 async fn the_session_says_who_is_visiting() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
-    let answer = fixture.get(&cookie, "/api/session").await;
+    let person = fixture.join("Ada").await;
+    let answer = fixture.get(&person, "/api/session").await;
     assert_eq!(
         answer.body,
-        json!({ "name": "Ada", "admin": false, "vaults_ready": true, "network": false, "problem": "" })
+        json!({ "name": "Ada", "admin": false, "machine": false, "can_sign_in": false, "problem": "" })
     );
-}
-
-#[tokio::test]
-async fn scripts_on_the_page_cannot_read_the_cookie() {
-    let fixture = Fixture::new();
-    let answer = fixture.enter(PHONE, "/api/people", "Ada", PASSWORD).await;
-    let line = answer.headers["set-cookie"].to_str().unwrap();
-    assert!(line.ends_with("Path=/; HttpOnly; SameSite=Lax"));
-}
-
-#[tokio::test]
-async fn the_cookie_is_only_for_https_when_the_visit_is() {
-    let form = json!({ "name": "Ada", "password": PASSWORD });
-    let call = Call::new(SERVER, "POST", "/api/people")
-        .header("x-forwarded-proto", "https")
-        .body(form);
-    let answer = Fixture::new().send(call).await;
-    let line = answer.headers["set-cookie"].to_str().unwrap();
-    assert!(line.ends_with("; Secure"));
 }
 
 #[tokio::test]
@@ -587,19 +456,19 @@ async fn a_stranger_is_sent_to_the_sign_in_page() {
 #[tokio::test]
 async fn a_person_is_sent_away_from_the_settings_page() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
-    assert_eq!(fixture.get(&cookie, "/settings/").await.place(), "/");
+    let person = fixture.join("Ada").await;
+    assert_eq!(fixture.get(&person, "/settings/").await.place(), "/");
 }
 
 #[tokio::test]
 async fn a_person_does_not_see_the_jobs_of_others() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
+    let person = fixture.join("Ada").await;
     let jobs = fixture.state.jobs();
     jobs.start(None, String::from("Copying secret.txt"));
     jobs.start(Some(VaultKey::of("Ben")), String::from("Copying ben.txt"));
     jobs.start(Some(VaultKey::of("Ada")), String::from("Copying ada.txt"));
-    let answer = fixture.get(&cookie, "/api/jobs").await;
+    let answer = fixture.get(&person, "/api/jobs").await;
     let titles: Vec<&Value> = answer.body["jobs"]
         .as_array()
         .unwrap()
@@ -612,10 +481,10 @@ async fn a_person_does_not_see_the_jobs_of_others() {
 #[tokio::test]
 async fn a_person_cannot_stop_the_job_of_another() {
     let fixture = Fixture::new();
-    let cookie = fixture.join("Ada").await;
+    let person = fixture.join("Ada").await;
     let job = fixture.state.jobs().start(None, String::from("Copying"));
     let address = format!("/api/jobs/{}", job.id);
-    let call = Call::new(PHONE, "DELETE", &address).header("cookie", &cookie);
+    let call = Call::new(PHONE, "DELETE", &address).header(HEADER, &person);
     assert_eq!(fixture.send(call).await.status, StatusCode::NOT_FOUND);
 }
 

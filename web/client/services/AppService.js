@@ -8,7 +8,7 @@ export default class AppService {
   static _AND = ', '
   static _NO_KEY = /** @type {AppKey} */ ({ name: '', access_key: '', secret_key: '' })
   static _NO_FORM = /** @type {AppForm} */ ({ name: '', drive: '', file: '', space: '', addresses: '' })
-  static _EMPTY = /** @type {AppReport} */ ({ address: '', port: 0, guarded: true, drives: [], apps: [] })
+  static _EMPTY = /** @type {AppReport} */ ({ address: '', port: 0, drives: [], apps: [] })
 
   /** @type {AppClient} */
   @Needs
@@ -17,7 +17,6 @@ export default class AppService {
   busy = false
   address = ''
   port = 0
-  guarded = true
   /** @type {AppDrive[]} */
   drives = []
   /** @type {AppRow[]} */
@@ -158,10 +157,9 @@ export default class AppService {
 
   /** @param {AppReport | void} report */
   _show(report) {
-    const { address, port, guarded, drives, apps } = this._reportOf(report)
+    const { address, port, drives, apps } = this._reportOf(report)
     this.address = address
     this.port = port
-    this.guarded = guarded
     this.drives = drives
     this._apps = apps
     this.rows = apps.map((app) => this._rowOf(app))

@@ -9,10 +9,35 @@ use crate::{
 pub struct PlaceList;
 
 impl PlaceList {
-    pub fn of(catalog: &DriveCatalog, visitor: &Visitor, volumes: Vec<Volume>) -> Vec<DriveView> {
+    pub fn of(
+        catalog: &DriveCatalog,
+        visitor: &Visitor,
+        volumes: Vec<Volume>,
+        machine: Vec<Volume>,
+    ) -> Vec<DriveView> {
         let homes = Self::homes(catalog, visitor, &volumes);
         let drives = Self::drives(catalog, visitor, volumes);
-        homes.into_iter().chain(drives).collect()
+        let machine = machine.into_iter().map(Self::machine_view);
+        homes.into_iter().chain(drives).chain(machine).collect()
+    }
+
+    fn machine_view(volume: Volume) -> DriveView {
+        let key = DriveKey::of(&volume.path);
+        DriveView {
+            id: PlaceId::machine(&key),
+            name: volume.name.clone(),
+            path: volume.path.display().to_string(),
+            drive: key,
+            drive_name: volume.name,
+            open: false,
+            total_bytes: volume.space.map(|space| space.total_bytes),
+            free_bytes: volume.space.map(|space| space.free_bytes),
+            shared: false,
+            writable: false,
+            vault: false,
+            place: None,
+            machine: true,
+        }
     }
 
     fn drives(catalog: &DriveCatalog, visitor: &Visitor, volumes: Vec<Volume>) -> Vec<DriveView> {
@@ -53,6 +78,7 @@ impl PlaceList {
             writable: drive.access == DriveAccess::ReadWrite,
             vault: !visitor.is_admin(),
             place: Some(place),
+            machine: false,
         })
     }
 

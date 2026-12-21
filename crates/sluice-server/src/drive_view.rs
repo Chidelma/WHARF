@@ -19,4 +19,6 @@ pub struct DriveView {
     pub vault: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub place: Option<HomePlace>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub machine: bool,
 }

@@ -11,4 +11,5 @@ export interface DriveView {
   writable: boolean
   vault?: boolean
   place?: 'mine' | 'shared'
+  machine?: boolean
 }

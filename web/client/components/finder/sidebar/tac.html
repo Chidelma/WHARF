@@ -15,9 +15,6 @@
   </logic>
   <nav aria-label="Places">
     <ul class="finder-nav">
-      <logic :if="drive.canSignIn">
-        <li><a class="finder-nav-row" href="/signin"><w-svg-icon path="M2 6a2 2 0 0 1 2-2h5.2l2 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"></w-svg-icon>My files<span class="finder-nav-note">Sign in</span></a></li>
-      </logic>
       <loop :for="group of drive.groups">
         <logic :if="group.title !== ''">
           <li class="finder-nav-title">{group.title}</li>
@@ -64,6 +61,12 @@
           </logic>
         </li>
       </loop>
+      <logic :if="drive.computer.length > 0">
+        <li class="finder-nav-title">This computer</li>
+        <loop :for="row of drive.computer">
+          <li><button type="button" class="finder-nav-row" :data-place="row.id" :aria-label="row.name + ', this computer, read only'" :aria-current="browse.driveId === row.id ? 'true' : 'false'" on:click="browse.openDrive(row.id, row.name, false)"><w-svg-icon path="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-6v2h3v2H7v-2h3v-2H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2v7h14V7z"></w-svg-icon>{row.name}<span class="finder-nav-note">Read only</span></button></li>
+        </loop>
+      </logic>
       <logic :if="drive.homes.length > 0">
         <li><button type="button" class="finder-nav-row" :aria-pressed="search.showRecent ? 'true' : 'false'" on:click="search.openRecent(drive.current)"><w-svg-icon path="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 3v6l4.6 2.8 1-1.7-3.6-2.1V7z"></w-svg-icon>Recent<logic :if="drive.hereTitle !== ''"><span class="finder-nav-note">{drive.hereTitle}</span></logic></button></li>
       </logic>

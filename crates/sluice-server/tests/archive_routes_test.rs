@@ -78,6 +78,7 @@ async fn send(root: &Path, request: axum::http::request::Builder, body: Body) ->
             path: root.to_path_buf(),
             access: DriveAccess::ReadWrite,
         }],
+        admin_from: vec![sluice_accounts::AddressRange::parse("127.0.0.1").unwrap()],
         ..ServerConfig::default()
     };
     let state = ServerState::new(

@@ -5,5 +5,4 @@ pub struct PersonView {
     pub id: String,
     pub name: String,
     pub admin: bool,
-    pub network: bool,
 }

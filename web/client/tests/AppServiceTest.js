@@ -1,7 +1,7 @@
 @Test(AppTestSetup, {"partition":"tests"})
 export default class AppServiceTest {
   static PHOTOS = { name: 'photos', drive_name: 'Files', connected: true, writable: true, access_key: 'SL1', allow: ['192.168.1.5/32', 'fd00::1/128', '10.42.0.0/16'], file_bytes: 2500000000 }
-  static REPORT = { address: 'http://127.0.0.1:9000', port: 9000, guarded: true, drives: [{ id: 'd1', name: 'Files' }], apps: [AppServiceTest.PHOTOS] }
+  static REPORT = { address: 'http://127.0.0.1:9000', port: 9000, drives: [{ id: 'd1', name: 'Files' }], apps: [AppServiceTest.PHOTOS] }
   static KEY = { name: 'photos', access_key: 'SL2', secret_key: 'secret' }
 
   /** @type {AppClient} */
@@ -56,7 +56,7 @@ export default class AppServiceTest {
 
   async testAnEmptyAnswerShowsNoApps() {
     const page = await this.page(undefined, null)
-    Assert.equals('0 true true', `${page.rows.length} ${page.ready} ${page.guarded}`)
+    Assert.equals('0 true', `${page.rows.length} ${page.ready}`)
   }
 
   async testTheFirstDriveIsChosen() {

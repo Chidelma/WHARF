@@ -1,6 +1,6 @@
 @Test(SettingTestSetup, {"partition":"tests"})
 export default class SettingServiceTest {
-  static ADA = { id: 'vault-1', name: 'Ada', admin: false, network: false }
+  static ADA = { id: 'vault-1', name: 'Ada', admin: false }
   static MUSIC = { id: 'c', name: 'Music', path: '/Volumes/Music', open: true, connected: true, writable: true, group: '' }
   static REPORT = { drives: [SettingServiceTest.MUSIC], limits: { file_bytes: 2500000000 }, people: [SettingServiceTest.ADA] }
 
@@ -22,7 +22,7 @@ export default class SettingServiceTest {
       this.calls.push(`${kind} ${JSON.stringify(args)}`)
       return answer()
     }
-    this.peopleClient = { getReport: async () => report, setDrive: call('drive'), setLimits: call('limits'), setAdmin: call('admin'), setPassword: call('password'), removePerson: call('remove') }
+    this.peopleClient = { getReport: async () => report, setDrive: call('drive'), setLimits: call('limits'), setAdmin: call('admin'), removePerson: call('remove') }
     this.documentTitle = { set: () => undefined }
     const page = this.construct(SettingService)
     await page.initialize()
@@ -93,13 +93,6 @@ export default class SettingServiceTest {
     const page = await this.asked('admin')
     await page.changeAdmin(null)
     Assert.equals('admin ["vault-1",{"admin":true}] Ada is an admin now.', `${this.calls.join()} ${page.saved}`)
-  }
-
-  async testGivesANewPassword() {
-    const page = await this.asked('password')
-    page.typePassword({ target: { value: 'battery staple' } })
-    await page.setPassword(null)
-    Assert.equals('password ["vault-1",{"password":"battery staple"}] ', `${this.calls.join()} ${page.password}`)
   }
 
   async testRemovesAPerson() {

@@ -27,15 +27,11 @@ impl Lister {
     pub fn people(people: &[Person]) -> Outcome {
         let rows = people.iter().map(|person| {
             let role = if person.admin { "admin" } else { "person" };
-            let way = match person.network {
-                true => "named by the network",
-                false => "signs in with a password",
-            };
-            format!("{}: {role}, {way}", person.name)
+            format!("{}: {role}", person.name)
         });
-        let data = people.iter().map(|person| {
-            json!({ "name": person.name, "admin": person.admin, "network": person.network })
-        });
+        let data = people
+            .iter()
+            .map(|person| json!({ "name": person.name, "admin": person.admin }));
         Self::page(rows.collect(), data.collect())
     }
 

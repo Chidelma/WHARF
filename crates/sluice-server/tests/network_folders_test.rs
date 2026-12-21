@@ -91,15 +91,6 @@ fn the_system_disk_is_not_on_the_network() {
 }
 
 #[test]
-fn no_vault_is_made_on_a_disk_of_the_server() {
-    let disk = tempfile::TempDir::new().unwrap();
-    let catalog = with_people_on(disk.path());
-    let answer = catalog.join("Ada", "a long password");
-    assert!(matches!(answer, Err(BrowseError::DriveAway)));
-    assert!(!disk.path().join("Vaults").exists());
-}
-
-#[test]
 fn no_person_from_the_network_gets_a_vault_on_a_disk_of_the_server() {
     let disk = tempfile::TempDir::new().unwrap();
     let catalog = with_people_on(disk.path());

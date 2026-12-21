@@ -40,6 +40,9 @@ zip.workspace = true
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
 [dev-dependencies]
 aws-sdk-s3.workspace = true
 aws-credential-types = { version = "1.4", features = ["hardcoded-credentials"] }

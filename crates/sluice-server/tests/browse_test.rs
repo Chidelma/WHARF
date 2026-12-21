@@ -36,7 +36,7 @@ fn router(root: &Path) -> axum::Router {
         listen: None,
         s3_listen: None,
         hosts: Vec::new(),
-        admin_from: Vec::new(),
+        admin_from: vec![sluice_accounts::AddressRange::parse("127.0.0.1").unwrap()],
         people_from: None,
         people: sluice_server::PeopleSetup::default(),
         connected_buckets: Vec::new(),

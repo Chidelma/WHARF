@@ -6,7 +6,6 @@ use crate::{AppDrive, AppView};
 pub struct AppReport {
     pub address: String,
     pub port: u16,
-    pub guarded: bool,
     pub drives: Vec<AppDrive>,
     pub apps: Vec<AppView>,
 }

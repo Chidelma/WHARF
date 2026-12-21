@@ -32,7 +32,10 @@ async fn send(request: Request<Body>) -> Response<Body> {
     let folder = web_folder();
     let state = ServerState::new(
         DriveCatalog::new(
-            ServerConfig::default(),
+            ServerConfig {
+                admin_from: vec![sluice_accounts::AddressRange::parse("127.0.0.1").unwrap()],
+                ..ServerConfig::default()
+            },
             NetworkFolders::fixed(vec![std::env::temp_dir()]),
         ),
         VolumeSource::fixed(Vec::new()),

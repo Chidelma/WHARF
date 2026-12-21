@@ -4,7 +4,7 @@ import { SizeUtils } from '/shared/utils/SizeUtils.js'
 @Service
 export default class SettingService {
   static _LIMITS_SAVED = 'The limit is saved.'
-  static _NOBODY = /** @type {PersonView} */ ({ id: '', name: '', admin: false, network: false })
+  static _NOBODY = /** @type {PersonView} */ ({ id: '', name: '', admin: false })
   static _EMPTY = /** @type {PeopleReport} */ ({ drives: [], limits: {}, people: [] })
 
   /** @type {PeopleClient} */
@@ -27,11 +27,10 @@ export default class SettingService {
   limitsSaved = ''
   peopleNotice = ''
   saved = ''
-  /** @type {'' | 'admin' | 'password' | 'remove'} */
+  /** @type {'' | 'admin' | 'remove'} */
   question = ''
   /** @type {PersonView} */
   person = SettingService._NOBODY
-  password = ''
 
   @OnStart
   async initialize() {
@@ -80,7 +79,7 @@ export default class SettingService {
 
   /**
    * @param {Event | null} event
-   * @param {'admin' | 'password' | 'remove'} question
+   * @param {'admin' | 'remove'} question
    * @param {string} id
    */
   ask(event, question, id) {
@@ -95,23 +94,11 @@ export default class SettingService {
     this._close()
   }
 
-  /** @param {Event} event */
-  typePassword(event) {
-    const input = /** @type {HTMLInputElement} */ (event.target)
-    this.password = input.value
-  }
-
   /** @param {Event | null} event */
   async changeAdmin(event) {
     const { id, name, admin } = this.person
     const answers = [`${name} is an admin now.`, `${name} is not an admin any more.`]
     await this._answer(() => this.peopleClient.setAdmin(id, { admin: !admin }), answers[Number(admin)])
-  }
-
-  /** @param {Event | null} event */
-  async setPassword(event) {
-    const { id, name } = this.person
-    await this._answer(() => this.peopleClient.setPassword(id, { password: this.password }), `${name} has a new password. Tell it to them in a safe way.`)
   }
 
   /** @param {Event | null} event */
@@ -146,7 +133,6 @@ export default class SettingService {
 
   _close() {
     this.question = ''
-    this.password = ''
     this.peopleNotice = ''
     this.person = SettingService._NOBODY
   }

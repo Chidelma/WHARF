@@ -22,7 +22,7 @@
           </logic>
           <logic :if="setting.askedDrive === place.id">
             <form class="settings-question" on:submit.prevent="setting.setDrive(place.id, true)">
-              <p>Everyone with an account gets My files and Shared on {place.name}. Sluice makes a folder named Vaults there, and can then change files on this drive.</p>
+              <p>Everyone who comes in through the VPN gets My files and Shared on {place.name}. Sluice makes a folder named Vaults there, and can then change files on this drive.</p>
               <button type="submit" class="settings-button settings-main" :disabled="setting.busy">Open {place.name} for people</button>
               <button type="button" class="settings-button" on:click="setting.askDrive('')">Cancel</button>
             </form>

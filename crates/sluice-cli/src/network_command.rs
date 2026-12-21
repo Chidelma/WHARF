@@ -19,6 +19,6 @@ pub enum NetworkCommand {
         )]
         from: Vec<String>,
     },
-    #[command(about = "Stop using a header. People sign in with a name and a password")]
+    #[command(about = "Stop using a header. Nobody but an admin can come in")]
     Remove,
 }

@@ -3,7 +3,6 @@ import { SizeUtils } from '/shared/utils/SizeUtils.js'
 
 @Service
 export default class DriveService {
-  static _MINE = 'mine'
   static _SHARED = 'shared'
   static _UNKNOWN_SPACE = 'Space unknown'
   static _PERSON = /** @type {'person'} */ ('person')
@@ -32,7 +31,8 @@ export default class DriveService {
   storage = []
   trashId = ''
   trashName = ''
-  canSignIn = false
+  /** @type {DriveRow[]} */
+  computer = []
   /** @type {DriveView[]} */
   _drives = []
   /** @type {MirrorRow[]} */
@@ -220,20 +220,15 @@ export default class DriveService {
   }
 
   #build() {
-    this.rows = this._drives.map((drive) => this.#rowOf(drive))
+    this.rows = this._drives.filter((drive) => !DriveService._isComputer(drive)).map((drive) => this.#rowOf(drive))
+    this.computer = this._drives.filter(DriveService._isComputer).map((drive) => this.#rowOf(drive))
     this.choices = this.#choicesOf()
     this.current = this.#keyNow()
     this.homes = this.#rowsHere().filter((row) => row.place !== '')
     this.groups = this.#groupsOf()
     this.hereTitle = this.#hereTitleOf()
     this.whole = this.#rowsHere().filter((row) => row.place === '')
-    this.canSignIn = this.#mayJoin()
     this.storage = this.#storageOf()
-  }
-
-  /** @returns {boolean} */
-  #mayJoin() {
-    return [this.rows.some((row) => row.open), !this.rows.some(DriveService._isMine)].every(Boolean)
   }
 
   /** @returns {string} */
@@ -287,11 +282,11 @@ export default class DriveService {
   }
 
   /**
-   * @param {DriveRow} drive
+   * @param {DriveView} drive
    * @returns {boolean}
    */
-  static _isMine(drive) {
-    return drive.place === DriveService._MINE
+  static _isComputer(drive) {
+    return drive.machine === true
   }
 
   /**

@@ -39,6 +39,10 @@ impl Caller {
         }
     }
 
+    fn signed_in_here(state: &ServerState, headers: &HeaderMap) -> bool {
+        SessionCookie::read(headers).is_some_and(|token| state.machine_door().knows(&token))
+    }
+
     fn with_key(state: &ServerState, key: &str) -> Visitor {
         match state.machine_key().matches(key) {
             true => Visitor::Admin { name: None },
@@ -51,11 +55,23 @@ impl Caller {
         headers: &HeaderMap,
         extensions: &Extensions,
     ) -> Visitor {
-        let name = Self::network_name(state.catalog(), headers, extensions);
         Self::note_visit(state, headers, extensions);
-        match Self::address_admin(state.catalog(), headers, extensions) {
-            Some(_) => Self::admin_here(state, headers),
-            None => Self::person(state, headers, name).await,
+        match Self::signed_in_here(state, headers) {
+            true => Visitor::Machine,
+            false => Self::from_network(state, headers, extensions).await,
+        }
+    }
+
+    async fn from_network(
+        state: &Arc<ServerState>,
+        headers: &HeaderMap,
+        extensions: &Extensions,
+    ) -> Visitor {
+        let name = Self::network_name(state.catalog(), headers, extensions);
+        let admin = Self::address_admin(state.catalog(), headers, extensions);
+        match admin {
+            Some(admin) => admin,
+            None => Self::network_visitor(state, name).await,
         }
     }
 
@@ -74,25 +90,6 @@ impl Caller {
             .filter(|_| !Self::came_through_proxy(catalog, headers))
             .filter(|address| catalog.may_change_settings(*address))
             .map(|_| Visitor::Admin { name: None })
-    }
-
-    fn admin_here(state: &ServerState, headers: &HeaderMap) -> Visitor {
-        let person = Self::signed_in(state, headers);
-        let name = person.and_then(|person| person.name().map(String::from));
-        Visitor::Admin { name }
-    }
-
-    async fn person(
-        state: &Arc<ServerState>,
-        headers: &HeaderMap,
-        name: Option<String>,
-    ) -> Visitor {
-        let guest = Self::network_visitor(state, name).await;
-        let known = match guest {
-            Visitor::Person { .. } | Visitor::Admin { .. } => None,
-            _ => Self::signed_in(state, headers),
-        };
-        known.unwrap_or(guest)
     }
 
     async fn network_visitor(state: &Arc<ServerState>, name: Option<String>) -> Visitor {
@@ -118,13 +115,6 @@ impl Caller {
     ) -> Option<String> {
         let source = catalog.people_from()?;
         source.name_in(Self::address_of(extensions)?, headers)
-    }
-
-    fn signed_in(state: &ServerState, headers: &HeaderMap) -> Option<Visitor> {
-        state
-            .catalog()
-            .people()
-            .visitor(&SessionCookie::read(headers)?)
     }
 
     fn address_of(extensions: &Extensions) -> Option<IpAddr> {

@@ -1,6 +1,7 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Visitor {
     Admin { name: Option<String> },
+    Machine,
     Person { name: String, vault: String },
     Refused { reason: String },
     Nobody,
@@ -8,7 +9,11 @@ pub enum Visitor {
 
 impl Visitor {
     pub fn is_admin(&self) -> bool {
-        matches!(self, Self::Admin { .. })
+        matches!(self, Self::Admin { .. } | Self::Machine)
+    }
+
+    pub fn is_machine(&self) -> bool {
+        matches!(self, Self::Machine)
     }
 
     pub fn vault(&self) -> Option<&str> {
@@ -33,7 +38,7 @@ impl Visitor {
         match self {
             Self::Admin { name } => name.as_deref(),
             Self::Person { name, .. } => Some(name),
-            Self::Refused { .. } | Self::Nobody => None,
+            Self::Machine | Self::Refused { .. } | Self::Nobody => None,
         }
     }
 }

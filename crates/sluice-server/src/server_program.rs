@@ -15,9 +15,9 @@ use sluice_s3::AwsFiles;
 use tokio::signal;
 
 use crate::{
-    AddressRule, AppBoard, BucketBoard, CommandLine, ConfigFile, DriveCatalog, MachineKey,
-    MirrorHost, NetworkFolders, PeopleBoard, S3App, ServerConfig, ServerError, ServerOptions,
-    ServerState, StopSignal, VolumeSource, WebApp,
+    AddressRule, AppBoard, BucketBoard, CommandLine, ConfigFile, DriveCatalog, MachineDrives,
+    MachineKey, MachineLogin, MirrorHost, NetworkFolders, PeopleBoard, S3App, ServerConfig,
+    ServerError, ServerOptions, ServerState, StopSignal, VolumeSource, WebApp,
 };
 
 pub struct ServerProgram;
@@ -53,12 +53,14 @@ impl ServerProgram {
         let machine_key = Self::open_machine_key(&config_path)?;
         Self::name_closed_folders(&config);
         let catalog = DriveCatalog::new(config, NetworkFolders::system())
+            .with_machine(MachineDrives::system())
             .with_file(config_path.clone())
             .with_people(people);
         let state = ServerState::new(catalog, VolumeSource::system())
             .with_buckets(buckets)
             .with_apps(apps)
-            .with_machine_key(machine_key);
+            .with_machine_key(machine_key)
+            .with_machine_login(MachineLogin::system(Self::in_container()));
         let slot = state.mirror_slot();
         std::thread::spawn(move || Self::open_mirrors(&config_path, aws, &slot));
         let runtime = Builder::new_multi_thread().enable_all().build()?;
@@ -109,8 +111,12 @@ impl ServerProgram {
         MachineKey::open(config_path).map_err(|source| ServerError::ConfigRead { path, source })
     }
 
+    fn in_container() -> bool {
+        env::var_os(Self::CONTAINER_VARIABLE).is_some()
+    }
+
     fn check_address(address: IpAddr) -> Result<(), ServerError> {
-        match env::var_os(Self::CONTAINER_VARIABLE).is_some() {
+        match Self::in_container() {
             true => AddressRule::check_in_container(address),
             false => AddressRule::check(address),
         }

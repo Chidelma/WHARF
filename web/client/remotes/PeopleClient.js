@@ -29,14 +29,6 @@ export default class PeopleClient {
 
   /**
    * @param {string} person
-   * @param {NewPasswordRequest} body
-   * @returns {Promise<PeopleReport | void>}
-   */
-  @PostRequest("/api/settings/people/{person}/password")
-  async setPassword(@PathVariable("person") person, @RequestBody body) {}
-
-  /**
-   * @param {string} person
    * @returns {Promise<PeopleReport | void>}
    */
   @DeleteRequest("/api/settings/people/{person}")

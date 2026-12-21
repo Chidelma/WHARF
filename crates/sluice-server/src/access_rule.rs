@@ -4,12 +4,7 @@ pub struct AccessRule;
 
 impl AccessRule {
     const API: &'static str = "/api/";
-    const OPEN: [&'static str; 4] = [
-        "/api/health",
-        "/api/session",
-        "/api/session/password",
-        "/api/people",
-    ];
+    const OPEN: [&'static str; 2] = ["/api/health", "/api/session"];
     const OWN_LISTS: [&'static str; 4] = [
         "/api/drives",
         "/api/recent",
@@ -29,7 +24,7 @@ impl AccessRule {
         let open = !path.starts_with(Self::API) || Self::OPEN.contains(&path);
         match visitor {
             _ if open => Ok(()),
-            Visitor::Admin { .. } => Ok(()),
+            Visitor::Admin { .. } | Visitor::Machine => Ok(()),
             Visitor::Person { .. } => Self::check_person(path),
             Visitor::Refused { .. } | Visitor::Nobody => Err(BrowseError::SignInNeeded),
         }
@@ -37,29 +32,25 @@ impl AccessRule {
 
     pub fn other_page(visitor: &Visitor, path: &str) -> Option<&'static str> {
         let page = path.trim_end_matches(Self::INDEX).trim_end_matches('/');
+        Self::old_page(page).or_else(|| Self::page_for(visitor, page))
+    }
+
+    fn old_page(page: &str) -> Option<&'static str> {
+        (page == Self::ACCOUNT).then_some(Self::SIGN_IN)
+    }
+
+    fn page_for(visitor: &Visitor, page: &str) -> Option<&'static str> {
         match visitor {
             Visitor::Refused { .. } | Visitor::Nobody => Self::page_for_nobody(page),
-            Visitor::Person { .. } => Self::page_for_person(page),
-            Visitor::Admin { name } => Self::page_for_admin(name.is_some(), page),
+            Visitor::Person { .. } => Self::home_when(page == Self::SETTINGS),
+            Visitor::Admin { .. } | Visitor::Machine => None,
         }
     }
 
     fn page_for_nobody(page: &str) -> Option<&'static str> {
-        ["", Self::ACCOUNT, Self::SETTINGS]
+        ["", Self::SETTINGS]
             .contains(&page)
             .then_some(Self::SIGN_IN)
-    }
-
-    fn page_for_person(page: &str) -> Option<&'static str> {
-        Self::home_when([Self::SIGN_IN, Self::SETTINGS].contains(&page))
-    }
-
-    fn page_for_admin(named: bool, page: &str) -> Option<&'static str> {
-        let (closed, open) = match named {
-            true => (Self::SIGN_IN, Self::HOME),
-            false => (Self::ACCOUNT, Self::SIGN_IN),
-        };
-        (page == closed).then_some(open)
     }
 
     fn home_when(leave: bool) -> Option<&'static str> {

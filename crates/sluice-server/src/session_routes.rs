@@ -6,8 +6,7 @@ use axum::http::StatusCode;
 use axum::http::header::{HeaderName, InvalidHeaderValue, SET_COOKIE};
 
 use crate::{
-    BlockingWork, BrowseError, Caller, PasswordRequest, ServerState, SessionCookie, SessionView,
-    SignInRequest, Visitor,
+    BlockingWork, BrowseError, Caller, ServerState, SessionCookie, SessionView, SignInRequest,
 };
 
 pub struct SessionRoutes;
@@ -18,37 +17,13 @@ type Answer = Result<(StatusCode, Cookie), BrowseError>;
 
 impl SessionRoutes {
     pub async fn view(State(state): Shared, caller: Caller) -> Json<SessionView> {
-        let name = caller.visitor.name().unwrap_or_default();
-        let people = state.catalog().people();
-        let joining = state.catalog().check_joining();
-        let vaults_ready = state.catalog().can_join();
         Json(SessionView {
-            name: name.to_string(),
+            name: caller.visitor.name().unwrap_or_default().to_string(),
             admin: caller.visitor.is_admin(),
-            vaults_ready,
-            network: people.is_from_network(name),
-            problem: Self::problem_of(&caller.visitor, joining),
+            machine: caller.visitor.is_machine(),
+            can_sign_in: state.machine_door().is_open(),
+            problem: caller.visitor.reason().unwrap_or_default().to_string(),
         })
-    }
-
-    fn problem_of(visitor: &Visitor, joining: Result<(), BrowseError>) -> String {
-        let closed = || joining.err().map(|error| error.to_string());
-        visitor
-            .reason()
-            .map(String::from)
-            .or_else(closed)
-            .unwrap_or_default()
-    }
-
-    pub async fn join(
-        State(state): Shared,
-        caller: Caller,
-        Json(request): Json<SignInRequest>,
-    ) -> Answer {
-        let token =
-            BlockingWork::run(move || state.catalog().join(&request.name, &request.password))
-                .await?;
-        Self::with_cookie(SessionCookie::start(&token, caller.secure))
     }
 
     pub async fn sign_in(
@@ -56,43 +31,21 @@ impl SessionRoutes {
         caller: Caller,
         Json(request): Json<SignInRequest>,
     ) -> Answer {
-        let people = state.catalog().people();
+        let source = caller.source.clone();
         let token = BlockingWork::run(move || {
-            let accounts = people.accounts();
-            Ok(accounts.sign_in(&request.name, &request.password, &caller.source)?)
+            state
+                .machine_door()
+                .sign_in(&request.name, &request.password, &source)
         })
         .await?;
         Self::with_cookie(SessionCookie::start(&token, caller.secure))
     }
 
     pub async fn sign_out(State(state): Shared, caller: Caller) -> Answer {
-        let people = state.catalog().people();
-        let token = caller.token.unwrap_or_default();
-        BlockingWork::run(move || Ok(people.accounts().sign_out(&token)?)).await?;
+        state
+            .machine_door()
+            .sign_out(&caller.token.unwrap_or_default());
         Self::with_cookie(SessionCookie::end(caller.secure))
-    }
-
-    pub async fn change_password(
-        State(state): Shared,
-        caller: Caller,
-        Json(request): Json<PasswordRequest>,
-    ) -> Answer {
-        let people = state.catalog().people();
-        let name = caller
-            .visitor
-            .name()
-            .ok_or(BrowseError::SignInNeeded)?
-            .to_string();
-        let token = BlockingWork::run(move || {
-            Ok(people.accounts().change_password(
-                &name,
-                &request.old_password,
-                &request.new_password,
-                &caller.source,
-            )?)
-        })
-        .await?;
-        Self::with_cookie(SessionCookie::start(&token, caller.secure))
     }
 
     fn with_cookie(line: Result<axum::http::HeaderValue, InvalidHeaderValue>) -> Answer {

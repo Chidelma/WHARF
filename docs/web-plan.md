@@ -76,14 +76,16 @@ Three kinds of visitor (`Visitor` in `sluice-server`):
 
 | Visitor | How | Sees |
 |---|---|---|
-| Admin | The server itself (loopback, not through a proxy), an address in `admin_from`, or an admin account | Every drive and bucket, and the settings |
-| Person | Signed in with a name and a password, or named by the network's proxy (`people_from`) | The open drives; on each, My files (their own vault) and Shared (what others share with them) |
-| Nobody | Anyone else | The sign-in page |
+| Admin | An address in `admin_from`, a person made an admin, or the machine key | Every drive and bucket, and the settings |
+| Computer login | Signed in on `/signin` with the login of the account that runs Sluice | What an admin sees, and **This computer** for reading |
+| Person | Named by the network's proxy (`people_from`) | The open drives; on each, My files (their own vault) and Shared (what others share with them) |
+| Nobody | Anyone else, also the server itself | The computer login page |
 
 `VisitorGuard` finds the visitor before each request, and `AccessRule` refuses
 every API path that has no rule for that visitor. The S3 port serves admins by
-address only. Accounts and hashed sessions are in `accounts.json` (no
-database). The session is an `HttpOnly`, `SameSite=Lax` cookie.
+address only. People and admin marks are in `accounts.json` (no database).
+The computer login is an `HttpOnly`, `SameSite=Lax` cookie whose hash is kept
+in memory only.
 
 KWYCKR's page calls send no cookies, and it has no setting for that. So
 `SignedInCalls.js` sends the cookie with calls to this server's own `/api/`
@@ -91,7 +93,7 @@ and with no other call. Remove the script when KWYCKR has the setting.
 
 ## Security
 
-The VPN keeps strangers out, and the accounts keep people apart. The server also protects against mistakes and against
+The VPN keeps strangers out and names the people, and the vaults keep people apart. The server also protects against mistakes and against
 harmful web pages in a VPN user's browser:
 
 - It listens only on loopback, private (RFC 1918, ULA) or VPN (CGNAT
@@ -173,6 +175,7 @@ page files only.
 | W30 Command line | AI agents change the settings through a command line (owner's request, 2026-12-20). Done: `sluice` with drives, people, limits, network, groups, show and apply; every command can run twice and has `--dry-run` and `--json`; key files with mode 0600; the network setting changes while Sluice runs and shows the headers of the last visit. |
 | W31 One security group per app | Owner's request, 2026-12-20: "remove the Space per person on each drive"; "Security Groups was suppose to replace Apps"; "if the AI has access to the machine the app its on then it should have access to the app itself". Done: people have only the largest file as a limit; **Apps** and **Security groups** are one card, one group per app with its name, drive, addresses, key and limits; admin keys are gone, and Sluice writes its own key into `admin.key` (mode 0600) next to `server.json`. Old `apps.json` files with `groups` and old `server.json` files with `person_bytes` still open. |
 | W32 One use per drive | Owner's request, 2026-12-20: "a drive/volume cannot be used for both users and apps, only one". Done: a security group cannot be made on a drive that is open for people (409), a drive with an app folder cannot be opened for people (409), drives open for people are not offered for apps, **Settings** names the group on such a drive, `sluice apply` refuses a file that names one drive for both before it changes anything, and the server does not start when `server.json` and `apps.json` mix one drive. |
+| W33 Computer login | Owner's request, 2026-12-20: "the admins can use it when they want access to the internal/external drives. they'll have to provide the username/password of the machine"; answers "Remove all Sluice accounts", "Account running Sluice", "Read only". Done: Sluice accounts, passwords and the account page are gone, and people come in only through the VPN; `/signin` takes the name and password of the account that runs Sluice, checked by PAM or the Windows logon, and makes an admin who sees **This computer** (the computer's own disks) for reading only; off in a container; the server itself is no longer an admin, and the command line on the server uses `admin.key`. |
 
 Not in the first version: storage spread over several disks, object
 versions, policy files, `bucket.host` addresses, mounting new network

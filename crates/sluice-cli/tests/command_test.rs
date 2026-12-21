@@ -17,7 +17,6 @@ use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 
 struct Server {
-    state: Arc<ServerState>,
     address: String,
     folder: TempDir,
     _drive: TempDir,
@@ -40,10 +39,7 @@ impl Server {
             config: None,
         };
         let people = PeopleBoard::new(AccountStore::default(), ShareStore::default());
-        people
-            .accounts()
-            .create("Ada", "correct horse", &|_| Ok(()))
-            .unwrap();
+        people.accounts().from_network("Ada", &|_| Ok(())).unwrap();
         let machine_key = MachineKey::open(&file).unwrap();
         let folders = NetworkFolders::fixed(vec![atlas.clone()]);
         let catalog = DriveCatalog::new(ServerConfig::default(), folders)
@@ -60,13 +56,12 @@ impl Server {
             .with_apps(apps);
         let state = Arc::new(state);
         let runtime = Runtime::new().unwrap();
-        let web = WebApp::shared_router(&options, Arc::clone(&state))
+        let web = WebApp::shared_router(&options, state)
             .into_make_service_with_connect_info::<SocketAddr>();
         let listener = runtime.block_on(TcpListener::bind("127.0.0.1:0")).unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
         runtime.spawn(async move { axum::serve(listener, web).await });
         Self {
-            state,
             address,
             folder,
             _drive: drive,
@@ -81,7 +76,11 @@ impl Server {
     }
 
     fn run(&self, words: &str) -> Outcome {
-        self.with_key(words, None).unwrap()
+        self.with_key(words, self.key()).unwrap()
+    }
+
+    fn key(&self) -> Option<String> {
+        fs::read_to_string(self.folder.path().join("admin.key")).ok()
     }
 
     fn says(&self, words: &str) -> String {
@@ -89,7 +88,7 @@ impl Server {
     }
 
     fn error(&self, words: &str) -> CliError {
-        self.with_key(words, None).unwrap_err()
+        self.with_key(words, self.key()).unwrap_err()
     }
 
     fn file(&self, name: &str) -> String {
@@ -245,20 +244,9 @@ fn a_wrong_address_is_refused_before_it_is_sent() {
 #[test]
 fn people_are_changed_by_name() {
     let server = Server::start();
-    let password = server.file("password");
-    fs::write(&password, "a new long password\n").unwrap();
-    assert_eq!(
-        server.says("people list"),
-        "Ada: person, signs in with a password"
-    );
-    server.run(&format!("people password Ada --password-file {password}"));
-    let accounts = server.state.catalog().people();
-    assert!(
-        accounts
-            .accounts()
-            .sign_in("Ada", "a new long password", "test")
-            .is_ok()
-    );
+    assert_eq!(server.says("people list"), "Ada: person");
+    server.run("people admin Ada");
+    assert_eq!(server.says("people list"), "Ada: admin");
     server.run("people remove Ada");
     assert_eq!(server.says("people list"), "none");
     assert_eq!(server.error("people admin Ada").exit_code(), 4);
@@ -369,10 +357,10 @@ fn a_wrong_admin_key_is_refused() {
 }
 
 #[test]
-fn the_key_that_sluice_wrote_works_when_people_have_an_admin() {
+fn the_tool_needs_the_key_that_sluice_wrote() {
     let server = Server::start();
-    server.run("people admin Ada");
-    assert_eq!(server.error("drives list").exit_code(), 3);
+    let without = server.with_key("drives list", None);
+    assert_eq!(without.unwrap_err().exit_code(), 3);
     let file = server.file(MachineKey::FILE);
     let list = server.with_key(&format!("--admin-key-file {file} drives list"), None);
     assert!(list.is_ok());

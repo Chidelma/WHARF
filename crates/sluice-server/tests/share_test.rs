@@ -21,7 +21,7 @@ const LOCAL: &str = "127.0.0.1:50000";
 const OTHER: &str = "192.168.1.5:50000";
 const LISTED: &str = "192.168.1.9:50000";
 const SETTINGS: &str =
-    r#"{"shared_drives":[],"hosts":["files.home"],"admin_from":["192.168.1.9"]}"#;
+    r#"{"shared_drives":[],"hosts":["files.home"],"admin_from":["192.168.1.9","127.0.0.1"]}"#;
 
 struct Fixture {
     router: axum::Router,
@@ -48,10 +48,11 @@ impl Fixture {
     }
 
     fn without_file() -> Self {
-        let catalog = DriveCatalog::new(
-            ServerConfig::default(),
-            NetworkFolders::fixed(vec![std::env::temp_dir()]),
-        );
+        let config = ServerConfig {
+            admin_from: vec![sluice_accounts::AddressRange::parse("127.0.0.1").unwrap()],
+            ..ServerConfig::default()
+        };
+        let catalog = DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()]));
         Self::build(TempDir::new().unwrap(), catalog)
     }
 

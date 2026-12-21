@@ -31,3 +31,31 @@ fn the_system_disk_is_not_listed() {
     let listed = sluice_volumes::VolumeList::read();
     assert!(listed.iter().all(|volume| volume.path != disk));
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn the_start_disk_is_a_disk_of_the_computer() {
+    let listed = sluice_volumes::VolumeList::read_machine();
+    let root = listed
+        .iter()
+        .find(|volume| volume.path == std::path::Path::new("/"));
+    assert!(root.is_some_and(|volume| !volume.name.is_empty()));
+}
+
+#[cfg(windows)]
+#[test]
+fn the_system_drive_is_a_disk_of_the_computer() {
+    let listed = sluice_volumes::VolumeList::read_machine();
+    assert!(
+        listed
+            .iter()
+            .any(|volume| volume.name.starts_with("Local Disk"))
+    );
+}
+
+#[test]
+fn a_network_drive_is_never_a_disk_of_the_computer() {
+    let network = sluice_volumes::VolumeList::read();
+    let machine = sluice_volumes::VolumeList::read_machine();
+    assert!(network.iter().all(|volume| !machine.contains(volume)));
+}

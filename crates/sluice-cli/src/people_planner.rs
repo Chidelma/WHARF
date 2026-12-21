@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use serde_json::json;
 
 use crate::{CliError, PeopleReport, Person, Plan, ServerLink, Size, Step, WantedLimits};
@@ -51,18 +49,6 @@ impl PeoplePlanner {
                 says,
             )
         }))
-    }
-
-    pub fn set_password(&self, name: &str, file: &Path) -> Result<Plan, CliError> {
-        let person = self.person(name)?;
-        let password = std::fs::read_to_string(file).map_err(|error| {
-            CliError::BadInput(format!("{} cannot be read: {error}", file.display()))
-        })?;
-        Ok(Plan::of(Step::save(
-            Self::path(person, "/password"),
-            json!({ "password": password.trim_end_matches(['\r', '\n']) }),
-            format!("Give {name} a new password"),
-        )))
     }
 
     pub fn remove(&self, name: &str) -> Plan {

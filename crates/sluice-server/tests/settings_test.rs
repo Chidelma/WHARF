@@ -8,10 +8,10 @@ use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sluice_accounts::{AccountStore, ShareStore};
+use sluice_accounts::{AccountStore, AddressRange, ShareStore};
 use sluice_server::{
-    ConfigFile, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, ServerConfig,
-    ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
+    ConfigFile, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeopleSource,
+    ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
 };
 use sluice_volumes::Volume;
 use tempfile::TempDir;
@@ -19,7 +19,7 @@ use tower::ServiceExt;
 
 const SERVER: &str = "127.0.0.1:50000";
 const PHONE: &str = "100.64.0.9:50000";
-const PASSWORD: &str = "correct horse";
+const HEADER: &str = "x-vpn-user";
 
 struct Fixture {
     web: axum::Router,
@@ -42,6 +42,11 @@ impl Fixture {
                 Self::shared(&drive, access),
                 Self::shared(&second, DriveAccess::ReadWrite),
             ],
+            admin_from: vec![AddressRange::parse("127.0.0.1").unwrap()],
+            people_from: Some(PeopleSource {
+                header: String::from(HEADER),
+                proxies: vec![AddressRange::parse("100.64.0.9").unwrap()],
+            }),
             ..ServerConfig::default()
         };
         let path = settings.path().join("server.json");
@@ -87,13 +92,37 @@ impl Fixture {
     }
 
     async fn ask(&self, peer: &str, method: &str, path: &str, body: Value) -> (StatusCode, Value) {
-        let mut request = Request::builder()
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("host", "localhost:8080")
+            .header("content-type", "application/json");
+        self.send(request, peer, body).await
+    }
+
+    async fn ask_as(
+        &self,
+        person: &str,
+        method: &str,
+        path: &str,
+        body: Value,
+    ) -> (StatusCode, Value) {
+        let request = Request::builder()
             .method(method)
             .uri(path)
             .header("host", "localhost:8080")
             .header("content-type", "application/json")
-            .body(Body::from(body.to_string()))
-            .unwrap();
+            .header(HEADER, person);
+        self.send(request, PHONE, body).await
+    }
+
+    async fn send(
+        &self,
+        request: axum::http::request::Builder,
+        peer: &str,
+        body: Value,
+    ) -> (StatusCode, Value) {
+        let mut request = request.body(Body::from(body.to_string())).unwrap();
         let peer: SocketAddr = peer.parse().unwrap();
         request.extensions_mut().insert(ConnectInfo(peer));
         let response = self.web.clone().oneshot(request).await.unwrap();
@@ -118,15 +147,11 @@ impl Fixture {
     async fn with_ada() -> Self {
         let fixture = Self::new();
         let (kept, _) = fixture.open(&fixture.drive).await;
-        let form = json!({"name": "Ada", "password": PASSWORD});
-        let (joined, _) = fixture.ask(PHONE, "POST", "/api/people", form).await;
-        assert_eq!((kept, joined), (StatusCode::OK, StatusCode::NO_CONTENT));
+        let (_, session) = fixture
+            .ask_as("Ada", "GET", "/api/session", Value::Null)
+            .await;
+        assert_eq!((kept, &session["name"]), (StatusCode::OK, &json!("Ada")));
         fixture
-    }
-
-    async fn sign_in(&self, password: &str) -> StatusCode {
-        let form = json!({"name": "Ada", "password": password});
-        self.ask(PHONE, "POST", "/api/session", form).await.0
     }
 
     fn saved(&self) -> ServerConfig {
@@ -207,22 +232,11 @@ async fn a_new_person_gets_a_vault_on_every_open_drive() {
     let fixture = Fixture::new();
     fixture.open(&fixture.drive).await;
     fixture.open(&fixture.second).await;
-    let form = json!({"name": "Ada", "password": PASSWORD});
-    fixture.ask(PHONE, "POST", "/api/people", form).await;
+    fixture
+        .ask_as("Ada", "GET", "/api/drives", Value::Null)
+        .await;
     assert!(fixture.drive.path().join("Vaults/Ada").is_dir());
     assert!(fixture.second.path().join("Vaults/Ada").is_dir());
-}
-
-#[tokio::test]
-async fn a_name_that_is_used_on_one_drive_makes_no_vault_on_the_others() {
-    let fixture = Fixture::new();
-    fixture.open(&fixture.drive).await;
-    fixture.open(&fixture.second).await;
-    fs::create_dir(fixture.second.path().join("Vaults/Ada")).unwrap();
-    let form = json!({"name": "Ada", "password": PASSWORD});
-    let (status, _) = fixture.ask(PHONE, "POST", "/api/people", form).await;
-    assert_eq!(status, StatusCode::CONFLICT);
-    assert!(!fixture.drive.path().join("Vaults/Ada").exists());
 }
 
 #[tokio::test]
@@ -250,7 +264,7 @@ async fn limits_can_be_taken_away() {
 async fn people_are_listed() {
     let fixture = Fixture::with_ada().await;
     let (_, report) = fixture.admin("GET", "/api/settings", Value::Null).await;
-    let ada = json!([{"id": VaultKey::of("Ada"), "name": "Ada", "admin": false, "network": false}]);
+    let ada = json!([{"id": VaultKey::of("Ada"), "name": "Ada", "admin": false}]);
     assert_eq!(report["people"], ada);
 }
 
@@ -265,28 +279,12 @@ async fn a_person_can_become_an_admin() {
 }
 
 #[tokio::test]
-async fn a_new_password_replaces_the_old_one() {
-    let fixture = Fixture::with_ada().await;
-    let body = json!({"password": "battery staple"});
-    let (status, _) = fixture
-        .admin("POST", &person_address("Ada", "/password"), body)
-        .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(fixture.sign_in(PASSWORD).await, StatusCode::FORBIDDEN);
-    assert_eq!(
-        fixture.sign_in("battery staple").await,
-        StatusCode::NO_CONTENT
-    );
-}
-
-#[tokio::test]
-async fn a_removed_person_keeps_their_files_but_cannot_sign_in() {
+async fn a_removed_person_keeps_their_files() {
     let fixture = Fixture::with_ada().await;
     let (_, report) = fixture
         .admin("DELETE", &person_address("Ada", ""), Value::Null)
         .await;
     assert_eq!(report["people"], json!([]));
-    assert_eq!(fixture.sign_in(PASSWORD).await, StatusCode::FORBIDDEN);
     assert!(fixture.drive.path().join("Vaults/Ada").is_dir());
 }
 
@@ -311,18 +309,10 @@ async fn a_stranger_cannot_read_the_settings() {
 async fn a_person_cannot_make_themselves_an_admin() {
     let fixture = Fixture::with_ada().await;
     let people = fixture.state.catalog().people();
-    let token = people.accounts().sign_in("Ada", PASSWORD, PHONE).unwrap();
-    let mut request = Request::builder()
-        .method("POST")
-        .uri(person_address("Ada", "/admin"))
-        .header("host", "localhost:8080")
-        .header("content-type", "application/json")
-        .header("cookie", format!("sluice_session={token}"))
-        .body(Body::from(json!({"admin": true}).to_string()))
-        .unwrap();
-    let peer: SocketAddr = PHONE.parse().unwrap();
-    request.extensions_mut().insert(ConnectInfo(peer));
-    let response = fixture.web.clone().oneshot(request).await.unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let path = person_address("Ada", "/admin");
+    let (status, _) = fixture
+        .ask_as("Ada", "POST", &path, json!({"admin": true}))
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
     assert!(!people.views()[0].admin);
 }

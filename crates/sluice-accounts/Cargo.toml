@@ -7,7 +7,6 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-argon2 = { version = "0.6", features = ["getrandom"] }
 hex = "0.4"
 serde.workspace = true
 serde_json.workspace = true

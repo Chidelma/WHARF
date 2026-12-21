@@ -59,13 +59,11 @@ pub enum BrowseError {
     #[error("new vaults cannot be made on this server yet, ask the person who runs it")]
     NoVaults,
     #[error(
-        "this visit did not come with a name from the network. Open Sluice at the address that the person who runs the network gave you, and your vault is made by itself"
+        "signing in with the account of the computer is not possible here: Sluice runs in a container, or this computer has no way to check a password. Use the command line with admin.key"
     )]
-    JoinThroughNetwork,
-    #[error(
-        "a network drive is not connected to this server now, so no account can be made. Try again later"
-    )]
-    DriveAway,
+    MachineSignInOff,
+    #[error("the drives of this computer are read only in Sluice")]
+    MachineReadOnly,
     #[error("{0}")]
     NotYours(&'static str),
     #[error("you can only view this. Ask the person who shared it for the right to edit")]
@@ -119,13 +117,13 @@ impl BrowseError {
             | Self::HoldsItem
             | Self::BadSetting(_) => StatusCode::BAD_REQUEST,
             Self::Unopened(_) => StatusCode::UNPROCESSABLE_ENTITY,
-            Self::NotLocal | Self::JoinThroughNetwork | Self::NotYours(_) | Self::ViewOnly => {
+            Self::NotLocal | Self::NotYours(_) | Self::ViewOnly | Self::MachineReadOnly => {
                 StatusCode::FORBIDDEN
             }
             Self::TooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
             Self::NoRoom { .. } => StatusCode::INSUFFICIENT_STORAGE,
             Self::SignInNeeded => StatusCode::UNAUTHORIZED,
-            Self::NoVaults | Self::DriveAway => StatusCode::CONFLICT,
+            Self::NoVaults | Self::MachineSignInOff => StatusCode::CONFLICT,
             Self::Account(error) => Self::account_status(error),
             Self::Remote(_) => StatusCode::BAD_GATEWAY,
             Self::OutsideDrive | Self::ReadOnly | Self::InContainer | Self::Locked => {
@@ -146,14 +144,10 @@ impl BrowseError {
 impl BrowseError {
     fn account_status(error: &AccountError) -> StatusCode {
         match error {
-            AccountError::BadName
-            | AccountError::BadAppName
-            | AccountError::BadNetworkName(_)
-            | AccountError::BadPassword => StatusCode::BAD_REQUEST,
-            AccountError::NameTaken
-            | AccountError::AppFolderInUse(_)
-            | AccountError::HasPassword(_)
-            | AccountError::NoPassword => StatusCode::CONFLICT,
+            AccountError::BadName | AccountError::BadAppName | AccountError::BadNetworkName(_) => {
+                StatusCode::BAD_REQUEST
+            }
+            AccountError::NameTaken | AccountError::AppFolderInUse(_) => StatusCode::CONFLICT,
             AccountError::WrongPassword => StatusCode::FORBIDDEN,
             AccountError::TooManyAttempts => StatusCode::TOO_MANY_REQUESTS,
             AccountError::NoSuchAccount | AccountError::NoSuchApp => StatusCode::NOT_FOUND,

@@ -8,10 +8,10 @@ use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sluice_accounts::{AccountStore, AppStore, ShareStore};
+use sluice_accounts::{AccountStore, AddressRange, AppStore, ShareStore};
 use sluice_server::{
     AppBoard, DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeopleSetup,
-    ServerConfig, ServerOptions, ServerState, SharedDrive, VaultKey, VolumeSource, WebApp,
+    ServerConfig, ServerOptions, ServerState, SharedDrive, VolumeSource, WebApp,
 };
 use sluice_volumes::Volume;
 use tempfile::TempDir;
@@ -23,7 +23,6 @@ const APPS: &str = "/api/settings/apps";
 
 struct Fixture {
     web: axum::Router,
-    state: Arc<ServerState>,
     drive: TempDir,
     _settings: TempDir,
 }
@@ -52,6 +51,7 @@ impl Fixture {
                 drives: open,
                 ..PeopleSetup::default()
             },
+            admin_from: vec![AddressRange::parse("127.0.0.1").unwrap()],
             ..ServerConfig::default()
         };
         let options = ServerOptions {
@@ -73,8 +73,7 @@ impl Fixture {
         let apps = AppBoard::new(AppStore::default(), options.s3_listen);
         let state = Arc::new(state.with_apps(apps));
         Self {
-            web: WebApp::shared_router(&options, Arc::clone(&state)),
-            state,
+            web: WebApp::shared_router(&options, state),
             drive,
             _settings: settings,
         }
@@ -289,20 +288,6 @@ async fn an_unknown_app_is_not_found() {
 async fn others_cannot_see_the_apps() {
     let fixture = Fixture::new(DriveAccess::ReadWrite);
     let (status, _) = fixture.ask(PHONE, "GET", APPS, Value::Null).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
-}
-
-#[tokio::test]
-async fn an_app_on_the_server_is_no_admin_once_there_is_one() {
-    let fixture = Fixture::new(DriveAccess::ReadWrite);
-    assert_eq!(fixture.report().await["guarded"], false);
-    let drives = [fixture.drive.path().to_path_buf()];
-    let people = fixture.state.catalog().people();
-    people
-        .join("Ada", "correct horse", &drives, &drives)
-        .unwrap();
-    people.set_admin(&VaultKey::of("Ada"), true).unwrap();
-    let (status, _) = fixture.ask(SERVER, "GET", APPS, Value::Null).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
 

@@ -61,6 +61,7 @@ impl<'a> Places<'a> {
             PlaceId::Drive(drive) => self.catalog.name_of(&drive),
             PlaceId::Mine(_) => Ok(HomePlace::Mine.title().to_string()),
             PlaceId::Shared(_) => Ok(HomePlace::Shared.title().to_string()),
+            PlaceId::Machine(drive) => self.catalog.machine().name_of(&drive),
         }
     }
 
@@ -111,6 +112,28 @@ impl<'a> Places<'a> {
             PlaceId::Drive(drive) => self.on_drive(&drive, path, need),
             PlaceId::Mine(drive) => self.mine(&drive, path, need),
             PlaceId::Shared(drive) => self.shared(&drive, path, need),
+            PlaceId::Machine(drive) => self.on_machine(&drive, path, need),
+        }
+    }
+
+    fn on_machine(&self, drive: &str, path: &str, need: ShareLevel) -> Result<Spot, BrowseError> {
+        self.check_machine()?;
+        Self::check_reading(need)?;
+        let root = self.catalog.machine().root(drive)?;
+        Ok(Spot::on_drive(root, path).with_level(ShareLevel::View))
+    }
+
+    fn check_machine(&self) -> Result<(), BrowseError> {
+        match self.visitor.is_machine() {
+            true => Ok(()),
+            false => Err(BrowseError::NotLocal),
+        }
+    }
+
+    fn check_reading(need: ShareLevel) -> Result<(), BrowseError> {
+        match need {
+            ShareLevel::View => Ok(()),
+            ShareLevel::Edit => Err(BrowseError::MachineReadOnly),
         }
     }
 

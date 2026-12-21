@@ -60,10 +60,6 @@ impl Commander {
         let plan = match command {
             PeopleCommand::List => return Ok(Lister::people(planner.people())),
             PeopleCommand::Admin { person, off } => planner.set_admin(&person, !off)?,
-            PeopleCommand::Password {
-                person,
-                password_file,
-            } => planner.set_password(&person, &password_file)?,
             PeopleCommand::Remove { person } => planner.remove(&person),
         };
         self.change(&plan)

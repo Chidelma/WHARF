@@ -24,14 +24,20 @@
 
 - **Drive** (also **network drive**): an NFS, SMB or other network share that
   is mounted on the server. Disks inside the server or plugged into it are not
-  drives in Sluice.
+  drives in Sluice; they are **computer drives**.
 - **Shared drive**: a drive listed in the server's `server.json`, by hand or
   with the **Share this drive** button. The web page opens it.
-- **Admin**: a browser at an address in `admin_from`, or signed in with an admin
-  account, or on the server itself while there is no admin account. Admins see every place and change settings.
-  An admin by address has no name until they sign in; signing in adds their
-  vault and changes nobody's rights.
-- **Person**: someone with an account who is not an admin.
+- **Admin**: a browser at an address in `admin_from`, a person who was made an
+  admin, the computer login, or a request with the machine key. Admins see
+  every shared drive and change settings. The server itself is not an admin.
+- **Person**: someone whose name the VPN sends, who is not an admin. There are
+  no Sluice accounts and no passwords.
+- **Computer login**: a sign-in on `/signin` with the name and password of the
+  account that runs Sluice on its computer. The computer checks the password.
+  It makes an admin who can also read the **computer drives**. Off in a
+  container.
+- **Computer drive**: a disk inside the server or plugged into it, shown under
+  **This computer** to the computer login only, and only for reading.
 - **Open drive** (**open for people**): a shared drive that people find in their
   list of drives. An admin opens and closes it in **Settings**.
 - **Vault**: the folder that belongs to one person on one open drive,
@@ -45,7 +51,7 @@
 - **Limit for people**: the largest size of one file that a person may upload.
   There is no limit on the total size of a vault.
 - **Person from the network**: a person whose name a trusted proxy sends in a
-  header (`people_from`). They have an account and a vault, but no password.
+  header (`people_from`). They have a vault, but no password.
 - **App**: a program that keeps its files on a shared drive through the S3 API.
   An app is not a person: it has no account and no vault.
 - **Security group**: everything about one app, under the app's name: its
@@ -84,7 +90,8 @@
   security group does not allow, gets nothing.
 - The machine key is never shown, logged or sent anywhere by Sluice; only its
   hash is kept in memory.
-- Sluice opens nothing, and writes no person's file, on a disk of the server.
+- Sluice writes nothing on a disk of the server, and opens one only for the
+  computer login, for reading.
   The check runs each time a drive is opened, because a network drive can drop
   out and leave an empty local folder behind.
 - A person never reads, changes or learns the name of anything outside their
@@ -93,5 +100,6 @@
   item that gets the same name is never shared by accident.
 - The name header is believed only from an address in `proxies`, and a request
   that carries it is never an admin because of its address.
-- Passwords and session codes are stored only as hashes and never logged.
+- The password of the computer login is never stored or logged; Sluice keeps
+  only a hash of each sign-in code, in memory.
 - An unknown record format is refused.

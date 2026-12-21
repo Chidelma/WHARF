@@ -1,5 +1,6 @@
 use std::ffi::CStr;
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use crate::MountEntry;
 
@@ -8,6 +9,9 @@ pub struct MacMounts;
 impl MacMounts {
     const LOCAL_FLAG: u32 = 0x0000_1000;
     const HIDDEN_FLAG: u32 = 0x0010_0000;
+    const VOLUMES_FOLDER: &'static str = "/Volumes";
+    const ROOT: &'static str = "/";
+    const ROOT_FALLBACK_NAME: &'static str = "Macintosh HD";
 
     pub fn read() -> Vec<MountEntry> {
         Self::mounts()
@@ -15,6 +19,52 @@ impl MacMounts {
             .filter(|mount| mount.f_flags & (Self::LOCAL_FLAG | Self::HIDDEN_FLAG) == 0)
             .map(|mount| MountEntry::at(Self::path_of(mount)))
             .collect()
+    }
+
+    pub fn read_machine() -> Vec<MountEntry> {
+        let root_name = Self::root_name();
+        Self::mounts()
+            .iter()
+            .filter(|mount| Self::is_machine_disk(mount))
+            .map(|mount| Self::machine_entry(&Self::path_of(mount), &root_name))
+            .collect()
+    }
+
+    fn is_machine_disk(mount: &libc::statfs) -> bool {
+        let shown = mount.f_flags & (Self::LOCAL_FLAG | Self::HIDDEN_FLAG) == Self::LOCAL_FLAG;
+        shown && Self::is_browsable_place(&Self::path_of(mount))
+    }
+
+    fn is_browsable_place(path: &Path) -> bool {
+        let in_volumes = path.parent() == Some(Path::new(Self::VOLUMES_FOLDER));
+        [path == Path::new(Self::ROOT), in_volumes].contains(&true)
+    }
+
+    fn machine_entry(path: &Path, root_name: &str) -> MountEntry {
+        let name = path.file_name().map_or_else(
+            || root_name.to_string(),
+            |name| name.to_string_lossy().into_owned(),
+        );
+        MountEntry {
+            name,
+            path: path.to_path_buf(),
+        }
+    }
+
+    fn root_name() -> String {
+        fs::read_dir(Self::VOLUMES_FOLDER)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .find(|item| Self::points_to_root(&item.path()))
+            .map_or_else(
+                || String::from(Self::ROOT_FALLBACK_NAME),
+                |item| item.file_name().to_string_lossy().into_owned(),
+            )
+    }
+
+    fn points_to_root(path: &Path) -> bool {
+        fs::read_link(path).is_ok_and(|target| target == Path::new(Self::ROOT))
     }
 
     fn mounts() -> Vec<libc::statfs> {

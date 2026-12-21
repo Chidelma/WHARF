@@ -10,17 +10,17 @@ use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use sluice_accounts::{AccountStore, ShareStore};
+use sluice_accounts::{AccountStore, AddressRange, ShareStore};
 use sluice_server::{
     DriveAccess, DriveCatalog, DriveKey, NetworkFolders, PeopleBoard, PeopleLimits, PeopleSetup,
-    ServerConfig, ServerOptions, ServerState, ShareKeeper, SharedDrive, VaultKey, VolumeSource,
-    WebApp,
+    PeopleSource, ServerConfig, ServerOptions, ServerState, ShareKeeper, SharedDrive, VaultKey,
+    VolumeSource, WebApp,
 };
 use tempfile::TempDir;
 use tower::ServiceExt;
 
 const PHONE: &str = "100.64.0.9:50000";
-const PASSWORD: &str = "correct horse";
+const HEADER: &str = "x-vpn-user";
 
 struct Fixture {
     web: axum::Router,
@@ -54,6 +54,10 @@ impl Fixture {
                 drives: vec![drive.path().to_path_buf(), second.path().to_path_buf()],
                 limits,
             },
+            people_from: Some(PeopleSource {
+                header: String::from(HEADER),
+                proxies: vec![AddressRange::parse("100.64.0.9").unwrap()],
+            }),
             ..ServerConfig::default()
         };
         let accounts = AccountStore::open(settings.path().join("accounts.json")).unwrap();
@@ -92,15 +96,15 @@ impl Fixture {
 
     async fn join(&self, name: &str) -> String {
         let state = Arc::clone(&self.state);
-        let name = name.to_string();
-        let join = move || state.catalog().join(&name, PASSWORD).unwrap();
-        let token = tokio::task::spawn_blocking(join).await.unwrap();
-        format!("sluice_session={token}")
+        let person = name.to_string();
+        let visit = move || drop(state.catalog().network_visitor(&person).unwrap());
+        tokio::task::spawn_blocking(visit).await.unwrap();
+        name.to_string()
     }
 
     async fn ask(
         &self,
-        cookie: &str,
+        person: &str,
         method: &str,
         path: &str,
         body: impl Into<Body>,
@@ -110,7 +114,7 @@ impl Fixture {
             .uri(path)
             .header("host", "localhost:8080")
             .header("content-type", "application/json")
-            .header("cookie", cookie)
+            .header(HEADER, person)
             .body(body.into())
             .unwrap();
         let peer: SocketAddr = PHONE.parse().unwrap();
@@ -125,12 +129,12 @@ impl Fixture {
         )
     }
 
-    async fn get(&self, cookie: &str, path: &str) -> (StatusCode, Value) {
-        self.ask(cookie, "GET", path, Body::empty()).await
+    async fn get(&self, person: &str, path: &str) -> (StatusCode, Value) {
+        self.ask(person, "GET", path, Body::empty()).await
     }
 
-    async fn post(&self, cookie: &str, path: &str, body: Value) -> (StatusCode, Value) {
-        self.ask(cookie, "POST", path, body.to_string()).await
+    async fn post(&self, person: &str, path: &str, body: Value) -> (StatusCode, Value) {
+        self.ask(person, "POST", path, body.to_string()).await
     }
 
     fn key(&self) -> String {
@@ -155,9 +159,9 @@ impl Fixture {
         fs::write(file, text).unwrap();
     }
 
-    async fn share(&self, cookie: &str, path: &str, people: Value) -> (StatusCode, Value) {
+    async fn share(&self, person: &str, path: &str, people: Value) -> (StatusCode, Value) {
         let body = json!({ "path": path, "people": people });
-        self.post(cookie, &self.mine("sharing"), body).await
+        self.post(person, &self.mine("sharing"), body).await
     }
 
     async fn two_people(level: &str) -> (Self, String, String) {
@@ -175,7 +179,7 @@ impl Fixture {
 
     async fn upload(
         &self,
-        cookie: &str,
+        person: &str,
         place: &str,
         folder: &str,
         name: &str,
@@ -188,7 +192,7 @@ impl Fixture {
             "/api/drives/{place}-{}/uploads?path={folder}&name={name}&size={size}&sha256={hash}&offset=0&clash={clash}",
             self.key()
         );
-        self.ask(cookie, "PUT", &path, text.to_string()).await
+        self.ask(person, "PUT", &path, text.to_string()).await
     }
 
     async fn settled(&self, name: &str) {
@@ -754,18 +758,6 @@ async fn a_copy_of_a_file_over_the_limit_is_refused() {
     let body = json!({ "action": "copy", "paths": ["big.txt"], "to": "Docs" });
     let (status, _) = fixture.post(&ada, &fixture.mine("transfer"), body).await;
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
-}
-
-#[tokio::test]
-async fn a_new_account_cannot_take_the_files_on_a_closed_drive() {
-    let (fixture, _, _) = Fixture::two_people("view").await;
-    let catalog = fixture.state.catalog();
-    catalog.people().remove(&VaultKey::of("Ada")).unwrap();
-    fs::remove_dir_all(fixture.second.path().join("Vaults/Ada")).unwrap();
-    let open_again = [fixture.second.path().to_path_buf()];
-    let known = [fixture.drive.path().to_path_buf()];
-    let answer = catalog.people().join("Ada", PASSWORD, &open_again, &known);
-    assert!(answer.is_err());
 }
 
 #[tokio::test]

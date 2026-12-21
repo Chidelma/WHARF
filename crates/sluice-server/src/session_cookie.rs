@@ -1,6 +1,7 @@
 use axum::http::header::{COOKIE, InvalidHeaderValue};
 use axum::http::{HeaderMap, HeaderValue};
-use sluice_accounts::AccountStore;
+
+use crate::MachineDoor;
 
 pub struct SessionCookie;
 
@@ -21,7 +22,7 @@ impl SessionCookie {
     }
 
     pub fn start(token: &str, secure: bool) -> Result<HeaderValue, InvalidHeaderValue> {
-        Self::line(token, AccountStore::SESSION_SECONDS, secure)
+        Self::line(token, MachineDoor::SESSION_SECONDS, secure)
     }
 
     pub fn end(secure: bool) -> Result<HeaderValue, InvalidHeaderValue> {
