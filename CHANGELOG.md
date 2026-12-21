@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [26.51.07] - 2026-12-20
+## [26.52.01] - 2026-12-21
 
 The first release. Wharf is cloud storage for your own network: people open
 its address through the VPN and store their files, with nothing to set up. The files
@@ -14,8 +14,8 @@ Docker or K3s, behind your VPN or on your private network.
 
 - Admins see the network drives (NFS, SMB and others) that the server is
   connected to, with their free space. A drive opens after an admin shares it,
-  **Read only** or **Read and write**. The server's own disks never show and
-  never open.
+  **Read only** or **Read and write**. The server's own disks show only to
+  the computer login, for reading.
 - Ten views, such as icons, list, details, columns and gallery, with sort and
   group. Columns and the sidebar can be made wider or narrower. Folders open in
   tabs, and an open folder updates by itself.
@@ -110,8 +110,8 @@ Docker or K3s, behind your VPN or on your private network.
 
 ### Limits of this release
 
-- Items are shared with people who have an account. There are no links for
-  people without one.
+- Items are shared with people whom the VPN names. There are no links for
+  people outside it.
 - Deletes and overwrites by apps are final; they do not go to the Trash.
 - Folders are not encrypted, and admins can open them.
 - Folders cannot be dropped on the page for upload; drop the files inside them.
