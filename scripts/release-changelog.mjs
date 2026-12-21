@@ -3,7 +3,7 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export class ReleaseChangelog {
-  static VERSION_HEADING = /^## \[(\d{2}\.\d{2}\.\d{2}(?:-\d+)?)\] - (\d{4}-\d{2}-\d{2})$/;
+  static VERSION_HEADING = /^## \[(\d{2}(?:\.\d{2}){2,3}(?:-\d+)?)\] - (\d{4}-\d{2}-\d{2})$/;
   static UNRELEASED_HEADING = '## [Unreleased]';
   static SECTION_START = '## ';
 
@@ -56,7 +56,7 @@ export class ReleaseChangelog {
   static heading(line) {
     const match = ReleaseChangelog.VERSION_HEADING.exec(line);
     if (!match) {
-      throw new Error(`CHANGELOG.md heading "${line}" must look like "## [YY.WW.DD] - YYYY-MM-DD".`);
+      throw new Error(`CHANGELOG.md heading "${line}" must look like "## [YY.MM.WW.DD] - YYYY-MM-DD".`);
     }
     return { version: match[1], date: match[2], lines: [] };
   }

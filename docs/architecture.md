@@ -410,7 +410,7 @@ The web app has its own plan and slices (W1 to W12) in
    universal (Apple silicon and Intel) app and an installer package,
    `scripts/package-linux.sh` a `.deb` and a `.tar.gz` with a desktop file and
    icon, and `scripts/package-windows.ps1` a self-contained `.zip` for x64 or
-   ARM64. The version comes from the newest `## [YY.WW.DD] - YYYY-MM-DD`
+   ARM64. The version comes from the newest `## [YY.MM.WW.DD] - YYYY-MM-DD`
    heading in `CHANGELOG.md` (`scripts/release-changelog.mjs`).
    `.github/workflows/ci.yml` runs every gate and package on GitHub's
    machines for release pull requests; `release.yml` builds the packages on
@@ -538,7 +538,7 @@ Cloud Files on Windows), client-side encryption, Android and iOS.
     the release's `SHA256SUMS.txt` (no separate signing key).
     `crates/wharf-update` reads
     `https://api.github.com/repos/Chidelma/WHARF/releases/latest`, compares
-    the tag (`vYY.WW.DD[-N]`) with the running version, and offers the asset
+    the tag (`vYY.MM.WW.DD[-N]`, or `vYY.WW.DD[-N]` before 2026-12-21) with the running version, and offers the asset
     whose name ends with the app's suffix (`macos-universal.pkg`,
     `win-<arch>.zip`, `linux-<arch>.deb` or `.tar.gz`). A missing release
     means up to date; a development build (`0.1.0`) is older than any

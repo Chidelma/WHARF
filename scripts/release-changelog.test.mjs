@@ -35,8 +35,20 @@ test('a same-day release number is accepted', () => {
   assert.equal(new ReleaseChangelog('## [26.51.04-1] - 2026-12-17\n- Fix').latest().version, '26.51.04-1');
 });
 
+test('a four-part month and week release number is accepted', () => {
+  assert.equal(new ReleaseChangelog('## [26.12.04.01] - 2026-12-21\n- Fix').latest().version, '26.12.04.01');
+});
+
+test('a four-part same-day release number is accepted', () => {
+  assert.equal(new ReleaseChangelog('## [26.12.04.01-1] - 2026-12-21\n- Fix').latest().version, '26.12.04.01-1');
+});
+
 test('a heading that is not a date version is refused', () => {
-  assert.throws(() => new ReleaseChangelog('## [1.2.3]\n- Old style'), /YY\.WW\.DD/);
+  assert.throws(() => new ReleaseChangelog('## [1.2.3]\n- Old style'), /YY\.MM\.WW\.DD/);
+});
+
+test('a five-part version is refused', () => {
+  assert.throws(() => new ReleaseChangelog('## [26.12.04.01.02] - 2026-12-21\n- Too long'), /YY\.MM\.WW\.DD/);
 });
 
 test('a changelog with no release is refused', () => {
