@@ -8,6 +8,7 @@ pub struct PamLogin;
 impl PamLogin {
     const SUCCESS: c_int = 0;
     const MEMORY_ERROR: c_int = 5;
+    const PASSWORD_ITEM: c_int = 6;
     #[cfg(target_os = "macos")]
     const SERVICE: &'static CStr = c"checkpw";
     #[cfg(not(target_os = "macos"))]
@@ -39,6 +40,8 @@ impl PamLogin {
         ];
         let end: unsafe extern "C" fn(*mut c_void, c_int) -> c_int =
             Self::find(library, c"pam_end")?;
+        let set_item: unsafe extern "C" fn(*mut c_void, c_int, *const c_void) -> c_int =
+            Self::find(library, c"pam_set_item")?;
         let answers = PamAnswers::new(user, password)?;
         let conversation = PamConversation {
             talk: Self::talk,
@@ -53,9 +56,28 @@ impl PamLogin {
                 &raw mut handle,
             )
         };
-        let result = Self::run(started, handle, &steps);
+        let ready = Self::give_password(started, handle, set_item, &answers);
+        let result = Self::run(ready, handle, &steps);
         Self::finish(handle, end, result);
         Some(result)
+    }
+
+    fn give_password(
+        started: c_int,
+        handle: *mut c_void,
+        set_item: unsafe extern "C" fn(*mut c_void, c_int, *const c_void) -> c_int,
+        answers: &PamAnswers,
+    ) -> c_int {
+        match started {
+            Self::SUCCESS => unsafe {
+                set_item(
+                    handle,
+                    Self::PASSWORD_ITEM,
+                    answers.password.as_ptr().cast(),
+                )
+            },
+            other => other,
+        }
     }
 
     fn run(
