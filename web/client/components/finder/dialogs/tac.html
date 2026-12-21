@@ -51,9 +51,9 @@
   <div class="finder-backdrop">
     <form class="finder-dialog finder-bucket-form" role="dialog" aria-modal="true" aria-labelledby="finder-bucket-title" aria-describedby="finder-bucket-text" on:submit.prevent="bucket.add()" on:keydown.escape="bucket.closeAdd()">
       <h2 id="finder-bucket-title">Connect a bucket</h2>
-      <p id="finder-bucket-text">Sluice checks the bucket and creates it when it does not exist. It signs in with an AWS profile from the server's AWS credentials file, like the AWS command line does.</p>
+      <p id="finder-bucket-text">Wharf checks the bucket and creates it when it does not exist. It signs in with an AWS profile from the server's AWS credentials file, like the AWS command line does.</p>
       <label class="finder-field">
-        <span>Name in Sluice</span>
+        <span>Name in Wharf</span>
         <input type="text" :value="bucket.form.name" on:input="bucket.typeField('name')" autocomplete="off" spellcheck="false" required placeholder="Backup" />
       </label>
       <label class="finder-field">
@@ -105,7 +105,7 @@ aws_secret_access_key = YOUR_SECRET_ACCESS_KEY</pre>
   <div class="finder-backdrop">
     <div class="finder-dialog" role="alertdialog" aria-modal="true" aria-labelledby="finder-disconnect-title" aria-describedby="finder-disconnect-text" on:keydown.escape="bucket.cancelRemove()">
       <h2 id="finder-disconnect-title">Disconnect {bucket.removingName}?</h2>
-      <p id="finder-disconnect-text">Sluice forgets this bucket. The files in the bucket stay where they are.</p>
+      <p id="finder-disconnect-text">Wharf forgets this bucket. The files in the bucket stay where they are.</p>
       <div class="finder-dialog-buttons">
         <button type="button" class="finder-button" on:click="bucket.cancelRemove()">Cancel</button>
         <button type="button" class="finder-button finder-button-main" on:click="bucket.remove()">Disconnect</button>
@@ -117,7 +117,7 @@ aws_secret_access_key = YOUR_SECRET_ACCESS_KEY</pre>
   <div class="finder-backdrop">
     <form class="finder-dialog finder-bucket-form" role="dialog" aria-modal="true" aria-labelledby="finder-mirror-title" aria-describedby="finder-mirror-text" on:submit.prevent="mirror.start()" on:keydown.escape="mirror.closeStart()">
       <h2 id="finder-mirror-title">Start a mirror</h2>
-      <p id="finder-mirror-text">Sluice copies every file on the drive to the bucket, then keeps the bucket up to date. The bucket must be empty. Files deleted from the drive stay in the bucket for 30 days.</p>
+      <p id="finder-mirror-text">Wharf copies every file on the drive to the bucket, then keeps the bucket up to date. The bucket must be empty. Files deleted from the drive stay in the bucket for 30 days.</p>
       <logic :if="mirror.driveChoices.length > 0 && mirror.bucketChoices.length > 0">
         <label class="finder-field">
           <span>Drive</span>
@@ -153,7 +153,7 @@ aws_secret_access_key = YOUR_SECRET_ACCESS_KEY</pre>
   <div class="finder-backdrop">
     <div class="finder-dialog" role="alertdialog" aria-modal="true" aria-labelledby="finder-stop-title" aria-describedby="finder-stop-text" on:keydown.escape="mirror.cancelStop()">
       <h2 id="finder-stop-title">Stop the mirror {mirror.stoppingTitle}?</h2>
-      <p id="finder-stop-text">Sluice stops copying this drive. The files on the drive and in the bucket stay where they are.</p>
+      <p id="finder-stop-text">Wharf stops copying this drive. The files on the drive and in the bucket stay where they are.</p>
       <div class="finder-dialog-buttons">
         <button type="button" class="finder-button" on:click="mirror.cancelStop()">Cancel</button>
         <button type="button" class="finder-button finder-button-main" on:click="mirror.stop()">Stop mirror</button>
@@ -165,7 +165,7 @@ aws_secret_access_key = YOUR_SECRET_ACCESS_KEY</pre>
   <div class="finder-backdrop">
     <form class="finder-dialog finder-bucket-form" role="dialog" aria-modal="true" aria-labelledby="finder-restore-title" aria-describedby="finder-restore-text" on:submit.prevent="mirror.restore()" on:keydown.escape="mirror.closeRestore()">
       <h2 id="finder-restore-title">Restore {mirror.restoringTitle}</h2>
-      <p id="finder-restore-text">Sluice copies every file from the bucket to an empty drive. Then the mirror goes on with the new drive.</p>
+      <p id="finder-restore-text">Wharf copies every file from the bucket to an empty drive. Then the mirror goes on with the new drive.</p>
       <logic :if="mirror.driveChoices.length > 0">
         <label class="finder-field">
           <span>Empty drive</span>

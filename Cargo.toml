@@ -1,19 +1,19 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/sluice-accounts",
-    "crates/sluice-cli",
-    "crates/sluice-archives",
-    "crates/sluice-disks",
-    "crates/sluice-core",
-    "crates/sluice-engine",
-    "crates/sluice-files",
-    "crates/sluice-local",
-    "crates/sluice-s3",
-    "crates/sluice-server",
-    "crates/sluice-service",
-    "crates/sluice-test-server",
-    "crates/sluice-volumes",
+    "crates/wharf-accounts",
+    "crates/wharf-cli",
+    "crates/wharf-archives",
+    "crates/wharf-disks",
+    "crates/wharf-core",
+    "crates/wharf-engine",
+    "crates/wharf-files",
+    "crates/wharf-local",
+    "crates/wharf-s3",
+    "crates/wharf-server",
+    "crates/wharf-service",
+    "crates/wharf-test-server",
+    "crates/wharf-volumes",
 ]
 
 [workspace.package]
@@ -44,18 +44,18 @@ sha2 = "0.10"
 tempfile = "3"
 thiserror = "2"
 unicode-normalization = "0.1"
-sluice-accounts = { path = "crates/sluice-accounts" }
-sluice-archives = { path = "crates/sluice-archives" }
-sluice-disks = { path = "crates/sluice-disks" }
-sluice-core = { path = "crates/sluice-core" }
-sluice-local = { path = "crates/sluice-local" }
-sluice-engine = { path = "crates/sluice-engine" }
-sluice-files = { path = "crates/sluice-files" }
-sluice-s3 = { path = "crates/sluice-s3" }
-sluice-server = { path = "crates/sluice-server" }
-sluice-service = { path = "crates/sluice-service" }
-sluice-test-server = { path = "crates/sluice-test-server" }
-sluice-volumes = { path = "crates/sluice-volumes" }
+wharf-accounts = { path = "crates/wharf-accounts" }
+wharf-archives = { path = "crates/wharf-archives" }
+wharf-disks = { path = "crates/wharf-disks" }
+wharf-core = { path = "crates/wharf-core" }
+wharf-local = { path = "crates/wharf-local" }
+wharf-engine = { path = "crates/wharf-engine" }
+wharf-files = { path = "crates/wharf-files" }
+wharf-s3 = { path = "crates/wharf-s3" }
+wharf-server = { path = "crates/wharf-server" }
+wharf-service = { path = "crates/wharf-service" }
+wharf-test-server = { path = "crates/wharf-test-server" }
+wharf-volumes = { path = "crates/wharf-volumes" }
 zip = { version = "9.10", default-features = false }
 
 [workspace.lints.rust]

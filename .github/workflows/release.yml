@@ -15,7 +15,7 @@ permissions:
 env:
   RUST_VERSION: 1.97.1
   CARGO_TERM_COLOR: always
-  IMAGE: ghcr.io/chidelma/sluice
+  IMAGE: ghcr.io/chidelma/wharf
 
 jobs:
   detect:
@@ -64,8 +64,8 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           build-args: |
-            SLUICE_VERSION=${{ needs.detect.outputs.version }}
-            SLUICE_REVISION=${{ github.sha }}
+            WHARF_VERSION=${{ needs.detect.outputs.version }}
+            WHARF_REVISION=${{ github.sha }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           provenance: false
           cache-from: type=gha,scope=image-${{ matrix.name }}
@@ -135,4 +135,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Sluice $RELEASE_TAG" --notes-file notes.md
+            --title "Wharf $RELEASE_TAG" --notes-file notes.md

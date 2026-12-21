@@ -20,7 +20,7 @@ export default class SignInService {
 
   @OnStart
   async initialize() {
-    this.documentTitle.set("Computer login - Sluice")
+    this.documentTitle.set("Computer login - Wharf")
     const session = await this.sessionClient.getSession()
     this.canSignIn = this._canSignInOf(session)
     this.signedIn = this._signedInOf(session)

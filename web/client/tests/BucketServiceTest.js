@@ -20,7 +20,7 @@ export default class BucketServiceTest {
     this.calls = []
     this.serverClient = {
       getBuckets: async () => this.buckets,
-      getBucketSettings: async () => ({ local, profiles: this.profiles, credentials_file: '/home/sluice/.aws/credentials', problems: [BucketServiceTest.PROBLEM] }),
+      getBucketSettings: async () => ({ local, profiles: this.profiles, credentials_file: '/home/wharf/.aws/credentials', problems: [BucketServiceTest.PROBLEM] }),
       refreshBuckets: async () => { this.calls.push('refresh') },
       addBucket: async (form) => { this.calls.push(`add ${JSON.stringify(form)}`) },
       removeBucket: async (id) => { this.calls.push(`remove ${id}`) },
@@ -149,7 +149,7 @@ export default class BucketServiceTest {
   }
 
   async testNamesTheCredentialsFile() {
-    Assert.equals('/home/sluice/.aws/credentials', (await this.loaded(true)).credentialsFile)
+    Assert.equals('/home/wharf/.aws/credentials', (await this.loaded(true)).credentialsFile)
   }
 
   async testCheckAgainReadsNewProfiles() {

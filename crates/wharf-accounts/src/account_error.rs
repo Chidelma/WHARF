@@ -1,0 +1,29 @@
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum AccountError {
+    #[error(
+        "a name has 1 to 32 letters or numbers, and may have spaces, dots, dashes and underscores between them"
+    )]
+    BadName,
+    #[error("this name is already used, choose another one")]
+    NameTaken,
+    #[error("the name or the password is not right")]
+    WrongPassword,
+    #[error("too many wrong passwords, try again in one minute")]
+    TooManyAttempts,
+    #[error("there is no account with this name")]
+    NoSuchAccount,
+    #[error("the network gave the name \"{0}\", and Wharf cannot use it for a folder")]
+    BadNetworkName(String),
+    #[error(
+        "an app name has 3 to 32 small letters, numbers or dashes, and starts and ends with a letter or a number"
+    )]
+    BadAppName,
+    #[error("there is no app with this name")]
+    NoSuchApp,
+    #[error(
+        "the folder Apps/{0} on this drive already has files. Rename or move that folder first, or choose another name"
+    )]
+    AppFolderInUse(String),
+    #[error("the accounts cannot be saved: {0}")]
+    NotSaved(String),
+}

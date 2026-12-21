@@ -264,7 +264,7 @@ export default class ViewServiceTest {
 
   async testInitializeNamesTheDocument() {
     await this.started(undefined)
-    Assert.equals('Sluice', this.titles.join())
+    Assert.equals('Wharf', this.titles.join())
   }
 
   async testShowsTheServerVersion() {

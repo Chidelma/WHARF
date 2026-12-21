@@ -17,7 +17,7 @@ repository_root() {
 }
 
 release_version() {
-  echo "${SLUICE_VERSION:-$(workspace_version)}"
+  echo "${WHARF_VERSION:-$(workspace_version)}"
 }
 
 kwyckr_bin() {

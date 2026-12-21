@@ -4,7 +4,7 @@
 
 ## [26.51.07] - 2026-12-20
 
-The first release. Sluice is cloud storage for your own network: people open
+The first release. Wharf is cloud storage for your own network: people open
 its address through the VPN and store their files, with nothing to set up. The files
 are on your network drives and in S3 buckets. Apps on your network keep their
 files there too, with any S3 SDK. It runs as a container, on
@@ -44,8 +44,8 @@ Docker or K3s, behind your VPN or on your private network.
 - A limit for people, set in **Settings**: the largest file that a person may
   upload.
 - Your network names the person: with `people_from`, a proxy such as
-  Tailscale Serve, Authelia, authentik or oauth2-proxy tells Sluice who the
-  visitor is, and the first visit makes their folder. There are no Sluice
+  Tailscale Serve, Authelia, authentik or oauth2-proxy tells Wharf who the
+  visitor is, and the first visit makes their folder. There are no Wharf
   accounts and no passwords.
 - Admins are the addresses in `admin_from`, the people who are made an admin
   in **Settings**, and the **computer login**. The server itself is not an
@@ -56,8 +56,8 @@ Docker or K3s, behind your VPN or on your private network.
 ### The computer login
 
 - The person who runs the server signs in on `/signin` with the name and
-  password of the account that runs Sluice. The computer checks the password
-  (PAM on macOS and Linux, the Windows logon on Windows); Sluice never stores
+  password of the account that runs Wharf. The computer checks the password
+  (PAM on macOS and Linux, the Windows logon on Windows); Wharf never stores
   it. Five wrong tries from one address mean a wait of one minute.
 - After the sign-in they are an admin and see **This computer**: the
   computer's own disks, which they can open, preview, download and copy from,
@@ -79,22 +79,22 @@ Docker or K3s, behind your VPN or on your private network.
   change its addresses, give it a new key or remove it; its files stay.
 - A drive is for people or for apps, not both. A drive that is open for
   people is not offered for apps, a drive that holds an app's folder cannot be
-  opened for people, and Sluice does not start when its settings name one
+  opened for people, and Wharf does not start when its settings name one
   drive for both.
 - Checked with the AWS CLI, the AWS SDK for Rust and rclone.
 
 ### Command line
 
-- The program `sluice` changes drives, people, limits, the network setting and
+- The program `wharf` changes drives, people, limits, the network setting and
   security groups, for scripts and AI agents. `show` prints all settings
   without secrets, and `apply` sets what a settings file names. Every command
   can run twice, and `--dry-run` shows what would change.
-- Sluice writes its own key into `admin.key` next to `server.json`, for the
-  user that runs Sluice only. Whoever can log in to the computer as that user
-  can change Sluice with the command line; programs in containers and pods
+- Wharf writes its own key into `admin.key` next to `server.json`, for the
+  user that runs Wharf only. Whoever can log in to the computer as that user
+  can change Wharf with the command line; programs in containers and pods
   cannot.
-- The network setting (`people_from`) can be changed while Sluice runs, and
-  `sluice network show` lists the headers of the last visit through a proxy,
+- The network setting (`people_from`) can be changed while Wharf runs, and
+  `wharf network show` lists the headers of the last visit through a proxy,
   without their secrets.
 
 ### Buckets and mirrors
@@ -105,7 +105,7 @@ Docker or K3s, behind your VPN or on your private network.
 - A mirror copies a drive to one bucket and keeps copying its changes. Deleted
   files stay in the bucket for 30 days, and a large delete waits for your
   approval. A mirror can be restored to a new, empty drive.
-- Sluice stores no AWS keys. It reads the AWS credentials file of the
+- Wharf stores no AWS keys. It reads the AWS credentials file of the
   server.
 
 ### Limits of this release
@@ -115,5 +115,5 @@ Docker or K3s, behind your VPN or on your private network.
 - Deletes and overwrites by apps are final; they do not go to the Trash.
 - Folders are not encrypted, and admins can open them.
 - Folders cannot be dropped on the page for upload; drop the files inside them.
-- Sluice does not encrypt its own traffic. Use a VPN, or put it behind
+- Wharf does not encrypt its own traffic. Use a VPN, or put it behind
   `https://`.

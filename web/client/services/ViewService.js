@@ -56,7 +56,7 @@ export default class ViewService {
 
   @OnStart
   async initialize() {
-    this.documentTitle.set("Sluice")
+    this.documentTitle.set("Wharf")
     this.serverText = this._versionOf(await this.serverClient.getHealth())
   }
 

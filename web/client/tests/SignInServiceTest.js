@@ -47,7 +47,7 @@ export default class SignInServiceTest {
 
   async testTheTabSaysComputerLogin() {
     await this.page(() => undefined)
-    Assert.equals('Computer login - Sluice', this.titles.join())
+    Assert.equals('Computer login - Wharf', this.titles.join())
   }
 
   async testTheFormShowsWhenTheServerCanCheckTheLogin() {

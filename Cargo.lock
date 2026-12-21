@@ -3277,14 +3277,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
-name = "sluice-accounts"
+name = "wharf-accounts"
 version = "0.1.0"
 dependencies = [
  "hex",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "sluice-files",
+ "wharf-files",
  "tempfile",
  "thiserror",
  "unicode-normalization",
@@ -3292,7 +3292,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sluice-archives"
+name = "wharf-archives"
 version = "0.1.0"
 dependencies = [
  "bzip2",
@@ -3308,7 +3308,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sluice-cli"
+name = "wharf-cli"
 version = "0.1.0"
 dependencies = [
  "axum",
@@ -3316,9 +3316,9 @@ dependencies = [
  "percent-encoding",
  "serde",
  "serde_json",
- "sluice-accounts",
- "sluice-server",
- "sluice-volumes",
+ "wharf-accounts",
+ "wharf-server",
+ "wharf-volumes",
  "tempfile",
  "thiserror",
  "tokio",
@@ -3326,7 +3326,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sluice-core"
+name = "wharf-core"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -3336,7 +3336,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sluice-disks"
+name = "wharf-disks"
 version = "0.1.0"
 dependencies = [
  "apfs",
@@ -3356,67 +3356,67 @@ dependencies = [
  "lzma-rust2",
  "plist",
  "ruzstd",
- "sluice-archives",
- "sluice-core",
+ "wharf-archives",
+ "wharf-core",
  "tar",
  "tempfile",
  "udif",
 ]
 
 [[package]]
-name = "sluice-engine"
+name = "wharf-engine"
 version = "0.1.0"
 dependencies = [
  "futures-util",
  "md-5",
- "sluice-core",
- "sluice-local",
- "sluice-s3",
- "sluice-test-server",
+ "wharf-core",
+ "wharf-local",
+ "wharf-s3",
+ "wharf-test-server",
  "tempfile",
  "thiserror",
  "tokio",
 ]
 
 [[package]]
-name = "sluice-files"
+name = "wharf-files"
 version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "sluice-core",
+ "wharf-core",
  "tempfile",
  "thiserror",
  "uuid",
 ]
 
 [[package]]
-name = "sluice-local"
+name = "wharf-local"
 version = "0.1.0"
 dependencies = [
- "sluice-core",
+ "wharf-core",
  "tempfile",
  "thiserror",
 ]
 
 [[package]]
-name = "sluice-s3"
+name = "wharf-s3"
 version = "0.1.0"
 dependencies = [
  "aws-config",
  "aws-runtime",
  "aws-sdk-s3",
  "dirs",
- "sluice-core",
- "sluice-test-server",
+ "wharf-core",
+ "wharf-test-server",
  "tempfile",
  "thiserror",
  "tokio",
 ]
 
 [[package]]
-name = "sluice-server"
+name = "wharf-server"
 version = "0.1.0"
 dependencies = [
  "aws-credential-types",
@@ -3440,15 +3440,15 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "sluice-accounts",
- "sluice-archives",
- "sluice-core",
- "sluice-disks",
- "sluice-files",
- "sluice-s3",
- "sluice-service",
- "sluice-test-server",
- "sluice-volumes",
+ "wharf-accounts",
+ "wharf-archives",
+ "wharf-core",
+ "wharf-disks",
+ "wharf-files",
+ "wharf-s3",
+ "wharf-service",
+ "wharf-test-server",
+ "wharf-volumes",
  "tar",
  "tempfile",
  "thiserror",
@@ -3461,18 +3461,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "sluice-service"
+name = "wharf-service"
 version = "0.1.0"
 dependencies = [
  "libc",
  "notify",
  "serde",
  "serde_json",
- "sluice-core",
- "sluice-engine",
- "sluice-local",
- "sluice-s3",
- "sluice-test-server",
+ "wharf-core",
+ "wharf-engine",
+ "wharf-local",
+ "wharf-s3",
+ "wharf-test-server",
  "tempfile",
  "thiserror",
  "tokio",
@@ -3481,19 +3481,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "sluice-test-server"
+name = "wharf-test-server"
 version = "0.1.0"
 dependencies = [
  "hyper-util",
  "s3s",
  "s3s-fs",
- "sluice-s3",
+ "wharf-s3",
  "tempfile",
  "tokio",
 ]
 
 [[package]]
-name = "sluice-volumes"
+name = "wharf-volumes"
 version = "0.1.0"
 dependencies = [
  "libc",

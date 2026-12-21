@@ -1,4 +1,4 @@
-# Sluice Domain Context
+# Wharf Domain Context
 
 ## Terms
 
@@ -14,7 +14,7 @@
   the last time both sides matched. One plain file per sync pair.
 - **Change**: how one side differs from the record: Missing, New, Unchanged,
   Edited or Removed.
-- **Sync action**: what Sluice does for one path: nothing, upload, download,
+- **Sync action**: what Wharf does for one path: nothing, upload, download,
   delete on one side, forget the record line, compare content, or record a
   conflict.
 - **Conflict copy**: the remote version of a file saved beside the local file
@@ -24,16 +24,16 @@
 
 - **Drive** (also **network drive**): an NFS, SMB or other network share that
   is mounted on the server. Disks inside the server or plugged into it are not
-  drives in Sluice; they are **computer drives**.
+  drives in Wharf; they are **computer drives**.
 - **Shared drive**: a drive listed in the server's `server.json`, by hand or
   with the **Share this drive** button. The web page opens it.
 - **Admin**: a browser at an address in `admin_from`, a person who was made an
   admin, the computer login, or a request with the machine key. Admins see
   every shared drive and change settings. The server itself is not an admin.
 - **Person**: someone whose name the VPN sends, who is not an admin. There are
-  no Sluice accounts and no passwords.
+  no Wharf accounts and no passwords.
 - **Computer login**: a sign-in on `/signin` with the name and password of the
-  account that runs Sluice on its computer. The computer checks the password.
+  account that runs Wharf on its computer. The computer checks the password.
   It makes an admin who can also read the **computer drives**. Off in a
   container.
 - **Computer drive**: a disk inside the server or plugged into it, shown under
@@ -58,8 +58,8 @@
   folder `Apps/<name>`, which it sees as one bucket, one access key and one
   secret key, the addresses it may come from, and its limits (largest file and
   space). There is one group per app; the code calls it `App`.
-- **Machine key**: the key in `admin.key` next to `server.json`. Sluice makes
-  it once. Whoever sends it is an admin. Only the user that runs Sluice can
+- **Machine key**: the key in `admin.key` next to `server.json`. Wharf makes
+  it once. Whoever sends it is an admin. Only the user that runs Wharf can
   read the file.
 - **Connected bucket**: a bucket on another S3 service that the server can
   open, copy to and from, and mirror to.
@@ -79,18 +79,18 @@
 - Every path is a valid relative path before it touches the disk or the
   bucket.
 - AWS credentials live only in the server's AWS credentials file
-  (`~/.aws/credentials` or `AWS_SHARED_CREDENTIALS_FILE`); Sluice stores
-  only profile names and never shows or logs a key. The keys that Sluice makes
-  for apps are in `apps.json`, for the user of Sluice only; a secret is shown
+  (`~/.aws/credentials` or `AWS_SHARED_CREDENTIALS_FILE`); Wharf stores
+  only profile names and never shows or logs a key. The keys that Wharf makes
+  for apps are in `apps.json`, for the user of Wharf only; a secret is shown
   once and never logged.
 - A drive is for people or for apps, never both: an open drive holds no app
   folder, and a drive with an app folder is never opened for people.
 - An app never reads, changes or learns the name of anything outside its own
   folder. A request without a right signature, or from an address that its
   security group does not allow, gets nothing.
-- The machine key is never shown, logged or sent anywhere by Sluice; only its
+- The machine key is never shown, logged or sent anywhere by Wharf; only its
   hash is kept in memory.
-- Sluice writes nothing on a disk of the server, and opens one only for the
+- Wharf writes nothing on a disk of the server, and opens one only for the
   computer login, for reading.
   The check runs each time a drive is opened, because a network drive can drop
   out and leave an empty local folder behind.
@@ -100,6 +100,6 @@
   item that gets the same name is never shared by accident.
 - The name header is believed only from an address in `proxies`, and a request
   that carries it is never an admin because of its address.
-- The password of the computer login is never stored or logged; Sluice keeps
+- The password of the computer login is never stored or logged; Wharf keeps
   only a hash of each sign-in code, in memory.
 - An unknown record format is refused.

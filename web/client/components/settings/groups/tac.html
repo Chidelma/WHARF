@@ -8,7 +8,7 @@
     <logic :if="app.key.name !== ''">
       <div class="settings-key" role="status">
         <h3>The key of {app.key.name}</h3>
-        <p>Copy the secret key now. Sluice does not show it again.</p>
+        <p>Copy the secret key now. Wharf does not show it again.</p>
         <dl>
           <div><dt>Endpoint</dt><dd>{app.address}</dd></div>
           <div><dt>Bucket</dt><dd>{app.key.name}</dd></div>
@@ -87,7 +87,7 @@
       </loop>
     </ul>
     <logic :if="app.drives.length === 0">
-      <p class="settings-note">To make a security group, first share a network drive that Sluice can change.</p>
+      <p class="settings-note">To make a security group, first share a network drive that Wharf can change.</p>
     </logic>
     <logic :if="app.drives.length > 0 && app.question !== 'add'">
       <div class="settings-buttons"><button type="button" class="settings-button settings-main" :disabled="app.busy" on:click="app.ask('add', '')">Add a security group…</button></div>

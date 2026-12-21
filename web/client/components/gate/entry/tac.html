@@ -12,7 +12,7 @@
 </logic>
 <logic else>
   <logic :if="signIn.canSignIn">
-    <p class="gate-note">For the person who runs this server. Use the name and password of the account that runs Sluice on this computer. You then manage Sluice and can open the drives of this computer, for reading only.</p>
+    <p class="gate-note">For the person who runs this server. Use the name and password of the account that runs Wharf on this computer. You then manage Wharf and can open the drives of this computer, for reading only.</p>
     <form class="gate-form" on:submit.prevent="signIn.enter()">
       <label class="gate-field"><span>Name of the account</span>
         <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required :value="signIn.form.name" on:input="signIn.typeField('name')" />

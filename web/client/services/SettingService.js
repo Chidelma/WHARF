@@ -34,7 +34,7 @@ export default class SettingService {
 
   @OnStart
   async initialize() {
-    this.documentTitle.set("Settings - Sluice")
+    this.documentTitle.set("Settings - Wharf")
     this._show(await this.peopleClient.getReport())
     this.ready = true
   }

@@ -1,8 +1,8 @@
 # Architecture
 
-## What Sluice does
+## What Wharf does
 
-Sluice is a web server, `sluice-server`. It shows the drives of its computer
+Wharf is a web server, `wharf-server`. It shows the drives of its computer
 in the browser, gives each app its own folder through the S3 API, opens
 connected buckets on other S3 services, and mirrors a shared drive to a
 connected bucket in one direction only: the drive is the truth, and the
@@ -20,11 +20,11 @@ Only the server computer itself can start, change or stop a mirror.
 
 A drive's place changes: renaming a drive turns `/Volumes/Photos` into
 `/Volumes/Family`, a second drive with the same name comes back as
-`/Volumes/Photos 1`, and `E:` can become `F:`. So Sluice never depends on the
-drive's name or place. The name shown in Sluice is the user's own label for
+`/Volumes/Photos 1`, and `E:` can become `F:`. So Wharf never depends on the
+drive's name or place. The name shown in Wharf is the user's own label for
 the pair; it is taken from the drive's name once, when the drive is added.
 
-- **Drive id.** Pairing writes `.sluice-drive` to the root of the drive. It
+- **Drive id.** Pairing writes `.wharf-drive` to the root of the drive. It
   holds a random id. A drive that already has the file keeps its id.
 - **Bucket claim.** Pairing writes an object with the same name and id to the
   root of the bucket. Pairing needs an empty bucket, or a bucket whose claim
@@ -36,50 +36,50 @@ the pair; it is taken from the drive's name once, when the drive is added.
   entered region, with no location setting for `us-east-1` and `auto`. A
   bucket that this account already owns counts as created. A name another
   account owns is refused by the storage service, and its message is shown.
-- **Disk id.** Sluice also saves the disk's own id with the pair: the
+- **Disk id.** Wharf also saves the disk's own id with the pair: the
   volume UUID on macOS, the file system UUID on Linux and the volume serial
   number on Windows. Formatting a disk changes this id. A network share
   usually has none.
-- **Before every pass** Sluice looks for the drive id: first at the saved
+- **Before every pass** Wharf looks for the drive id: first at the saved
   place, then beside it (the other folders in `/Volumes` or `/media/<user>`,
   or on Windows every drive letter that is a local, removable or network
   drive; CD drives are skipped, and Windows' "no disk in the drive" message
-  is turned off while Sluice looks). When it finds the drive at a new place,
+  is turned off while Wharf looks). When it finds the drive at a new place,
   it saves that place and watches the drive there. When no drive has the id,
   the pair shows "Drive not connected" and checks again every 15 seconds;
   nothing is deleted. When the bucket's claim no longer holds the id, the
   pass stops.
 - **A lost id file.** When no drive has the id but a connected disk without
-  any `.sluice-drive` has the saved disk id, the pair shows "Check the
+  any `.wharf-drive` has the saved disk id, the pair shows "Check the
   drive". Nothing syncs until the user chooses **Use This Drive**, which
-  writes `.sluice-drive` again; the delete guard still asks before large
+  writes `.wharf-drive` again; the delete guard still asks before large
   deletes.
-- Removing a pair keeps `.sluice-drive` on the drive and the claim in the
+- Removing a pair keeps `.wharf-drive` on the drive and the claim in the
   bucket, so the same drive can pair with its bucket again.
 
 ## Restore to a new drive
 
 When a drive breaks, the user connects a new, empty drive and chooses
-**Restore to a New Drive…** for the pair. Sluice then:
+**Restore to a New Drive…** for the pair. Wharf then:
 
 1. checks that the new drive is a shared drive people can change, is empty (system files
    such as `.Spotlight-V100` or `System Volume Information` do not count) and
-   is not used by another pair, and writes `.sluice-restore` with the pair's
+   is not used by another pair, and writes `.wharf-restore` with the pair's
    id to it;
 2. copies every object to the new drive, except the deleted area, ignored
    names and names that differ only in case; each file goes to a
-   `.sluice-part` file first and is renamed when it is whole. The pair shows
+   `.wharf-part` file first and is renamed when it is whole. The pair shows
    "Restoring" with the count of copied files;
 3. writes a new sync record from the copied files, so the next pass uploads
    nothing;
-4. gives the new drive a new id in `.sluice-drive`, writes that id to the
+4. gives the new drive a new id in `.wharf-drive`, writes that id to the
    bucket claim, saves the new place in the pair settings and removes
-   `.sluice-restore`. From then on the old drive is never synced again, even
+   `.wharf-restore`. From then on the old drive is never synced again, even
    if it comes back, because its id no longer matches the claim.
 
 The worker for the pair does the restore itself, so no sync pass runs at the
 same time. A restore that stops halfway (the app quits, the drive is pulled,
-the network drops) can start again on the same drive: `.sluice-restore`
+the network drops) can start again on the same drive: `.wharf-restore`
 marks it, and files that are already there with the right size are kept.
 
 ## Plain objects in the bucket
@@ -91,16 +91,16 @@ drive, with `/` between folders: `/Volumes/Photos/2026/beach.jpg` becomes
 ## The deleted area
 
 A file deleted from the drive is not deleted from the bucket at once. It
-moves to `.sluice-deleted/<day>/<path>` (the day is the UTC date, such as
+moves to `.wharf-deleted/<day>/<path>` (the day is the UTC date, such as
 `2026-12-17`), with a copy inside the bucket and then a delete. Each pass
 removes the days that are more than 30 days old. An object that appears in
 the bucket but is not on the drive moves to the deleted area in the same way.
 
-## Why Sluice keeps a sync record
+## Why Wharf keeps a sync record
 
-Sluice needs no database. It does need to remember one small fact per file:
+Wharf needs no database. It does need to remember one small fact per file:
 what the file looked like on both sides **the last time they matched**. With
-it, Sluice uploads only what changed, and tells a file deleted from the drive
+it, Wharf uploads only what changed, and tells a file deleted from the drive
 (it is in the record) from a drive that was never synced.
 
 The **sync record** holds one line per file: the path, the drive's size and
@@ -108,26 +108,26 @@ modified time, and the object's size and ETag (the object's version tag from
 S3). It is one plain text file per sync pair, in the app's own data folder
 (never on the drive):
 
-- macOS: `~/Library/Application Support/Sluice/pairs/<pair>/sync-record.jsonl`
-- Windows: `%APPDATA%\Sluice\pairs\<pair>\sync-record.jsonl`
-- Linux: `~/.local/share/Sluice/pairs/<pair>/sync-record.jsonl`
+- macOS: `~/Library/Application Support/Wharf/pairs/<pair>/sync-record.jsonl`
+- Windows: `%APPDATA%\Wharf\pairs\<pair>\sync-record.jsonl`
+- Linux: `~/.local/share/Wharf/pairs/<pair>/sync-record.jsonl`
 
 The pair settings sit beside them in `pairs.json`.
 
 The file is JSON Lines: a header line with the format and version, then one
-JSON object per file. Sluice writes a new copy next to it and renames it into
+JSON object per file. Wharf writes a new copy next to it and renames it into
 place, so a crash leaves either the old record or the new one, never half of
 one. A record from another format version is refused, never guessed at.
 
-If the record is lost, every file looks new on both sides: Sluice compares
+If the record is lost, every file looks new on both sides: Wharf compares
 them and uploads only the files that differ.
 
 ## Sync decisions
 
-For each path, Sluice compares each side with the record and gets one change
+For each path, Wharf compares each side with the record and gets one change
 per side: **Missing** (absent now and before), **New**, **Unchanged**,
 **Edited** or **Removed**. The pair of changes decides the action
-(`SyncDecision` in `sluice-core`):
+(`SyncDecision` in `wharf-core`):
 
 | Drive | Bucket | Action |
 |---|---|---|
@@ -140,7 +140,7 @@ per side: **Missing** (absent now and before), **New**, **Unchanged**,
 
 So the drive always wins: an edit or a delete made in the bucket is replaced
 by the drive's file on the next pass, and nothing is ever written to the
-drive except `.sluice-drive`. Timestamps alone never pick a winner. A file
+drive except `.wharf-drive`. Timestamps alone never pick a winner. A file
 that is on both sides at the first pass is compared by its MD5 when the ETag
 is a plain MD5; otherwise it is uploaded again.
 
@@ -148,20 +148,20 @@ is a plain MD5; otherwise it is uploaded again.
 
 An emptied drive or a wrong drive can look like "every file was deleted". If
 one pass would move at least 20 files and at least half of the synced files
-to the deleted area, Sluice stops and asks the user to allow it
+to the deleted area, Wharf stops and asks the user to allow it
 (`PassOptions::allow_mass_delete`). A drive that is missing altogether stops
 the pass with an error, before anything is planned.
 
 ## Names that differ only in case
 
 Names that differ only in letter case (`A.txt` and `a.txt`) cannot both live
-in one folder on the usual macOS and Windows disks. Sluice syncs neither of
+in one folder on the usual macOS and Windows disks. Wharf syncs neither of
 them, and lists them in the pass report so the user can rename one.
 
 ## Safe paths
 
 Every path, whether it comes from the disk, from a bucket listing or from the
-record, becomes a `RelativePath` before Sluice uses it. A `RelativePath` is
+record, becomes a `RelativePath` before Wharf uses it. A `RelativePath` is
 relative, uses `/` between parts, and has no empty, `.` or `..` part, no
 backslash and no null character. So a crafted object key such as
 `../../.ssh/authorized_keys` can never point outside the drive.
@@ -172,30 +172,30 @@ Each layer depends only on the layers below it.
 
 | Layer | Where | Language | Job |
 |---|---|---|---|
-| Core | `crates/sluice-core` | Rust | Safe paths, the sync record, sync decisions. No I/O except the record file. |
-| Remote | `crates/sluice-s3` | Rust | Lists, reads, writes and deletes objects on any S3-compatible service. |
-| Local | `crates/sluice-local` | Rust | Scans a drive, applies ignore rules, watches for changes. |
-| Test server | `crates/sluice-test-server` | Rust | Runs `s3s-fs` as an S3 server on 127.0.0.1 for tests. Never shipped. |
-| Service | `crates/sluice-service` | Rust | Pair settings with their AWS profile, drive ids and bucket claims, drive watching, a worker per pair, and each pair's status. |
-| Engine | `crates/sluice-engine` | Rust | Runs sync passes: scan, list, decide, upload or move to the deleted area with a limit on parallel work, update the record, empty old days. |
-| Archives | `crates/sluice-archives` | Rust | Reads a compressed file as a tree of folders and files (`ReadTree`: list, find, copy a part), without unpacking it to disk. The file list of the last 8 archives stays in memory, until the file's size or date changes; an archive may hold at most 500,000 items. Links, and paths that lead out of the archive, are left out. |
-| Disks | `crates/sluice-disks` | Rust | Reads a virtual disk as the same `ReadTree`. Three layers: the image format gives the bytes of the disk (`DiskImage`, `BlockMap`), the partition table gives the parts (GPT, MBR, Apple), and the file system gives the files. Nothing is written, no other file is followed (a disk that needs a parent disk is refused), and a packed block may be at most 64 MB. Links, and volumes that only start or repair a computer, are left out. A volume that cannot be opened shows as a folder that says why. |
-| Files | `crates/sluice-files` | Rust | File actions on a shared drive: names, the drive's Trash, safe writes. |
-| Accounts | `crates/sluice-accounts` | Rust | Names and admin marks in one JSON file (old files with passwords still load), the wait after wrong passwords and sign-in codes; the shares; the apps and their keys. |
-| Volumes | `crates/sluice-volumes` | Rust | Lists the network drives that are mounted on the computer, with their free space. |
-| Server | `crates/sluice-server` | Rust (axum) | The web API, the S3 API for apps, connected buckets, copies between drives and buckets, and mirrors (it runs the service in `server-mirrors/`). |
+| Core | `crates/wharf-core` | Rust | Safe paths, the sync record, sync decisions. No I/O except the record file. |
+| Remote | `crates/wharf-s3` | Rust | Lists, reads, writes and deletes objects on any S3-compatible service. |
+| Local | `crates/wharf-local` | Rust | Scans a drive, applies ignore rules, watches for changes. |
+| Test server | `crates/wharf-test-server` | Rust | Runs `s3s-fs` as an S3 server on 127.0.0.1 for tests. Never shipped. |
+| Service | `crates/wharf-service` | Rust | Pair settings with their AWS profile, drive ids and bucket claims, drive watching, a worker per pair, and each pair's status. |
+| Engine | `crates/wharf-engine` | Rust | Runs sync passes: scan, list, decide, upload or move to the deleted area with a limit on parallel work, update the record, empty old days. |
+| Archives | `crates/wharf-archives` | Rust | Reads a compressed file as a tree of folders and files (`ReadTree`: list, find, copy a part), without unpacking it to disk. The file list of the last 8 archives stays in memory, until the file's size or date changes; an archive may hold at most 500,000 items. Links, and paths that lead out of the archive, are left out. |
+| Disks | `crates/wharf-disks` | Rust | Reads a virtual disk as the same `ReadTree`. Three layers: the image format gives the bytes of the disk (`DiskImage`, `BlockMap`), the partition table gives the parts (GPT, MBR, Apple), and the file system gives the files. Nothing is written, no other file is followed (a disk that needs a parent disk is refused), and a packed block may be at most 64 MB. Links, and volumes that only start or repair a computer, are left out. A volume that cannot be opened shows as a folder that says why. |
+| Files | `crates/wharf-files` | Rust | File actions on a shared drive: names, the drive's Trash, safe writes. |
+| Accounts | `crates/wharf-accounts` | Rust | Names and admin marks in one JSON file (old files with passwords still load), the wait after wrong passwords and sign-in codes; the shares; the apps and their keys. |
+| Volumes | `crates/wharf-volumes` | Rust | Lists the network drives that are mounted on the computer, with their free space. |
+| Server | `crates/wharf-server` | Rust (axum) | The web API, the S3 API for apps, connected buckets, copies between drives and buckets, and mirrors (it runs the service in `server-mirrors/`). |
 | Web page | `web/` | KWYCKR, DuVay web components | The Finder-style page in the browser. |
-| Container | `Dockerfile`, `deploy/k3s/` | Docker, K3s | The image runs `sluice-server` as the user `sluice` (10001) with `SLUICE_IN_CONTAINER=1`, which lets it listen on `0.0.0.0`; the build argument `SLUICE_VERSION` is the version that the page shows; `deploy/k3s/sluice.yaml` is an example for one node. The build has four stages: KWYCKR at a pinned commit from GitHub, the web page, the server, and a slim runtime. `release.yml` builds amd64 and arm64 on native runners, pushes each by digest, joins them as `ghcr.io/chidelma/sluice:<version>` and `:latest`, and only then makes the GitHub release; `ci.yml` builds and starts both on release pull requests. SIGTERM or Ctrl-C trips a `StopSignal` that stops both listeners. |
+| Container | `Dockerfile`, `deploy/k3s/` | Docker, K3s | The image runs `wharf-server` as the user `wharf` (10001) with `WHARF_IN_CONTAINER=1`, which lets it listen on `0.0.0.0`; the build argument `WHARF_VERSION` is the version that the page shows; `deploy/k3s/wharf.yaml` is an example for one node. The build has four stages: KWYCKR at a pinned commit from GitHub, the web page, the server, and a slim runtime. `release.yml` builds amd64 and arm64 on native runners, pushes each by digest, joins them as `ghcr.io/chidelma/wharf:<version>` and `:latest`, and only then makes the GitHub release; `ci.yml` builds and starts both on release pull requests. SIGTERM or Ctrl-C trips a `StopSignal` that stops both listeners. |
 
-AWS credentials are never stored by Sluice. Each connected bucket and each mirror
-names an AWS profile, and `AwsFiles` (in `sluice-s3`) reads the server's AWS
+AWS credentials are never stored by Wharf. Each connected bucket and each mirror
+names an AWS profile, and `AwsFiles` (in `wharf-s3`) reads the server's AWS
 credentials and config files (`~/.aws/credentials`, `~/.aws/config`, or
 `AWS_SHARED_CREDENTIALS_FILE` and `AWS_CONFIG_FILE`) each time it connects,
 through the AWS SDK's profile provider. The page sees profile names only. A
 missing profile is an error that names the section to add.
 
 Every profile's buckets show without a connect step (W15). `AccountBuckets`
-in `sluice-server` lists them with `RemoteStore::account_buckets` (S3
+in `wharf-server` lists them with `RemoteStore::account_buckets` (S3
 ListBuckets) at start, every 60 seconds and on `POST /api/buckets/refresh`,
 using the profile's `region` and `endpoint_url` from the AWS config file
 (`AwsFiles::setting`), else `https://s3.<region>.amazonaws.com`. The list
@@ -215,23 +215,23 @@ key, a computer login cookie (`MachineDoor::knows`), the address, then the
 name header. Everyone else sees the computer login page (W22, see "Who sees
 what" in `docs/web-plan.md`).
 
-The computer login (W33, owner's request, 2026-12-20) replaces the Sluice
-accounts. `MachineLogin` knows the one user that runs Sluice and asks the
+The computer login (W33, owner's request, 2026-12-20) replaces the Wharf
+accounts. `MachineLogin` knows the one user that runs Wharf and asks the
 computer to check a password: PAM through `PamLogin` on macOS (service
 `checkpw`) and Linux (service `login`), loaded at run time with `dlopen`, and
 `LogonUserW` through `WindowsLogin` on Windows. The name must be that user's.
 `MachineDoor` keeps the sign-ins in memory as SHA-256 fingerprints for 12
 hours, with the `AttemptLimit` of five tries a minute per address; a restart
-signs everyone out. In a container (`SLUICE_IN_CONTAINER`) the login is off.
+signs everyone out. In a container (`WHARF_IN_CONTAINER`) the login is off.
 A computer login sees the computer's own disks (`MachineDrives`, from
 `VolumeList::read_machine`) as places `computer-<key>`; `Places` gives them
 only to a `Visitor::Machine` and refuses every change with
 `BrowseError::MachineReadOnly`.
 
-A proxy in front of Sluice can name the person (`people_from`, `PeopleSource`,
+A proxy in front of Wharf can name the person (`people_from`, `PeopleSource`,
 W24). The name comes from one header, only from a listed proxy address, and
 only when it is there once. `Caller` then finds or makes the account
-(`AccountStore::from_network`) and its vault. Sluice talks to no VPN: a header
+(`AccountStore::from_network`) and its vault. Wharf talks to no VPN: a header
 is what Tailscale Serve, Authelia, authentik and oauth2-proxy have in common.
 
 The vaults are normal folders, `Vaults/<name>`, at the top of each drive that
@@ -241,7 +241,7 @@ admins) and gives a `Spot`: the real path, the right (view or edit) and whose
 room it counts for. Every file route starts there, so no route has a check of
 its own. Shares are in `shares.json`, per drive and owner. `ShareKeeper` ends
 the share of a path before a job puts another item there, and moves it along
-with a rename or a move. It works on every drive that Sluice knows, also while
+with a rename or a move. It works on every drive that Wharf knows, also while
 the drive is closed for people. When two names may be
 one name on some drives (capital letters, accents), it ends the share: a share
 that ends too early is better than a private file that is shared by accident.
@@ -271,7 +271,7 @@ result is an `AppPlace`: the bucket name, the folder `Apps/<name>`, and the
 room of the app (`AppRoom`, the same `SpaceRule` as for people). The S3 routes
 know nothing else, so no route can reach the rest of the drive. The secret keys
 must be readable to check a signature, so `apps.json` holds them as text, in a
-file for the user of Sluice only (owner's choice, 2026-12-20). Each app is one
+file for the user of Wharf only (owner's choice, 2026-12-20). Each app is one
 security group (W29, merged into one in W31): `App::admits` checks the address
 of the connection against the group's list before the signature is checked,
 and `AppBoard` keeps the last refused address of each app in memory. A drive
@@ -280,14 +280,14 @@ that is open for people, `ServerState::open_for_people` refuses a drive that
 `AppBoard::group_on` names, and `ServerProgram` checks `server.json` against
 `apps.json` before it starts.
 
-The command line `sluice` (W30, crate `sluice-cli`) talks to the same
+The command line `wharf` (W30, crate `wharf-cli`) talks to the same
 `/api/settings/...` routes as the web page. It plans every change first
 (`Plan`, `Step`), so a second run changes nothing and `--dry-run` only prints.
 `MachineKey` makes `admin.key` next to `server.json` once, with mode 0600, and
 keeps only the SHA-256 of the key; `Caller` makes a request with this key in
 `Authorization: Bearer` an admin. There are no other admin keys (owner's
-decision, 2026-12-20: whoever can use the computer as the user of Sluice may
-change Sluice).
+decision, 2026-12-20: whoever can use the computer as the user of Wharf may
+change Wharf).
 
 A sparse bundle per person was looked at and not used:
 only macOS can write one, one damaged part can lose every file of a person,
@@ -308,9 +308,9 @@ The web app has its own plan and slices (W1 to W12) in
 [web-plan.md](web-plan.md).
 
 
-0. Rust workspace, `sluice-core` (safe paths, sync decisions, sync record
+0. Rust workspace, `wharf-core` (safe paths, sync decisions, sync record
    file), and the gates. (Done.)
-1. Remote: `sluice-s3` lists a prefix, uploads, downloads and deletes, tested
+1. Remote: `wharf-s3` lists a prefix, uploads, downloads and deletes, tested
    against a local S3-compatible server. (Done. `RemoteStore` uses the
    official AWS SDK with path-style addressing and checksums only when the
    service requires them, which most S3-compatible services need. Files over
@@ -319,15 +319,15 @@ The web app has its own plan and slices (W1 to W12) in
    completed with a HEAD request per object. Keys that are not safe relative
    paths, such as folder markers, are skipped and named in the listing. The
    tests run `s3s-fs` as an S3 server on 127.0.0.1.)
-2. Local: `sluice-local` scans a folder or volume into `LocalFile` values, with
+2. Local: `wharf-local` scans a folder or volume into `LocalFile` values, with
    default ignore rules (`.git`, `node_modules`, build folders, system files).
    (Done. `LocalRoot` scans without following links, and names every entry it
    skips with a reason: a link, a special file, a name that is not Unicode, a
    name that is not a safe path, or a folder it could not read. Empty folders
    are not synced. `IgnoreRules` ignores names such as `.git`, `node_modules`,
    `.DS_Store`, `Thumbs.db` and `System Volume Information`, Office and
-   LibreOffice lock files (`~$`, `.~lock.`), macOS `._` files, and Sluice's own
-   unfinished downloads (`.sluice-part`). `stat` reads one file again before
+   LibreOffice lock files (`~$`, `.~lock.`), macOS `._` files, and Wharf's own
+   unfinished downloads (`.wharf-part`). `stat` reads one file again before
    the engine acts on it.)
 3. Engine: one full sync pass for one pair, with conflict copies, a limit on
    parallel transfers, and the record saved as work completes. Content
@@ -335,29 +335,29 @@ The web app has its own plan and slices (W1 to W12) in
    the record, plans one step per path (`PassPlan`), checks the delete guard,
    then runs transfers four at a time and local deletes last. Before each
    action it reads the file or object again and skips it if it changed since
-   the scan; the next pass picks it up. Downloads go to a `.sluice-part` file
+   the scan; the next pass picks it up. Downloads go to a `.wharf-part` file
    that is renamed into place only if the local file is still as expected.
    The record is saved every 200 steps and at the end.)
 4. Watching: file system events start a pass; a full scan on a timer catches
-   missed events. (Done, in `sluice-service`. Each pair has its own worker
+   missed events. (Done, in `wharf-service`. Each pair has its own worker
    task. A change in the folder starts a pass once the folder has been quiet
    for 2 seconds; a pass also runs every 5 minutes (the pair's
    `check_minutes`) to see changes made in the bucket, and when the user asks.
-   Read-only events and `.sluice-part` files are not changes. If the folder
+   Read-only events and `.wharf-part` files are not changes. If the folder
    cannot be watched, the pair says so and relies on the timer.)
 5. Credentials and pair settings, stored per system. (Done, in
-   `sluice-service`. `SyncService` adds a pair only after it reached the
+   `wharf-service`. `SyncService` adds a pair only after it reached the
    bucket, refuses a folder that is missing or inside, or around, another
-   synced folder or Sluice's data folder, and keeps each pair's status: Starting,
+   synced folder or Wharf's data folder, and keeps each pair's status: Starting,
    Syncing, Idle, Paused, Needs approval (the delete guard) or Failed. Settings
    are `pairs.json` in the data folder, written in one rename; secret keys are
-   in the system's secret store under the service name `Sluice` (keyring 3:
+   in the system's secret store under the service name `Wharf` (keyring 3:
    Keychain, Credential Manager, Secret Service), never in a file. Pause,
    resume, "sync now" and "allow the deletes" are commands to the pair's
    worker.)
-6. macOS app (UniFFI bridge, SwiftUI). (Done. `sluice-ffi` is the one bridge
-   for every app: `SluiceBridge` opens the service in the system's data
-   folder (`dirs::data_dir()/Sluice`) with the system secret store, and gives
+6. macOS app (UniFFI bridge, SwiftUI). (Done. `wharf-ffi` is the one bridge
+   for every app: `WharfBridge` opens the service in the system's data
+   folder (`dirs::data_dir()/Wharf`) with the system secret store, and gives
    each pair as a `PairView` with its headline and detail text already
    written in plain English (`StatusText`), plus one overall state for the
    menu bar or tray. `FormCheck` checks the "add a folder" form the same way
@@ -370,15 +370,15 @@ The web app has its own plan and slices (W1 to W12) in
    window that checks the form, can test the connection, and adds the
    folder; slow calls run off the main thread. Open at Login uses
    `SMAppService`.)
-7. Linux app (GTK 4). (Done. `crates/sluice-gtk`, binary `sluice`, built
+7. Linux app (GTK 4). (Done. `crates/wharf-gtk`, binary `wharf`, built
    only on Linux: a window with the same list and per-folder menu, an "Add a
    Folder" dialog, a tray icon through StatusNotifierItem (`ksni`) with Open,
    Sync All and Quit, and Open at Login through an autostart desktop file.
-   Without a tray, closing the window quits Sluice. Replaced by an Avalonia
+   Without a tray, closing the window quits Wharf. Replaced by an Avalonia
    app in slice 20.)
-8. Windows app (WinUI 3). (Done. `apps/windows`: `SluiceBridge` holds the C#
+8. Windows app (WinUI 3). (Done. `apps/windows`: `WharfBridge` holds the C#
    bindings made by `uniffi-bindgen-cs` (`scripts/windows-bridge.ps1`),
-   `SluiceKit` the tested model (`SyncModel`, `StateLook`), and `Sluice` the
+   `WharfKit` the tested model (`SyncModel`, `StateLook`), and `Wharf` the
    WinUI 3 app: a window with the same list and per-folder menu, an "Add a
    Folder" dialog with a folder picker and a connection test, and a
    notification area icon (H.NotifyIcon) whose colour shows the overall
@@ -403,23 +403,23 @@ Cloud Files on Windows), client-side encryption, Android and iOS.
 
 10. External drives only. (Done. A pair is one external drive and one whole
     bucket: there is no folder inside the bucket, and a bucket can belong to
-    only one drive. `ExternalDrives` in `sluice-service` refuses anything that
+    only one drive. `ExternalDrives` in `wharf-service` refuses anything that
     is not a mounted volume in the system's drive place (`/Volumes/<name>` on
     macOS, `/media`, `/run/media` or `/mnt` on Linux, a drive root other than
     the system drive on Windows); the apps list only local, writable,
     external drives (`DriveList` on macOS and Windows, the GIO volume monitor
-    on Linux). Adding a pair writes `.sluice-drive` with the pair's id to the
+    on Linux). Adding a pair writes `.wharf-drive` with the pair's id to the
     drive. Before each pass the worker checks that file: when the drive is
     unplugged, or another drive sits at the same place, the pair shows "Drive
     not connected" and checks again every 15 seconds instead of syncing an
-    empty folder. The owner decided on 2026-12-17 that Sluice becomes a
+    empty folder. The owner decided on 2026-12-17 that Wharf becomes a
     one-way mirror from the drive to the bucket; the next slices replace the
     two-way engine.)
 11. One-way mirror. (Done. The drive is the truth: new and changed files
     upload, and the bucket's own edits are replaced. A file deleted on the
-    drive moves to `.sluice-deleted/<day>/` in the bucket and is removed from
+    drive moves to `.wharf-deleted/<day>/` in the bucket and is removed from
     there after 30 days (`TrashBin`, `CalendarDay`); large deletes still wait
-    for approval. Pairing writes a random drive id to `.sluice-drive` and the
+    for approval. Pairing writes a random drive id to `.wharf-drive` and the
     same id to a claim object in the bucket (`BucketClaim`); it needs an empty
     bucket or this drive's own claim. Each pass finds the drive by its id
     (`DriveFinder`) and checks the claim first. The download, conflict and
@@ -430,8 +430,8 @@ Cloud Files on Windows), client-side encryption, Android and iOS.
     does not suit a program that syncs all day.)
 
 13. Restore to a new drive. (Done. `RestorePass` and `RestoreStep` in
-    `sluice-engine`; `EmptyDrive`, `RestoreMark`, `PairBook` and the
-    `Restore` command of the pair worker in `sluice-service`;
+    `wharf-engine`; `EmptyDrive`, `RestoreMark`, `PairBook` and the
+    `Restore` command of the pair worker in `wharf-service`;
     `restore_pair` in the bridge; a "Restore to a New Drive…" item and dialog
     in all three apps, with the drive list shared with "Add Drive" in each
     app.)
@@ -440,7 +440,7 @@ Cloud Files on Windows), client-side encryption, Android and iOS.
     search reads only local, removable and network drive letters and turns
     off the "no disk" message (`DriveLetters`, `QuietErrors`). The disk id
     (`VolumeId`) is saved with each pair, and a disk that lost its
-    `.sluice-drive` shows "Check the drive" with a **Use This Drive** item.
+    `.wharf-drive` shows "Check the drive" with a **Use This Drive** item.
     More short-lived files are ignored: browser downloads in progress
     (`.crdownload`, `.download`, `.part`, `.partial`, `.opdownload`), `.tmp`,
     `.temp` and `.~tmp` files in any letter case, LibreOffice `.~` files,
@@ -458,8 +458,8 @@ Cloud Files on Windows), client-side encryption, Android and iOS.
     empty after a restart.)
 16. App icon. (Done. The owner chose logo concept 2d, "Rising Steps": a
     drive at the bottom with chevrons climbing to a bucket at the top. The
-    sources are `packaging/icons/sluice.svg` (full color) and
-    `sluice-mono.svg` (one color). The macOS app icon set, the menu bar
+    sources are `packaging/icons/wharf.svg` (full color) and
+    `wharf-mono.svg` (one color). The macOS app icon set, the menu bar
     template image, the Windows `.ico` files and the Linux icon are made from
     them. The macOS menu bar draws the logo and adds a small SF Symbol for
     syncing, paused, waiting for the drive and needs attention
@@ -482,11 +482,11 @@ Cloud Files on Windows), client-side encryption, Android and iOS.
     top, is left out of Alt+Tab and opens in the corner next to the taskbar
     (bottom right, or the taskbar's corner when it is at the top or left).
     A tray click opens or closes it; it hides when another app comes to the
-    front. Menus, drop-down lists and dialogs belong to the Sluice process,
+    front. Menus, drop-down lists and dialogs belong to the Wharf process,
     so they keep it open. A tray click that hides it is not undone by the
     same click: a 400 ms wait (`ReopenGuard`) stops it from opening again
     at once. On GTK a tray click opens or closes the window, and it hides
-    when no Sluice window is active 150 ms after a focus change, so its own
+    when no Wharf window is active 150 ms after a focus change, so its own
     dialogs keep it open. GTK 4 cannot place or raise a window, so the
     desktop chooses where it opens. Without a tray icon both stay normal
     windows. Shared spacing and card values, and one string table, come
@@ -495,28 +495,28 @@ Cloud Files on Windows), client-side encryption, Android and iOS.
     when the storage service says it does not exist, then claims it.
     **Test Connection** only reports that it will be created.)
 20. Linux app in Avalonia. (Done. The owner chose OrchardScreen's stack:
-    the GTK app (`crates/sluice-gtk`) is replaced by an Avalonia 12 app in
+    the GTK app (`crates/wharf-gtk`) is replaced by an Avalonia 12 app in
     C# (`apps/linux`, Fluent theme), so Windows and Linux share one C# code
-    base. `SluiceBridge` and `SluiceKit` moved to `apps/shared`; both apps
-    use the same `SyncModel`, `SluiceText` string table, `ReopenGuard`,
+    base. `WharfBridge` and `WharfKit` moved to `apps/shared`; both apps
+    use the same `SyncModel`, `WharfText` string table, `ReopenGuard`,
     `CrashLog` and row comparer. Linux-only pieces that need no interface,
     the drive list from `/proc/self/mountinfo` (`LinuxDriveList`), the
     tray host check over D-Bus (`TrayHost`) and Open at Login
-    (`AutostartEntry`), live in `SluiceKit` with tests. The tray uses
+    (`AutostartEntry`), live in `WharfKit` with tests. The tray uses
     Avalonia's StatusNotifierItem icon: the logo with a dot in the tone's color;
     without a tray host the window stays open and closing it quits. A
     second start shows the running window (`SingleInstance`, a socket in
     `$XDG_RUNTIME_DIR`). `scripts/linux-bridge.sh` makes the bindings and
-    `libsluice_ffi.so`, `scripts/gates-linux.sh` checks the C# code, and
+    `libwharf_ffi.so`, `scripts/gates-linux.sh` checks the C# code, and
     `scripts/package-linux.sh` publishes a self-contained app into
-    `/usr/lib/sluice`. The Linux CI image has .NET 10. The macOS app and the
+    `/usr/lib/wharf`. The Linux CI image has .NET 10. The macOS app and the
     Rust core do not change.)
 21. Update core. (Done. The owner asked for an Update button that installs
     the newest version. Owner decisions: check at start and once a day,
     install only when the user clicks, and trust a download when it matches
     the release's `SHA256SUMS.txt` (no separate signing key).
-    `crates/sluice-update` reads
-    `https://api.github.com/repos/Chidelma/SLUICE/releases/latest`, compares
+    `crates/wharf-update` reads
+    `https://api.github.com/repos/Chidelma/WHARF/releases/latest`, compares
     the tag (`vYY.WW.DD[-N]`) with the running version, and offers the asset
     whose name ends with the app's suffix (`macos-universal.pkg`,
     `win-<arch>.zip`, `linux-<arch>.deb` or `.tar.gz`). A missing release
@@ -525,24 +525,24 @@ Cloud Files on Windows), client-side encryption, Android and iOS.
     `github.com`, `objects.githubusercontent.com` or
     `release-assets.githubusercontent.com` over HTTPS; a download is capped
     at 1 GiB, written as `.part`, hashed while it is written, and deleted
-    when the hash does not match. The bridge's `SluiceUpdater` gives the
+    when the hash does not match. The bridge's `WharfUpdater` gives the
     apps `check()` and `download()`; the running version comes from
-    `SLUICE_VERSION` at build time. Files go to the system cache folder
-    (`Sluice/updates`), which is emptied before each download.)
+    `WHARF_VERSION` at build time. Files go to the system cache folder
+    (`Wharf/updates`), which is emptied before each download.)
 22. Update button. (Done. Each app checks at start and then once a day,
     shows "Update to vX" as a button in its window and as a menu item in
     its tray or menu bar menu, and installs only on click. A click with no
-    update offered checks now and says "Sluice is up to date". macOS opens
+    update offered checks now and says "Wharf is up to date". macOS opens
     the downloaded package in Installer and quits (the Settings window shows
     the running version and a **Check for Updates** button). Windows unpacks
     the zip into a new folder next to the running copy, starts the new copy
     with `--after <pid>` and quits; the new copy waits for the old one to
     exit before it opens the sync record, and points the login item at
     itself. Linux installs a `.deb` with `pkexec apt-get install` when it
-    runs from `/usr/lib/sluice`, else unpacks the `.tar.gz` the same way as
+    runs from `/usr/lib/wharf`, else unpacks the `.tar.gz` the same way as
     Windows. The update steps, the daily timer, the folder installer and the
-    `--after` wait are in the shared `SluiceKit` (C#) and the macOS
-    `SluiceKit` (Swift), with tests. The button has nothing to offer until
+    `--after` wait are in the shared `WharfKit` (C#) and the macOS
+    `WharfKit` (Swift), with tests. The button has nothing to offer until
     the first release is published.)
 
 ## Open questions

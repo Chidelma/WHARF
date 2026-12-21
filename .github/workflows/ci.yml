@@ -80,16 +80,16 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           build-args: |
-            SLUICE_VERSION=${{ env.IMAGE_VERSION }}
-            SLUICE_REVISION=${{ github.sha }}
+            WHARF_VERSION=${{ env.IMAGE_VERSION }}
+            WHARF_REVISION=${{ github.sha }}
           load: true
-          tags: sluice:ci
+          tags: wharf:ci
           provenance: false
           cache-from: type=gha,scope=image-${{ matrix.name }}
       - name: The image starts and answers
         run: |
-          docker run -d --name sluice-ci -p 127.0.0.1:8080:8080 sluice:ci
+          docker run -d --name wharf-ci -p 127.0.0.1:8080:8080 wharf:ci
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -H 'Host: localhost' http://127.0.0.1:8080/api/health | grep -F "\"version\":\"$IMAGE_VERSION\""
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: localhost' http://127.0.0.1:8080/)" = 200
-          test "$(docker exec sluice-ci id -u)" = 10001
-          docker rm -f sluice-ci
+          test "$(docker exec wharf-ci id -u)" = 10001
+          docker rm -f wharf-ci
