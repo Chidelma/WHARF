@@ -630,4 +630,176 @@ export default class BrowseServiceTest {
   async testOwnFoldersSayNothingAboutRights() {
     Assert.equals('', (await this.placed(BrowseServiceTest.PHOTOS, 'mine-a1', 'Photos')).rightText)
   }
+
+  /** @param {string} place */
+  static eventInside(place) {
+    return { target: { closest: (asked) => (asked === place ? {} : null) } }
+  }
+
+  /** @param {string} key */
+  static heldKey(key) {
+    const event = { key, metaKey: true, prevented: false, target: null }
+    return { ...event, preventDefault: () => { event.prevented = true }, state: event }
+  }
+
+  async testShiftClickChoosesTheRangeFromTheLastClick() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.select(null, 'a.jpg')
+    browse.select({ shiftKey: true }, 'c.mov')
+    Assert.equals('a.jpg,b.txt,c.mov', browse.selectedPaths.join())
+  }
+
+  async testShiftClickUpwardsEndsWithTheClickedItem() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.select(null, 'c.mov')
+    browse.select({ shiftKey: true }, 'a.jpg')
+    Assert.equals('c.mov,b.txt,a.jpg a.jpg', `${browse.selectedPaths.join()} ${browse.selected.name}`)
+  }
+
+  async testSecondShiftClickStartsFromTheSameItem() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.select(null, 'a.jpg')
+    browse.select({ shiftKey: true }, 'c.mov')
+    browse.select({ shiftKey: true }, 'b.txt')
+    Assert.equals('a.jpg,b.txt', browse.selectedPaths.join())
+  }
+
+  async testShiftClickWithNothingChosenChoosesOne() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.select({ shiftKey: true }, 'b.txt')
+    Assert.equals('b.txt', browse.selectedPaths.join())
+  }
+
+  async testHeldShiftClickAddsTheRange() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.select(null, 'a.jpg')
+    browse.select({ metaKey: true }, 'c.mov')
+    browse.select({ metaKey: true, shiftKey: true }, 'b.txt')
+    Assert.equals('a.jpg,c.mov,b.txt', browse.selectedPaths.join())
+  }
+
+  async testClickOnTheCheckAddsTheItem() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.select(null, 'a.jpg')
+    browse.select(BrowseServiceTest.eventInside('.finder-check'), 'c.mov')
+    Assert.equals('a.jpg,c.mov', browse.selectedPaths.join())
+  }
+
+  async testClickOnAMarkedCheckTakesTheItemAway() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.select(null, 'a.jpg')
+    browse.select(BrowseServiceTest.eventInside('.finder-check'), 'a.jpg')
+    Assert.equals(false, browse.hasSelection)
+  }
+
+  async testDoubleClickOnTheCheckDoesNotOpen() {
+    const browse = await this.opened()
+    await browse.openItem(BrowseServiceTest.eventInside('.finder-check'), 'Photos', true)
+    Assert.equals('', browse.path)
+  }
+
+  async testSelectAllChoosesEveryItem() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.selectAll(null)
+    Assert.equals('a.jpg,b.txt,c.mov', browse.selectedPaths.join())
+  }
+
+  async testHeldAChoosesEveryItem() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    const event = BrowseServiceTest.heldKey('a')
+    await browse.keyOn(event, 'b.txt', false)
+    Assert.equals('3 true', `${browse.selectedPaths.length} ${event.state.prevented}`)
+  }
+
+  async testAWithoutAHeldKeyLeavesTheChoice() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.select(null, 'b.txt')
+    await browse.keyOn({ key: 'a', preventDefault: () => true }, 'b.txt', false)
+    Assert.equals('b.txt', browse.selectedPaths.join())
+  }
+
+  async testControlAChoosesEverything() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    await browse.keyOn({ key: 'a', ctrlKey: true, preventDefault: () => true }, 'b.txt', false)
+    Assert.equals(3, browse.selectedPaths.length)
+  }
+
+  async testEscapeChoosesNothing() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.selectAll(null)
+    await browse.keyOn({ key: 'Escape' }, 'b.txt', false)
+    Assert.equals(false, browse.hasSelection)
+  }
+
+  async testOtherHeldKeysLeaveTheChoice() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.select(null, 'b.txt')
+    await browse.keyOn(BrowseServiceTest.heldKey('c'), 'b.txt', false)
+    Assert.equals('b.txt', browse.selectedPaths.join())
+  }
+
+  async testClearSelectionChoosesNothing() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.selectAll(null)
+    browse.clearSelection(null)
+    Assert.equals('false 3 items', `${browse.hasSelection} ${browse.countText}`)
+  }
+
+  async testStatusSaysHowManyAreChosen() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.select(null, 'a.jpg')
+    browse.select({ metaKey: true }, 'b.txt')
+    Assert.equals('2 of 3 selected', browse.countText)
+  }
+
+  async testManyChosenItemsShowASummary() {
+    const browse = await this.opened()
+    browse.selectAll(null)
+    Assert.equals('true|2 items selected|1 file, 1 folder|1.5 KB', [browse.manySelected, browse.selectionTitle, browse.selectionParts, browse.selectionSize].join('|'))
+  }
+
+  async testOneChosenItemIsNotMany() {
+    const browse = await this.opened()
+    browse.select(null, 'notes.txt')
+    Assert.equals(false, browse.manySelected)
+  }
+
+  async testChosenFoldersHaveNoSize() {
+    const browse = await this.opened()
+    browse.select(null, 'Photos')
+    Assert.equals('|1 folder', `${browse.selectionSize}|${browse.selectionParts}`)
+  }
+
+  async testManyFilesAreCountedInWords() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.selectAll(null)
+    Assert.equals('3 files 5.5 MB', `${browse.selectionParts} ${browse.selectionSize}`)
+  }
+
+  async testMenuChoiceIsWhereShiftStarts() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    browse.menuOpened({ name: 'b.txt' })
+    browse.select({ shiftKey: true }, 'c.mov')
+    Assert.equals('b.txt,c.mov', browse.selectedPaths.join())
+  }
+
+  /** @param {string[]} focused */
+  static pageFor(focused) {
+    const element = (place) => ({ focus: () => focused.push(place) })
+    return { view: { setTimeout: (work) => work(), document: { querySelector: element } } }
+  }
+
+  async testClickPutsFocusOnTheChosenItem() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    const focused = []
+    browse.select(BrowseServiceTest.pageFor(focused), 'b.txt')
+    Assert.equals('.finder-browser [aria-selected="true"]', focused.join())
+  }
+
+  async testSelectAllPutsFocusOnTheList() {
+    const browse = await this.openedWith(BrowseServiceTest.FILES)
+    const focused = []
+    browse.selectAll(BrowseServiceTest.pageFor(focused))
+    Assert.equals('.finder-browser [aria-selected="true"]', focused.join())
+  }
 }

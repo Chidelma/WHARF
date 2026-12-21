@@ -1,4 +1,23 @@
-<logic :if="view.showPane && browse.selected !== null">
+<logic :if="view.showPane && browse.manySelected">
+  <aside class="finder-details" aria-label="Details">
+    <div class="finder-details-media">
+      <span class="finder-details-stack" aria-hidden="true"><span></span><span></span><span></span></span>
+    </div>
+    <h2>{browse.selectionTitle}</h2>
+    <dl>
+      <dt>Items</dt>
+      <dd>{browse.selectionParts}</dd>
+      <logic :if="browse.selectionSize !== ''">
+        <dt>Size of files</dt>
+        <dd>{browse.selectionSize}</dd>
+      </logic>
+    </dl>
+    <div class="finder-details-buttons">
+      <button type="button" class="finder-details-button" on:click="browse.clearSelection()">Clear selection</button>
+    </div>
+  </aside>
+</logic>
+<logic :if="view.showPane && browse.selected !== null && !browse.manySelected">
   <aside class="finder-details" aria-label="Details">
     <div class="finder-details-media">
       <logic :if="browse.selected.preview === 'image'">

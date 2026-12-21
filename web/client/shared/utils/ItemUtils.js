@@ -16,16 +16,6 @@ export class ItemUtils {
   /**
    * @param {string[]} names
    * @param {string} name
-   * @param {Event | null} event
-   * @returns {string[]}
-   */
-  static chosenNames(names, name, event) {
-    return ItemUtils._chooser(ItemUtils._adding(event))(names, name)
-  }
-
-  /**
-   * @param {string[]} names
-   * @param {string} name
    * @returns {string[]}
    */
   static menuNames(names, name) {
@@ -127,41 +117,6 @@ export class ItemUtils {
   /** @returns {string} */
   static _separator() {
     return '/'
-  }
-
-  /**
-   * @param {Event | null} event
-   * @returns {boolean}
-   */
-  static _adding(event) {
-    const keys = /** @type {MouseEvent | null} */ (event)
-    return Boolean(keys?.metaKey || keys?.ctrlKey)
-  }
-
-  /**
-   * @param {boolean} adding
-   * @returns {(names: string[], name: string) => string[]}
-   */
-  static _chooser(adding) {
-    return adding ? ItemUtils._toggled : ItemUtils._only
-  }
-
-  /**
-   * @param {string[]} names
-   * @param {string} name
-   * @returns {string[]}
-   */
-  static _toggled(names, name) {
-    return names.includes(name) ? names.filter((other) => other !== name) : [...names, name]
-  }
-
-  /**
-   * @param {string[]} names
-   * @param {string} name
-   * @returns {string[]}
-   */
-  static _only(names, name) {
-    return [name].filter(Boolean)
   }
 
   /**

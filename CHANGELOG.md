@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Choose many items
+
+- Shift-click chooses every item between the last click and this one.
+  Cmd-click (Ctrl-click on Windows and Linux) adds or removes one item, and
+  Cmd+Shift-click adds a range.
+- Each item in the details and icon views has a check box. It shows when the
+  pointer is over the item, when something is chosen, and always on touch
+  screens. A click on it adds or removes the item.
+- Cmd+A (Ctrl+A) and **Select all** in the right-click menu choose every item;
+  Escape and **Clear selection** choose nothing.
+- The status bar says how many items are chosen, and the details pane sums up
+  several items: how many files and folders, and the size of the files.
+- **Rename** works only when one item is chosen.
+- In a narrow window the details list shows only the name and size.
+
 ## [26.12.04.02] - 2026-12-21
 
 Admin view for people, private vaults that admins cannot open, and app keys

@@ -97,6 +97,7 @@
           <ul class="finder-grid-items" role="listbox" aria-multiselectable="true" :aria-label="group.title === '' ? 'Items' : group.title">
             <loop :for="row of group.rows">
               <li class="finder-item" role="option" tabindex="0" :aria-selected="row.selected ? 'true' : 'false'" :draggable="browse.writable ? 'true' : 'false'" :data-tac-drop-zone="row.dropZone" on:dragstart="action.dragStart(browse.driveId, browse.selectedPaths, row.path)" on:dragover.prevent="action.allowDrop()" on:drop.prevent="action.drop(browse.driveId, row.folder ? row.path : browse.path)" on:click="browse.select(row.name)" on:dblclick="browse.openItem(row.name, row.opens)" on:contextmenu.prevent.stop="popup.openOnItem(row)" on:keydown="browse.keyOn(row.name, row.opens)">
+                <span class="finder-check" aria-hidden="true"></span>
                 <logic :if="row.thumbnail">
                   <img class="finder-thumb" :src="row.fileUrl" alt="" aria-hidden="true" loading="lazy" />
                 </logic>
@@ -131,7 +132,7 @@
             </logic>
             <loop :for="row of group.rows">
               <tr tabindex="0" :aria-selected="row.selected ? 'true' : 'false'" :draggable="browse.writable ? 'true' : 'false'" :data-tac-drop-zone="row.dropZone" on:dragstart="action.dragStart(browse.driveId, browse.selectedPaths, row.path)" on:dragover.prevent="action.allowDrop()" on:drop.prevent="action.drop(browse.driveId, row.folder ? row.path : browse.path)" on:click="browse.select(row.name)" on:dblclick="browse.openItem(row.name, row.opens)" on:contextmenu.prevent.stop="popup.openOnItem(row)" on:keydown="browse.keyOn(row.name, row.opens)">
-                <td><w-svg-icon :class="'finder-icon finder-icon-' + row.icon" :path="row.iconPath"></w-svg-icon>{row.name}<logic :if="row.shareText !== ''"><span class="finder-mark">{row.shareText}</span></logic></td>
+                <td><span class="finder-check" aria-hidden="true"></span><w-svg-icon :class="'finder-icon finder-icon-' + row.icon" :path="row.iconPath"></w-svg-icon>{row.name}<logic :if="row.shareText !== ''"><span class="finder-mark">{row.shareText}</span></logic></td>
                 <td class="finder-wide">{row.modifiedText}</td>
                 <td class="finder-wide">{row.kindText}</td>
                 <td class="finder-size">{row.sizeText}</td>
@@ -235,6 +236,7 @@
       <button type="button" class="finder-context-item" role="menuitem" :disabled="!popup.onItem || !browse.writable || browse.selectedPaths.length !== 1" on:click="action.startRename(browse.driveId, browse.selectedPaths)">Rename…</button>
       <button type="button" class="finder-context-item" role="menuitem" :disabled="!popup.onItem || !browse.writable" on:click="action.trash(browse.driveId, browse.selectedPaths)">Move to Trash</button>
       <hr class="finder-context-line" />
+      <button type="button" class="finder-context-item" role="menuitem" :disabled="browse.rows.length === 0" on:click="browse.selectAll()">Select all</button>
       <button type="button" class="finder-context-item" role="menuitemcheckbox" :aria-checked="view.showHidden ? 'true' : 'false'" on:click="view.toggleHidden()">Show hidden items</button>
       <button type="button" class="finder-context-item" role="menuitem" :disabled="drive.trashId === ''" on:click="action.openTrash(drive.trashId, drive.trashName)">Open Trash</button>
     </div>
