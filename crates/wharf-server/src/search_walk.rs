@@ -6,7 +6,7 @@ use tokio::sync::mpsc::Sender;
 use wharf_core::SparseBundle;
 use wharf_files::ItemName;
 
-use crate::{FolderReader, ItemView, SearchFilter, SearchHit, WalkStart};
+use crate::{FolderReader, ItemView, PrivateFolders, SearchFilter, SearchHit, WalkStart};
 
 pub struct SearchWalk {
     filter: SearchFilter,
@@ -14,6 +14,7 @@ pub struct SearchWalk {
     sender: Sender<SearchHit>,
     stack: Vec<(PathBuf, String)>,
     files: Vec<ItemView>,
+    private: PrivateFolders,
     scanned: u64,
     hits: usize,
     started: Instant,
@@ -40,6 +41,7 @@ impl SearchWalk {
             sender,
             stack: start.folders,
             files: start.files,
+            private: start.private,
             scanned: 0,
             hits: 0,
             started: now,
@@ -81,7 +83,10 @@ impl SearchWalk {
         let Ok(entries) = fs::read_dir(folder) else {
             return true;
         };
-        let mut sorted: Vec<DirEntry> = entries.flatten().collect();
+        let mut sorted: Vec<DirEntry> = entries
+            .flatten()
+            .filter(|entry| !self.private.hides(&entry.path()))
+            .collect();
         sorted.sort_by_key(|entry| std::cmp::Reverse(entry.file_name()));
         sorted
             .into_iter()

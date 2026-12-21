@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### People and privacy
+
+- Admins no longer see the folder `Vaults` and cannot open it. The files of
+  people stay out of **All files**, **This computer**, search, zip downloads
+  and bucket copies. Only the mirror of a drive still copies them, as a backup.
+
 ### Apps and security groups
 
 - A security group can have more keys besides its main key. Each one can be

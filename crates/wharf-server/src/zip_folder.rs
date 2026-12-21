@@ -7,23 +7,30 @@ use wharf_files::ItemName;
 use zip::write::{SimpleFileOptions, StreamWriter};
 use zip::{CompressionMethod, ZipWriter};
 
-use crate::{BrowseError, ZipTime};
+use crate::{BrowseError, PrivateFolders, ZipTime};
 
-pub struct ZipFolder;
+pub struct ZipFolder<'a> {
+    private: &'a PrivateFolders,
+}
 
 type Archive<W> = ZipWriter<StreamWriter<W>>;
 
-impl ZipFolder {
+impl ZipFolder<'_> {
     const LARGE_BYTES: u64 = 0xFFFF_FFFF;
 
-    pub fn write<W: Write>(folder: &Path, out: W) -> Result<(), BrowseError> {
+    pub fn write<W: Write>(
+        folder: &Path,
+        private: &PrivateFolders,
+        out: W,
+    ) -> Result<(), BrowseError> {
         let mut archive = ZipWriter::new_stream(out);
-        Self::add_folder(&mut archive, folder, "")?;
+        ZipFolder { private }.add_folder(&mut archive, folder, "")?;
         archive.finish().map_err(Self::failed)?;
         Ok(())
     }
 
     fn add_folder<W: Write>(
+        &self,
         archive: &mut Archive<W>,
         folder: &Path,
         prefix: &str,
@@ -35,22 +42,28 @@ impl ZipFolder {
         entries.sort_by_key(|entry| entry.file_name());
         entries
             .iter()
-            .try_for_each(|entry| Self::add_entry(archive, &entry.path(), prefix))
+            .try_for_each(|entry| self.add_entry(archive, &entry.path(), prefix))
     }
 
     fn add_entry<W: Write>(
+        &self,
         archive: &mut Archive<W>,
         path: &Path,
         prefix: &str,
     ) -> Result<(), BrowseError> {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
-        match ItemName::is_own(&name) {
+        match self.is_left_out(path, &name) {
             true => Ok(()),
-            false => Self::add_item(archive, path, &format!("{prefix}{name}")),
+            false => self.add_item(archive, path, &format!("{prefix}{name}")),
         }
     }
 
+    fn is_left_out(&self, path: &Path, name: &str) -> bool {
+        ItemName::is_own(name) || self.private.hides(path)
+    }
+
     fn add_item<W: Write>(
+        &self,
         archive: &mut Archive<W>,
         path: &Path,
         name: &str,
@@ -58,8 +71,8 @@ impl ZipFolder {
         let metadata = fs::symlink_metadata(path).map_err(Self::unreadable)?;
         let options = Self::options_of(&metadata);
         match (metadata.is_dir(), metadata.is_file()) {
-            (true, _) => Self::add_subfolder(archive, path, name, options),
-            (_, true) => Self::add_file(archive, path, name, options),
+            (true, _) => self.add_subfolder(archive, path, name, options),
+            (_, true) => self.add_file(archive, path, name, options),
             _ => Ok(()),
         }
     }
@@ -73,6 +86,7 @@ impl ZipFolder {
     }
 
     fn add_subfolder<W: Write>(
+        &self,
         archive: &mut Archive<W>,
         path: &Path,
         name: &str,
@@ -82,10 +96,11 @@ impl ZipFolder {
         archive
             .add_directory(&folder_name, options)
             .map_err(Self::failed)?;
-        Self::add_folder(archive, path, &folder_name)
+        self.add_folder(archive, path, &folder_name)
     }
 
     fn add_file<W: Write>(
+        &self,
         archive: &mut Archive<W>,
         path: &Path,
         name: &str,

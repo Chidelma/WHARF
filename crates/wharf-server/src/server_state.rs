@@ -308,7 +308,10 @@ impl ServerState {
         let shares = state.own_shares(&places, id, &path);
         let view = match ArchivePlace::find(&spot.root, &spot.path)? {
             Some(place) => ArchiveRoutes::items(state.archives(), place, path).await?,
-            None => BlockingWork::run(move || FolderReader::read(&spot.root, &spot.path)).await?,
+            None => {
+                BlockingWork::run(move || FolderReader::read(&spot.root, &spot.path, &spot.private))
+                    .await?
+            }
         };
         Ok(Json(FolderView {
             read_only: view.read_only || locked,

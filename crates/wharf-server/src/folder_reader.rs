@@ -5,7 +5,9 @@ use std::time::UNIX_EPOCH;
 
 use wharf_files::ItemName;
 
-use crate::{BrowseError, ContainerLibrary, DriveFolder, FolderView, ItemKind, ItemView};
+use crate::{
+    BrowseError, ContainerLibrary, DriveFolder, FolderView, ItemKind, ItemView, PrivateFolders,
+};
 
 pub struct FolderReader;
 
@@ -13,11 +15,19 @@ impl FolderReader {
     const MOST_ITEMS: usize = 50_000;
     const HIDDEN_START: char = '.';
 
-    pub fn read(root: &Path, path: &str) -> Result<FolderView, BrowseError> {
+    pub fn read(
+        root: &Path,
+        path: &str,
+        private: &PrivateFolders,
+    ) -> Result<FolderView, BrowseError> {
         let folder = DriveFolder::resolve(root, path)?;
         let entries = fs::read_dir(&folder)
             .map_err(|error| BrowseError::Unreadable(error.kind().to_string()))?;
-        let mut items: Vec<ItemView> = entries.flatten().filter_map(Self::item_of).collect();
+        let mut items: Vec<ItemView> = entries
+            .flatten()
+            .filter(|entry| !private.hides(&entry.path()))
+            .filter_map(Self::item_of)
+            .collect();
         items.sort_by_key(|item| (item.kind, item.name.to_lowercase()));
         let truncated = items.len() > Self::MOST_ITEMS;
         items.truncate(Self::MOST_ITEMS);

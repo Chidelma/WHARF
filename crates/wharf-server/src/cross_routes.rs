@@ -47,6 +47,7 @@ impl CrossRoutes {
     async fn upload(state: Arc<ServerState>, visitor: &Visitor, request: CrossRequest) -> Started {
         let places = Places::new(state.catalog(), visitor);
         let root = places.whole(&request.from, ShareLevel::View)?;
+        Self::check_sources(&places, &request)?;
         Self::check_on_disk(&root, &request.paths)?;
         state.check_not_mirrored(&request.to, Self::MIRROR_TARGET)?;
         let store = state.buckets().store(&request.to)?;
@@ -60,6 +61,20 @@ impl CrossRoutes {
             job.finish(handle.block_on(upload.run(&steps, &job.progress)))
         });
         Ok((StatusCode::ACCEPTED, Json(view)))
+    }
+
+    fn check_sources(places: &Places<'_>, request: &CrossRequest) -> Result<(), BrowseError> {
+        request
+            .paths
+            .iter()
+            .try_for_each(|path| places.check_open(&request.from, path))
+    }
+
+    fn check_targets(places: &Places<'_>, request: &CrossRequest) -> Result<(), BrowseError> {
+        request.paths.iter().try_for_each(|path| {
+            let target = CrossNames::join(&request.folder, CrossNames::last_part(path));
+            places.check_open(&request.to, &target)
+        })
     }
 
     fn check_on_disk(root: &Path, paths: &[String]) -> Result<(), BrowseError> {
@@ -80,6 +95,7 @@ impl CrossRoutes {
     ) -> Started {
         let places = Places::new(state.catalog(), visitor);
         let folder = places.whole(&request.to, ShareLevel::Edit)?;
+        Self::check_targets(&places, &request)?;
         let root = DriveRoot::open(&folder)?;
         let keeper = state.catalog().share_keeper();
         let store = state.buckets().store(&request.from)?;

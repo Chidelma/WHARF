@@ -10,7 +10,7 @@ use axum::response::Response;
 
 use crate::{
     ArchivePlace, ArchiveRoutes, BrowseError, ChunkBody, DriveFolder, FolderQuery, Places,
-    PreviewHeaders, ServerState, Visitor, ZipFolder,
+    PreviewHeaders, PrivateFolders, ServerState, Visitor, ZipFolder,
 };
 
 pub struct ZipRoutes;
@@ -30,7 +30,7 @@ impl ZipRoutes {
             .filter(|place| !place.is_whole_bundle())
         {
             Some(place) => ArchiveRoutes::zip(state.archives(), place).await?,
-            None => Self::folder_body(&spot.root, &spot.path).await?,
+            None => Self::folder_body(&spot.root, &spot.path, spot.private.clone()).await?,
         };
         let mut response = Response::new(body);
         let headers = response.headers_mut();
@@ -43,9 +43,13 @@ impl ZipRoutes {
         Ok(response)
     }
 
-    async fn folder_body(root: &FilePath, path: &str) -> Result<Body, BrowseError> {
+    async fn folder_body(
+        root: &FilePath,
+        path: &str,
+        private: PrivateFolders,
+    ) -> Result<Body, BrowseError> {
         let folder = DriveFolder::resolve(root, path)?;
-        ChunkBody::from_writer(move |out| ZipFolder::write(&folder, out)).await
+        ChunkBody::from_writer(move |out| ZipFolder::write(&folder, &private, out)).await
     }
 
     fn name_of(path: &str) -> &str {

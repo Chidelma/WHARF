@@ -1,11 +1,12 @@
 use std::path::PathBuf;
 
-use crate::{BrowseError, DriveFolder, ItemKind, ItemView, SharedItem, Spot};
+use crate::{BrowseError, DriveFolder, ItemKind, ItemView, PrivateFolders, SharedItem, Spot};
 
 #[derive(Debug, Clone, Default)]
 pub struct WalkStart {
     pub folders: Vec<(PathBuf, String)>,
     pub files: Vec<ItemView>,
+    pub private: PrivateFolders,
 }
 
 impl WalkStart {
@@ -14,6 +15,7 @@ impl WalkStart {
         Ok(Self {
             folders: vec![(folder, shown.to_string())],
             files: Vec::new(),
+            private: spot.private.clone(),
         })
     }
 
@@ -29,6 +31,7 @@ impl WalkStart {
                 .map(|found| found.item)
                 .filter(|item| item.kind == ItemKind::File)
                 .collect(),
+            private: PrivateFolders::default(),
         }
     }
 }

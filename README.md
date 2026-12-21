@@ -173,6 +173,11 @@ gets the same files on every device.
   deletes nothing. Until a drive is open, people see a note that says so.
 - A drive is either for people or for apps, never both (see **Apps and
   security groups**).
+- The folder `Vaults` is private to the people. Admins do not see it in
+  **All files** or on **This computer**, and cannot open, search, download,
+  change or copy anything in it, also not by typing its path. A zip, a search
+  or a bucket copy of the whole drive leaves it out. Only the mirror of a drive
+  (see **Mirrors in the web page**) still copies it, so that a lost drive can come back whole.
 - When you remove a person, their folders in `Vaults` stay. The next visit
   through the VPN adds them again: to keep a person out, remove them from the
   VPN or the sign-in service.

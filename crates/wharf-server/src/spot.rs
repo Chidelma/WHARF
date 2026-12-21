@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use wharf_accounts::ShareLevel;
 use wharf_files::{DriveRoot, ItemPath};
 
-use crate::{BrowseError, CrossNames, DriveFolder};
+use crate::{BrowseError, CrossNames, DriveFolder, PrivateFolders};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Spot {
@@ -11,6 +11,7 @@ pub struct Spot {
     pub path: String,
     pub level: ShareLevel,
     pub counted: bool,
+    pub private: PrivateFolders,
     base: String,
     label: String,
 }
@@ -22,6 +23,7 @@ impl Spot {
             path: path.to_string(),
             level: ShareLevel::Edit,
             counted: false,
+            private: PrivateFolders::default(),
             base: String::new(),
             label: String::new(),
         }
@@ -44,6 +46,10 @@ impl Spot {
 
     pub fn with_level(self, level: ShareLevel) -> Self {
         Self { level, ..self }
+    }
+
+    pub fn keeping_private(self, private: PrivateFolders) -> Self {
+        Self { private, ..self }
     }
 
     pub fn full(&self) -> PathBuf {

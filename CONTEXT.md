@@ -42,7 +42,8 @@
   list of drives. An admin opens and closes it in **Settings**.
 - **Vault**: the folder that belongs to one person on one open drive,
   `Vaults/<name>`. They see it as **My files**.
-- **All files**: the whole drive, as an admin sees it.
+- **All files**: the whole drive, as an admin sees it, without the `Vaults`
+  folder.
 - **Share**: the right that an owner gives to a file or folder of their vault:
   **view** or **edit**, for everyone on the drive, for single people, or both.
 - **Shared**: the place on an open drive that lists what others share with the
@@ -101,6 +102,8 @@
   out and leave an empty local folder behind.
 - A person never reads, changes or learns the name of anything outside their
   vaults and the shares they were given. What has no rule is refused.
+- An admin never sees, reads or changes anything in a `Vaults` folder, through
+  **All files** or **This computer**. Only a mirror copies it, as a backup.
 - A share ends before the item at its path is replaced or deleted, so another
   item that gets the same name is never shared by accident.
 - The name header is believed only from an address in `proxies`, and a request

@@ -239,7 +239,11 @@ is open for people (W27). **Shared** is not a folder. `Places` reads the place
 id of a request (`mine-<drive>`, `shared-<drive>` or the drive itself for
 admins) and gives a `Spot`: the real path, the right (view or edit) and whose
 room it counts for. Every file route starts there, so no route has a check of
-its own. Shares are in `shares.json`, per drive and owner. `ShareKeeper` ends
+its own. For the admin places (a drive and **This computer**), `Places` also
+refuses any path in a `Vaults` folder of a drive open for people (W36,
+`PrivateFolders`, matched without case and also through links), and puts the
+same folders in the `Spot`, so the folder listing, search and zip leave them
+out. The bucket copy checks each path with `Places::check_open`. Shares are in `shares.json`, per drive and owner. `ShareKeeper` ends
 the share of a path before a job puts another item there, and moves it along
 with a rename or a move. It works on every drive that Wharf knows, also while
 the drive is closed for people. When two names may be

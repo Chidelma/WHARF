@@ -1,6 +1,6 @@
 <section class="settings-card" aria-labelledby="settings-drives-title">
   <h2 id="settings-drives-title">Network drives for people</h2>
-  <p class="settings-note">On an open drive, every person gets <strong>My files</strong>, which only they and the admins can open, and <strong>Shared</strong>, with what others share with them. They never see the rest of the drive. Their files are kept in a folder named Vaults on the drive.</p>
+  <p class="settings-note">On an open drive, every person gets <strong>My files</strong>, which only they can open (admins do not see it), and <strong>Shared</strong>, with what others share with them. They never see the rest of the drive. Their files are kept in a folder named Vaults on the drive.</p>
   <logic :if="setting.ready">
     <logic :if="setting.drives.length === 0">
       <p>No network drives yet. Connect an NFS or SMB share to the server, and it shows here.</p>

@@ -1,11 +1,11 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use wharf_accounts::{AccountName, Share, ShareLevel, SharePlace};
 use wharf_core::RelativePath;
 
 use crate::{
-    BrowseError, DriveAccess, DriveCatalog, HomePlace, PlaceId, SharedItem, Spot, VaultFolder,
-    Visitor, WalkStart,
+    BrowseError, DriveAccess, DriveCatalog, HomePlace, PlaceId, PrivateFolders, SharedItem, Spot,
+    VaultFolder, Visitor, WalkStart,
 };
 
 pub struct Places<'a> {
@@ -99,6 +99,11 @@ impl<'a> Places<'a> {
             .collect())
     }
 
+    pub fn check_open(&self, id: &str, path: &str) -> Result<(), BrowseError> {
+        let root = self.root_of_drive(id)?;
+        Self::refuse_private(self.is_private(root.as_deref(), path))
+    }
+
     pub fn walk_start(&self, id: &str, path: &str) -> Result<WalkStart, BrowseError> {
         match Self::is_shared_list(id, path) {
             true => Ok(WalkStart::of_shares(self.shared_items(id)?)),
@@ -120,7 +125,40 @@ impl<'a> Places<'a> {
         self.check_machine()?;
         Self::check_reading(need)?;
         let root = self.catalog.machine().root(drive)?;
-        Ok(Spot::on_drive(root, path).with_level(ShareLevel::View))
+        let private = self.private_folders(&root);
+        Self::check_private(&private, &root, path)?;
+        let spot = Spot::on_drive(root, path).with_level(ShareLevel::View);
+        Ok(spot.keeping_private(private))
+    }
+
+    fn private_folders(&self, root: &Path) -> PrivateFolders {
+        let drives = self.catalog.connected_drives().into_iter();
+        let mut paths: Vec<PathBuf> = drives.map(|drive| drive.path).collect();
+        paths.push(root.to_path_buf());
+        PrivateFolders::of(&paths)
+    }
+
+    fn check_private(private: &PrivateFolders, root: &Path, path: &str) -> Result<(), BrowseError> {
+        Self::refuse_private(private.covers(root, path))
+    }
+
+    fn refuse_private(private: bool) -> Result<(), BrowseError> {
+        match private {
+            true => Err(BrowseError::NotFound),
+            false => Ok(()),
+        }
+    }
+
+    fn root_of_drive(&self, id: &str) -> Result<Option<PathBuf>, BrowseError> {
+        match PlaceId::parse(id) {
+            PlaceId::Drive(drive) => Ok(Some(self.catalog.shared_root(&drive)?)),
+            PlaceId::Machine(drive) => Ok(Some(self.catalog.machine().root(&drive)?)),
+            _ => Ok(None),
+        }
+    }
+
+    fn is_private(&self, root: Option<&Path>, path: &str) -> bool {
+        root.is_some_and(|root| self.private_folders(root).covers(root, path))
     }
 
     fn check_machine(&self) -> Result<(), BrowseError> {
@@ -146,11 +184,17 @@ impl<'a> Places<'a> {
 
     fn on_drive(&self, drive: &str, path: &str, need: ShareLevel) -> Result<Spot, BrowseError> {
         self.check_admin()?;
-        let root = match need {
-            ShareLevel::View => self.catalog.shared_root(drive)?,
-            ShareLevel::Edit => self.catalog.writable_root(drive)?,
-        };
-        Ok(Spot::on_drive(root, path))
+        let root = self.drive_root(drive, need)?;
+        let private = self.private_folders(&root);
+        Self::check_private(&private, &root, path)?;
+        Ok(Spot::on_drive(root, path).keeping_private(private))
+    }
+
+    fn drive_root(&self, drive: &str, need: ShareLevel) -> Result<PathBuf, BrowseError> {
+        match need {
+            ShareLevel::View => self.catalog.shared_root(drive),
+            ShareLevel::Edit => self.catalog.writable_root(drive),
+        }
     }
 
     fn check_admin(&self) -> Result<(), BrowseError> {
