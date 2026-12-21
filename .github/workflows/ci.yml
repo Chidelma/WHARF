@@ -90,6 +90,7 @@ jobs:
         run: |
           docker run -d --name wharf-ci -p 127.0.0.1:8080:8080 wharf:ci
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -H 'Host: localhost' http://127.0.0.1:8080/api/health | grep -F "\"version\":\"$IMAGE_VERSION\""
-          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: localhost' http://127.0.0.1:8080/)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: localhost' http://127.0.0.1:8080/)" = 303
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: localhost' http://127.0.0.1:8080/signin/)" = 200
           test "$(docker exec wharf-ci id -u)" = 10001
           docker rm -f wharf-ci
