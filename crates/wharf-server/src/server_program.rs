@@ -23,7 +23,7 @@ use crate::{
 #[cfg(unix)]
 type Termination = Option<tokio::signal::unix::Signal>;
 #[cfg(not(unix))]
-type Termination = ();
+type Termination = Option<std::convert::Infallible>;
 
 pub struct ServerProgram;
 
@@ -143,7 +143,9 @@ impl ServerProgram {
     }
 
     #[cfg(not(unix))]
-    fn listen_for_termination() -> Termination {}
+    fn listen_for_termination() -> Termination {
+        None
+    }
 
     #[cfg(unix)]
     async fn termination(terminate: Termination) {
