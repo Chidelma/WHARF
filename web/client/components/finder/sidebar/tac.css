@@ -1,4 +1,4 @@
-:scope { display: flex; flex: 1 1 220px; min-height: 0; max-height: 100vh; }
+:scope { display: flex; flex: 1 1 18rem; min-height: 0; max-height: 100vh; }
 .finder-sidebar-frame { position: relative; display: flex; flex: 1; min-width: 0; }
 .finder-sidebar { display: flex; flex-direction: column; flex: 1; min-width: 0; box-sizing: border-box; padding: 1rem; background: var(--w-surface-container-low); border-right: 1px solid var(--w-border); overflow-y: auto; overscroll-behavior: contain; }
 .finder-brand { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.25rem; }

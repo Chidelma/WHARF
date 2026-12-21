@@ -3277,232 +3277,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
-name = "wharf-accounts"
-version = "0.1.0"
-dependencies = [
- "hex",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "wharf-files",
- "tempfile",
- "thiserror",
- "unicode-normalization",
- "uuid",
-]
-
-[[package]]
-name = "wharf-archives"
-version = "0.1.0"
-dependencies = [
- "bzip2",
- "flate2",
- "jiff",
- "lzma-rust2",
- "ruzstd",
- "sevenz-rust2",
- "tar",
- "tempfile",
- "thiserror",
- "zip",
-]
-
-[[package]]
-name = "wharf-cli"
-version = "0.1.0"
-dependencies = [
- "axum",
- "clap",
- "percent-encoding",
- "serde",
- "serde_json",
- "wharf-accounts",
- "wharf-server",
- "wharf-volumes",
- "tempfile",
- "thiserror",
- "tokio",
- "ureq",
-]
-
-[[package]]
-name = "wharf-core"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
-]
-
-[[package]]
-name = "wharf-disks"
-version = "0.1.0"
-dependencies = [
- "apfs",
- "bzip2",
- "ext4-view",
- "flate2",
- "hadris-fat",
- "hadris-fs",
- "hadris-io",
- "hadris-iso",
- "hadris-ntfs",
- "hadris-part",
- "hadris-storage",
- "hadris-udf",
- "hfsplus",
- "lzfse_rust",
- "lzma-rust2",
- "plist",
- "ruzstd",
- "wharf-archives",
- "wharf-core",
- "tar",
- "tempfile",
- "udif",
-]
-
-[[package]]
-name = "wharf-engine"
-version = "0.1.0"
-dependencies = [
- "futures-util",
- "md-5",
- "wharf-core",
- "wharf-local",
- "wharf-s3",
- "wharf-test-server",
- "tempfile",
- "thiserror",
- "tokio",
-]
-
-[[package]]
-name = "wharf-files"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "wharf-core",
- "tempfile",
- "thiserror",
- "uuid",
-]
-
-[[package]]
-name = "wharf-local"
-version = "0.1.0"
-dependencies = [
- "wharf-core",
- "tempfile",
- "thiserror",
-]
-
-[[package]]
-name = "wharf-s3"
-version = "0.1.0"
-dependencies = [
- "aws-config",
- "aws-runtime",
- "aws-sdk-s3",
- "dirs",
- "wharf-core",
- "wharf-test-server",
- "tempfile",
- "thiserror",
- "tokio",
-]
-
-[[package]]
-name = "wharf-server"
-version = "0.1.0"
-dependencies = [
- "aws-credential-types",
- "aws-sdk-s3",
- "aws-sigv4",
- "axum",
- "base64 0.22.1",
- "clap",
- "dirs",
- "flate2",
- "futures-util",
- "hex",
- "hmac 0.12.1",
- "http-body-util",
- "libc",
- "md-5",
- "mime_guess",
- "notify",
- "percent-encoding",
- "quick-xml",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "wharf-accounts",
- "wharf-archives",
- "wharf-core",
- "wharf-disks",
- "wharf-files",
- "wharf-s3",
- "wharf-service",
- "wharf-test-server",
- "wharf-volumes",
- "tar",
- "tempfile",
- "thiserror",
- "tokio",
- "tower",
- "tower-http",
- "uuid",
- "windows-sys 0.61.2",
- "zip",
-]
-
-[[package]]
-name = "wharf-service"
-version = "0.1.0"
-dependencies = [
- "libc",
- "notify",
- "serde",
- "serde_json",
- "wharf-core",
- "wharf-engine",
- "wharf-local",
- "wharf-s3",
- "wharf-test-server",
- "tempfile",
- "thiserror",
- "tokio",
- "uuid",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "wharf-test-server"
-version = "0.1.0"
-dependencies = [
- "hyper-util",
- "s3s",
- "s3s-fs",
- "wharf-s3",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "wharf-volumes"
-version = "0.1.0"
-dependencies = [
- "libc",
- "serde",
- "tempfile",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4146,6 +3920,232 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297"
 dependencies = [
  "rustls-pki-types",
+]
+
+[[package]]
+name = "wharf-accounts"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror",
+ "unicode-normalization",
+ "uuid",
+ "wharf-files",
+]
+
+[[package]]
+name = "wharf-archives"
+version = "0.1.0"
+dependencies = [
+ "bzip2",
+ "flate2",
+ "jiff",
+ "lzma-rust2",
+ "ruzstd",
+ "sevenz-rust2",
+ "tar",
+ "tempfile",
+ "thiserror",
+ "zip",
+]
+
+[[package]]
+name = "wharf-cli"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "clap",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "ureq",
+ "wharf-accounts",
+ "wharf-server",
+ "wharf-volumes",
+]
+
+[[package]]
+name = "wharf-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "wharf-disks"
+version = "0.1.0"
+dependencies = [
+ "apfs",
+ "bzip2",
+ "ext4-view",
+ "flate2",
+ "hadris-fat",
+ "hadris-fs",
+ "hadris-io",
+ "hadris-iso",
+ "hadris-ntfs",
+ "hadris-part",
+ "hadris-storage",
+ "hadris-udf",
+ "hfsplus",
+ "lzfse_rust",
+ "lzma-rust2",
+ "plist",
+ "ruzstd",
+ "tar",
+ "tempfile",
+ "udif",
+ "wharf-archives",
+ "wharf-core",
+]
+
+[[package]]
+name = "wharf-engine"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "md-5",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "wharf-core",
+ "wharf-local",
+ "wharf-s3",
+ "wharf-test-server",
+]
+
+[[package]]
+name = "wharf-files"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror",
+ "uuid",
+ "wharf-core",
+]
+
+[[package]]
+name = "wharf-local"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "thiserror",
+ "wharf-core",
+]
+
+[[package]]
+name = "wharf-s3"
+version = "0.1.0"
+dependencies = [
+ "aws-config",
+ "aws-runtime",
+ "aws-sdk-s3",
+ "dirs",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "wharf-core",
+ "wharf-test-server",
+]
+
+[[package]]
+name = "wharf-server"
+version = "0.1.0"
+dependencies = [
+ "aws-credential-types",
+ "aws-sdk-s3",
+ "aws-sigv4",
+ "axum",
+ "base64 0.22.1",
+ "clap",
+ "dirs",
+ "flate2",
+ "futures-util",
+ "hex",
+ "hmac 0.12.1",
+ "http-body-util",
+ "libc",
+ "md-5",
+ "mime_guess",
+ "notify",
+ "percent-encoding",
+ "quick-xml",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tar",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tower",
+ "tower-http",
+ "uuid",
+ "wharf-accounts",
+ "wharf-archives",
+ "wharf-core",
+ "wharf-disks",
+ "wharf-files",
+ "wharf-s3",
+ "wharf-service",
+ "wharf-test-server",
+ "wharf-volumes",
+ "windows-sys 0.61.2",
+ "zip",
+]
+
+[[package]]
+name = "wharf-service"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "notify",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "uuid",
+ "wharf-core",
+ "wharf-engine",
+ "wharf-local",
+ "wharf-s3",
+ "wharf-test-server",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "wharf-test-server"
+version = "0.1.0"
+dependencies = [
+ "hyper-util",
+ "s3s",
+ "s3s-fs",
+ "tempfile",
+ "tokio",
+ "wharf-s3",
+]
+
+[[package]]
+name = "wharf-volumes"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde",
+ "tempfile",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -1,4 +1,4 @@
 .finder { display: flex; flex-wrap: wrap; height: 100vh; }
-.finder-main { display: flex; flex: 999 1 560px; flex-direction: column; min-width: 0; min-height: 0; height: 100%; }
+.finder-main { display: flex; flex: 999 1 30rem; flex-direction: column; min-width: 0; min-height: 0; height: 100%; }
 .finder-body { display: flex; flex: 1; min-height: 0; }
 @media (max-width: 47.99rem) { .finder { flex-direction: column; flex-wrap: nowrap; height: auto; min-height: 100vh; } .finder-main { height: auto; flex: 1 1 auto; } .finder-on-places .finder-main { display: none; } }
