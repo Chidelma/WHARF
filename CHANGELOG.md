@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [26.12.04.02] - 2026-12-21
+
+Admin view for people, private vaults that admins cannot open, and app keys
+limited to a folder or to reading, so Wharf can hold the buckets of apps such
+as Terrakube and Zot. Versions now read `YY.MM.WW.DD`: year, month, week of
+the month and weekday.
+
 ### Admin view
 
 - A person who comes in through the VPN can press **Admin View** at the top
@@ -24,6 +31,11 @@
   folder as `WHARF_PREFIX`.
 - The S3 port lists unfinished multipart uploads and the parts of one upload,
   so storage drivers such as Zot's can go on with an upload.
+
+### Fixes
+
+- The server now stops cleanly when it is told to stop right after it
+  starts.
 
 ## [26.52.01] - 2026-12-21
 
