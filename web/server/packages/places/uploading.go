@@ -40,7 +40,9 @@ func (uploading Uploading) Save(visitor Visitor, id string, start uploads.Upload
 	if err != nil {
 		return nil, err
 	}
-	return upload.Save(sent.File, rule)
+	saved, err := upload.Save(sent.File, rule)
+	uploading.writes.Noted(spot.Root)
+	return saved, err
 }
 
 func (uploading Uploading) open(visitor Visitor, id string, start uploads.UploadStart) (uploads.Upload, containers.Spot, error) {

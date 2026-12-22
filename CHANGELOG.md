@@ -17,6 +17,12 @@
   leaves that folder out, and a local check builds the page the way the image
   does.
 
+### Go back end: mirrors run by themselves
+
+- Mirrors now copy without anyone asking: when added, after a change made
+  through Wharf, when a drive comes back, on "sync now", and every 5 minutes.
+  Restores run too.
+
 ### Go back end: S3 reading
 
 - The Go back end now answers S3 reads on a second port: list, `HEAD` and

@@ -32,6 +32,7 @@ func (edits Edits) NewFolder(visitor Visitor, id string, path string, name strin
 		return nil, err
 	}
 	made, err := changes.FileChanges{}.NewFolder(spot.Root, spot.Path(), name)
+	edits.writes.Noted(spot.Root)
 	return []string{spot.Shown(made)}, err
 }
 
@@ -51,6 +52,7 @@ func (edits Edits) Rename(visitor Visitor, id string, path string, name string) 
 		return nil, err
 	}
 	renamed, err := changes.FileChanges{}.Rename(spot.Root, spot.Path(), name)
+	edits.writes.Noted(spot.Root)
 	if err != nil {
 		return nil, err
 	}
@@ -67,6 +69,7 @@ func (edits Edits) Trash(visitor Visitor, id string, paths []string) ([]string, 
 		return nil, err
 	}
 	gone, err := changes.FileChanges{}.Trash(root, edits.pathsOf(spots), edits.writes.Keeper().Gone)
+	edits.writes.Noted(root)
 	return edits.shownAll(spots, gone), err
 }
 
@@ -102,6 +105,7 @@ func (edits Edits) Restore(visitor Visitor, id string, ids []string) ([]string, 
 		return nil, err
 	}
 	restored, err := changes.FileChanges{}.Restore(spot.Root, ids)
+	edits.writes.Noted(spot.Root)
 	if err != nil {
 		return nil, err
 	}

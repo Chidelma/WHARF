@@ -28,7 +28,10 @@ serve` (or `kwyckr start` in production) with `--backend` and the same
 
 - `scripts/gates-web.sh`: `kwyckr test --coverage`, the bundle, and the bundle
   the container image makes: without `web/server` (`.dockerignore`), with the
-  KWYCKR that the `Dockerfile` pins.
+  KWYCKR that the `Dockerfile` pins. The first bundle leaves out
+  `server/workers`: workers are not pages or routes, and the pinned KWYCKR
+  cannot read one that starts a job. KYCKR checks them in `gates-go.sh`. The
+  switch (G10) needs a KWYCKR that can, or a page build without `web/server`.
 - `scripts/gates-go.sh`: gofmt, go vet, go test at 100% coverage in
   `web/server/packages`, and `kyckr test --coverage`.
 - Each tool judges the coverage of its own half only (`client/` for
@@ -339,8 +342,21 @@ marks, except:
 - The file `.wharf-restore` marks the new drive. Go checks it before every
   download, so an unmounted drive does not fill the disk below it. When the
   mark is gone, the restore stops and the old drive goes on.
-- Nothing starts a turn yet: a mirror stays at "starting" until G6d2b. Do not
-  switch production to Go before that.
+- Turns start by themselves (G6d2b). A schedule looks every 5 seconds and
+  starts the job `mirror` for one mirror that is due: a new one, a wish from
+  the page, 10 seconds after a change made through Wharf, a drive that came
+  back, a turn that was cut off, or the mirror's check time (5 minutes). Up to
+  4 mirrors copy at once. The one that waited longest goes first.
+- Rust starts a turn 2 seconds after any change in the folder. Go sees only the
+  changes made through Wharf. It finds other changes (another computer on the
+  network, the Finder) at the next check.
+- One run of the job lasts one day at most (KYCKR's limit). A server stop kills
+  a running copy without notice (request 14). In both cases the next turn
+  compares what is already in the bucket and sends only what differs.
+- KYCKR keeps the records of the last 1000 job runs in `data/jobs` inside the
+  project. The switch (G10) must keep that folder writable.
+- The schedule and the job are in `web/server/workers`. KYCKR tests cannot call
+  a worker, so both only call tested package code.
 - Add answers 200 (Rust 201). The page reads only the body.
 - A request body with a missing or wrong field answers 400 with KYCKR's text;
   the Rust server answers 422 with a plain-text parse error.
@@ -456,10 +472,6 @@ clears finished ones. Two things are missing:
 - A Go job cannot see that it was stopped (request 14): it is killed after 5
   seconds and cannot remove its part file.
 
-The mirror copies need a KYCKR job too, because a schedule run is cut after
-300 seconds at most. But only a person's request can start a job today, so
-G6d2b waits for a schedule that starts a job (KYCKR request 10).
-
 ## Slices
 
 | Slice | What | Status |
@@ -482,8 +494,8 @@ G6d2b waits for a schedule that starts a job (KYCKR request 10).
 | G6c2 Bucket files | Browsing, opening and reading files inside a bucket; every file answer is now streamed by Go | Done, with the notes under Downloads and Buckets |
 | G6d1 Mirror list | The mirror list, its settings and the live list (`/api/mirrors`) | Done, with the notes under Mirrors |
 | G6d2a Mirror copy work | The plan, the uploads, the delete guard, the finder for a moved drive and one turn for one mirror | Done, with the notes under Mirrors |
-| G6d2b Mirror runner | What starts the turns without a person: after a start, every 5 minutes, on a wish, and when a drive comes back | Needs KYCKR (a schedule that starts a job) |
-| G6d3 Restore | `POST /api/mirrors/{id}/restore`, the download and the switch to the new drive | Done, with the notes under Mirrors; it runs when G6d2b starts the turns |
+| G6d2b Mirror runner | What starts the turns without a person: after a start, every 5 minutes, on a wish, and when a drive comes back | Done, with the notes under Mirrors |
+| G6d3 Restore | `POST /api/mirrors/{id}/restore`, the download and the switch to the new drive | Done, with the notes under Mirrors |
 | G7 Watch | Live folder changes (`GET /watch`) | Done, with the notes under Folder changes |
 | G8 Zip | Zip downloads of folders, chosen items and archive folders, and files inside a zip or tar | Done, with the notes under Downloads |
 | G9a App keys | Security groups and their keys (`/api/settings/apps`) | Done, with the notes under App keys |

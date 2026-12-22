@@ -1,7 +1,9 @@
 package mirrors
 
 import (
+	"errors"
 	"fmt"
+	"log"
 	"path/filepath"
 	"slices"
 
@@ -45,6 +47,32 @@ func (book PairBook) Pairs() ([]Pair, error) {
 		return nil, problem.MirrorMessages{}.SettingsBroken(problem.OsError{}.Text(err))
 	}
 	return book.plain(document.Pairs), book.known(document.Version)
+}
+
+func (book PairBook) NoteChange(folder string) {
+	pairs, err := book.Pairs()
+	book.report(errors.Join(err, book.wishChanged(pairs, folder)))
+}
+
+func (book PairBook) wishChanged(pairs []Pair, folder string) error {
+	failures := []error{}
+	for _, pair := range pairs {
+		failures = append(failures, book.wishIfOverlapping(pair, folder))
+	}
+	return errors.Join(failures...)
+}
+
+func (book PairBook) wishIfOverlapping(pair Pair, folder string) error {
+	if !pair.Overlaps(folder) {
+		return nil
+	}
+	return NewWishes(book.PairFolder(pair.Id)).Ask(Wishes{}.Changed())
+}
+
+func (PairBook) report(err error) {
+	if err != nil {
+		log.Printf("wharf: cannot ask a mirror to copy a change: %v", err)
+	}
 }
 
 func (book PairBook) Change(work func([]Pair) ([]Pair, error)) error {

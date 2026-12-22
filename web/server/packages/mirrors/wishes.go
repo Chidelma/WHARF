@@ -23,6 +23,10 @@ func (Wishes) AllowDeletes() string {
 	return "allow-deletes"
 }
 
+func (Wishes) Changed() string {
+	return "changed"
+}
+
 func (Wishes) restore() string {
 	return "restore.json"
 }

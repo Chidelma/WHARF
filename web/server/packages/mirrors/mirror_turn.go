@@ -40,6 +40,7 @@ func (turn MirrorTurn) Run(waiting context.Context) error {
 func (turn MirrorTurn) taken() bool {
 	wishes := NewWishes(turn.book.PairFolder(turn.pair.Id))
 	wishes.Take(wishes.Sync())
+	wishes.Take(wishes.Changed())
 	wishes.Take(wishes.UseDrive())
 	return wishes.Take(wishes.AllowDeletes())
 }

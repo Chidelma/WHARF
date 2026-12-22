@@ -30,18 +30,29 @@ image_kwyckr_bin() {
   echo "${IMAGE_KWYCKR_BIN:-$(dirname "$(kwyckr_bin)")/../../${commit}/macos-arm64/kwyckr}"
 }
 
-image_web_bundle() {
-  local root="$1" copy kwyckr status=0
-  kwyckr="$(image_kwyckr_bin "${root}")"
+bundle_copy() {
+  local web="$1" kwyckr="$2" copy status=0
   copy="$(mktemp -d)"
-  sed -n 's#^web/#/#p' "${root}/.dockerignore" | rsync -a --exclude-from=- "${root}/web/" "${copy}/" || return 1
+  rsync -a --exclude-from=- "${web}/" "${copy}/" || return 1
   (cd "${copy}" && "${kwyckr}" bundle --target web) || status=$?
   rm -rf "${copy}"
   return "${status}"
 }
 
+web_bundle() {
+  local root="$1"
+  printf '%s\n' /dist/ /node_modules/ /.tachyon/ /coverage/ /server/workers/ |
+    bundle_copy "${root}/web" "$(kwyckr_bin)"
+}
+
+image_web_bundle() {
+  local root="$1"
+  sed -n 's#^web/#/#p' "${root}/.dockerignore" |
+    bundle_copy "${root}/web" "$(image_kwyckr_bin "${root}")"
+}
+
 kyckr_bin() {
-  echo "${KYCKR_BIN:-$HOME/Developer/AnvilTargets/kyckr-builds/14e5179b07149e1cbb8b529d5268f6db8e56f7a3/macos-arm64/kyckr}"
+  echo "${KYCKR_BIN:-$HOME/Developer/AnvilTargets/kyckr-builds/248f4f6bb31c7c3b05dab81cb11eb1982a3ad178/macos-arm64/kyckr}"
 }
 
 go_format_check() {

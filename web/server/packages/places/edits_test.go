@@ -273,3 +273,32 @@ func TestARemovedVaultHasNoTrashList(t *testing.T) {
 	_, err := found.Edits().TrashList(person("cy"), "mine-"+key)
 	testkit.NewCheck(t).True(err != nil)
 }
+
+func TestEveryChangeIsNotedForTheMirrorOfTheDrive(t *testing.T) {
+	found, key, root, folder := editSetUp(t, "read-write")
+	check := testkit.NewCheck(t)
+	check.NoError(os.MkdirAll(filepath.Join(folder, "server-mirrors"), 0o700))
+	check.NoError(os.WriteFile(filepath.Join(folder, "server-mirrors", "pairs.json"), []byte(`{"version":1,"pairs":[{"id":"pair-1","drive":"`+root+`"}]}`), 0o600))
+	wish := filepath.Join(folder, "server-mirrors", "pairs", "pair-1", "wanted-changed")
+	noted := func() {
+		check.NoError(os.Remove(wish))
+	}
+	ada, mine := person("ada"), "mine-"+key
+	_, err := found.Edits().NewFolder(ada, mine, "", "Made")
+	check.NoError(err)
+	noted()
+	_, err = found.Edits().Rename(ada, mine, "Made", "Renamed")
+	check.NoError(err)
+	noted()
+	_, err = found.Edits().Trash(ada, mine, []string{"Renamed"})
+	check.NoError(err)
+	noted()
+	records, err := found.Edits().TrashList(ada, mine)
+	check.NoError(err)
+	_, err = found.Edits().Restore(ada, mine, []string{records[0].Id})
+	check.NoError(err)
+	noted()
+	_, err = found.Uploading().Save(ada, mine, uploadTo("", "sent.txt"), sentFile(t, ""))
+	check.NoError(err)
+	noted()
+}

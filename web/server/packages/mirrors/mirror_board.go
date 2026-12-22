@@ -1,6 +1,7 @@
 package mirrors
 
 import (
+	"context"
 	"os"
 	"slices"
 	"strings"
@@ -69,6 +70,14 @@ func (board MirrorBoard) Ask(id string, wish string) error {
 
 func (board MirrorBoard) Restore(id string, drive string) error {
 	return RestoreStart{book: board.book, catalog: board.catalog}.Ask(id, drive)
+}
+
+func (board MirrorBoard) Run(waiting context.Context, id string) error {
+	turn, err := board.Turn(id)
+	if err != nil {
+		return err
+	}
+	return turn.Run(waiting)
 }
 
 func (board MirrorBoard) wished(id string, wish string) error {

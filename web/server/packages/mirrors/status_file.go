@@ -2,6 +2,7 @@ package mirrors
 
 import (
 	"path/filepath"
+	"time"
 
 	"wharf/accounts"
 )
@@ -20,6 +21,10 @@ func (file StatusFile) Read() MirrorStatus {
 	status.Problems = append([]string{}, status.Problems...)
 	status.Clashes = append([]string{}, status.Clashes...)
 	return status
+}
+
+func (file StatusFile) Changed() time.Time {
+	return ModifiedTime{}.Of(file.path)
 }
 
 func (file StatusFile) Write(status MirrorStatus) error {

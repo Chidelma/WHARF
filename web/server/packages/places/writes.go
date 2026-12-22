@@ -8,6 +8,7 @@ import (
 	"wharf/browse"
 	"wharf/containers"
 	"wharf/drives"
+	"wharf/mirrors"
 	"wharf/problem"
 	"wharf/settings"
 	"wharf/sharing"
@@ -19,6 +20,10 @@ type Writes struct {
 
 func (places Places) Writes() Writes {
 	return Writes{places: places}
+}
+
+func (writes Writes) Noted(root string) {
+	mirrors.NewPairBook(writes.places.folder).NoteChange(root)
 }
 
 func (writes Writes) Write(visitor Visitor, id string, path string) (containers.Spot, error) {
