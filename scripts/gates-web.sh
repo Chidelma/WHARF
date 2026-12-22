@@ -8,6 +8,7 @@ main() {
   cd "${root}/web"
   run_step web-test "$(kwyckr_bin)" test --coverage
   run_step web-bundle "$(kwyckr_bin)" bundle --target web
+  run_step image-web-bundle image_web_bundle "${root}"
 }
 
 main "$@"

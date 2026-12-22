@@ -12,6 +12,10 @@
 - A restore from a mirror switches to the new drive only when every file came
   back. Before, a file that failed was missing on the new drive, and the next
   copy moved its backup to `.wharf-deleted/` in the bucket (kept for 30 days).
+- The container image can be built again. Since the S3 reading work, its page
+  builder also read the Go server, which it does not understand. The image now
+  leaves that folder out, and a local check builds the page the way the image
+  does.
 
 ### Go back end: S3 reading
 

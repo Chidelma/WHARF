@@ -634,7 +634,9 @@ This runs `cargo fmt`, `cargo clippy`, the tests (`cargo nextest`) and
 `cargo doc`. On Windows, `scripts/gates.ps1` runs the same steps.
 
 The web page: `scripts/gates-web.sh` runs its tests and builds it with
-KWYCKR (`KWYCKR_BIN` names the `kwyckr` program). `scripts/web-duvay.sh`
+KWYCKR (`KWYCKR_BIN` names the `kwyckr` program). It also builds the page the
+way the container image does, with the KWYCKR that the `Dockerfile` pins
+(`IMAGE_KWYCKR_BIN` names that program). `scripts/web-duvay.sh`
 rebuilds the DuVay files from the pinned commit. To try it:
 
 ```sh

@@ -26,7 +26,9 @@ serve` (or `kwyckr start` in production) with `--backend` and the same
 
 ## Gates
 
-- `scripts/gates-web.sh`: `kwyckr test --coverage` and the bundle.
+- `scripts/gates-web.sh`: `kwyckr test --coverage`, the bundle, and the bundle
+  the container image makes: without `web/server` (`.dockerignore`), with the
+  KWYCKR that the `Dockerfile` pins.
 - `scripts/gates-go.sh`: gofmt, go vet, go test at 100% coverage in
   `web/server/packages`, and `kyckr test --coverage`.
 - Each tool judges the coverage of its own half only (`client/` for
