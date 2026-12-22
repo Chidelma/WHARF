@@ -52,6 +52,12 @@ func (handler *WharfErrorHandler) CannotOpen(failure *problem.Unopened) ErrorMes
 }
 
 // @HandlesError
+// @ResponseStatus(413)
+func (handler *WharfErrorHandler) TooBig(failure *problem.TooLarge) ErrorMessage {
+	return ErrorMessage{Message: failure.Message}
+}
+
+// @HandlesError
 func (handler *WharfErrorHandler) NoVisitor(failure *NotSignedIn) ErrorMessage {
 	return ErrorMessage{Message: problem.Messages{}.SignInFirst().Error()}
 }

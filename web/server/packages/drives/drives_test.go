@@ -142,3 +142,7 @@ func TestAPathHasAnIdAndAName(t *testing.T) {
 	testkit.NewCheck(t).Equal("HAVEN", catalog().NameOf("/Volumes/HAVEN"))
 	testkit.NewCheck(t).Equal("/far/drive", catalog().NameOf("/far/drive"))
 }
+
+func TestWithoutASettingFilesHaveNoLimit(t *testing.T) {
+	testkit.NewCheck(t).True(catalog().Limits().FileBytes == nil)
+}

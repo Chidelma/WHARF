@@ -116,6 +116,21 @@ impl Fixture {
         (status, bytes.to_vec())
     }
 
+    async fn send_nothing(&self, method: &str, path: &str) -> (StatusCode, Vec<u8>) {
+        let mut request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("host", "localhost:8080")
+            .body(Body::empty())
+            .unwrap();
+        let peer: SocketAddr = ADMIN.parse().unwrap();
+        request.extensions_mut().insert(ConnectInfo(peer));
+        let answer = self.web.clone().oneshot(request).await.unwrap();
+        let status = answer.status();
+        let bytes = answer.into_body().collect().await.unwrap().to_bytes();
+        (status, bytes.to_vec())
+    }
+
     fn names(folder: &Value) -> Vec<String> {
         folder["items"]
             .as_array()
@@ -234,6 +249,28 @@ async fn the_admin_cannot_copy_out_of_a_vault() {
         StatusCode::NOT_FOUND
     );
     assert!(!fixture.drive.path().join("Docs/secret.txt").exists());
+}
+
+#[tokio::test]
+async fn an_upload_named_vaults_does_not_replace_the_vaults() {
+    let fixture = Fixture::new();
+    let hash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    let query = format!("path=&name=Vaults&size=0&sha256={hash}&clash=replace");
+    let address = format!("/api/drives/{}/uploads?{query}", fixture.id());
+    let (status, _) = fixture.send_nothing("PUT", &address).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(fixture.secret_is_kept());
+}
+
+#[tokio::test]
+async fn a_moved_item_named_vaults_does_not_replace_the_vaults() {
+    let fixture = Fixture::new();
+    fs::write(fixture.drive.path().join("Docs/Vaults"), "a file").unwrap();
+    let address = format!("/api/drives/{}/transfer", fixture.id());
+    let body = json!({"action": "move", "paths": ["Docs/Vaults"], "to": "", "clash": "replace"});
+    let (status, _) = fixture.admin_post(&address, body).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(fixture.secret_is_kept());
 }
 
 #[tokio::test]

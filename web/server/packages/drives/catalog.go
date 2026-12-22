@@ -30,6 +30,10 @@ func (catalog Catalog) Connected() []settings.SharedDrive {
 	return connected
 }
 
+func (catalog Catalog) Limits() settings.PeopleLimits {
+	return catalog.settings.People.Limits
+}
+
 func (catalog Catalog) ifMounted(drive settings.SharedDrive) []settings.SharedDrive {
 	if !catalog.check.Mounted(drive.Path) {
 		return []settings.SharedDrive{}

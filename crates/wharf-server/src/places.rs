@@ -68,8 +68,14 @@ impl<'a> Places<'a> {
     pub fn upload(&self, id: &str, path: &str, name: &str) -> Result<(Spot, String), BrowseError> {
         match Self::is_shared_list(id, path) {
             true => self.new_version(id, name),
-            false => Ok((self.write(id, path)?, name.to_string())),
+            false => self.new_file(id, path, name),
         }
+    }
+
+    fn new_file(&self, id: &str, path: &str, name: &str) -> Result<(Spot, String), BrowseError> {
+        let spot = self.write(id, path)?;
+        spot.check_new(name)?;
+        Ok((spot, name.to_string()))
     }
 
     pub fn is_shared_list(id: &str, path: &str) -> bool {

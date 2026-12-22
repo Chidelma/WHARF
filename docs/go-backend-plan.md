@@ -129,6 +129,36 @@ except:
 - `NotSaved` errors are now the 500 `Unreadable` type, so the error handler
   stays under KYCKR's duplicate-code limit.
 
+## Uploads
+
+G4 ports `POST /uploads/check` and `PUT /uploads`. KYCKR first saves the whole
+body in a private file on the server's own disk (`@FromBodyFile`). Then Go
+checks who may write, the size and the name clash, copies the file to the
+drive as a hidden `.wharf-upload` part file while it checks the SHA-256, and
+renames it into place. A replaced file goes to the trash. The rules, messages
+and status codes are the same as in the Rust server. A live run of 34 steps
+against the Rust server on an NFS share gave the same answers, files and trash,
+except:
+
+- An upload that stops halfway is not kept, so `offset` in the check answer is
+  always 0 and an `offset` in the address is ignored. The page always sends the
+  whole file, so nothing changes for people.
+- `server/application.json` has the settings. The body files go in `/var/tmp`
+  (`handlers.bodyfile.folder`), which exists on macOS and Linux. KYCKR needs a
+  local folder that exists before it starts. A machine can name another one in a
+  profile file, `server/application.<name>.json`, that `kyckr serve --profile
+  <name>` reads (tested; the same setting in `web/.env` had no effect). The disk of that folder
+  needs room for the whole file plus 5 GiB (KYCKR's default). A file may have up
+  to 1 TiB.
+- KYCKR stops every handler after 300 seconds at most
+  (`handlers.deadlineseconds`). Go stops the copy to the drive after 280
+  seconds, removes the part file and says so. At 100 MB a second this is about
+  28 GB. Request 11 to the KYCKR team asks for a longer time.
+- KYCKR's own refusals (the disk is full, too many uploads at once) are plain
+  text, and the page shows that text.
+- An upload does not show in the job list yet. That comes with G6b.
+- An unknown answer to a name clash gets Wharf's own message with status 400.
+
 ## Sharing
 
 G5c ports the four routes that read and change how a person's items are
@@ -296,7 +326,7 @@ job today, so G6d2b waits for a schedule that starts a job (KYCKR request 10).
 | G2c2 The computer | Signing in on the computer and the computer's own drives | Needs KYCKR |
 | G2d Admin key | The command line's `admin.key` (a `wharf_` bearer key) | Done |
 | G3 Downloads | Text previews and files | Done, with the limits under Downloads |
-| G4 Uploads | Uploads through `@FromBodyFile` | |
+| G4 Uploads | Uploads through `@FromBodyFile` | Done, with the notes under Uploads |
 | G5a Changes | New folder, rename, trash, trash list, restore and empty trash, with shares kept in step | Done, with the notes under Changes |
 | G5b Copy and move | Copy and move between folders and drives (a job) | |
 | G5c Share settings | How items are shared: `GET` and `POST /sharing`, `/sharing/look` and `/sharing/many` | Done, with the notes under Sharing |

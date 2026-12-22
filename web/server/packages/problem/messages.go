@@ -181,3 +181,31 @@ func (Messages) TooManyHosts() error {
 func (Messages) LocalhostName() error {
 	return &BadRequest{Message: "Write 127.0.0.1 instead of localhost in the endpoint."}
 }
+
+func (Messages) BadClashRule() error {
+	return &BadRequest{Message: "this answer to a name clash is not allowed"}
+}
+
+func (Messages) WrongHash() error {
+	return &BadRequest{Message: "the uploaded bytes do not match the file"}
+}
+
+func (Messages) UploadTooLong() error {
+	return &BadRequest{Message: "the upload is longer than the file"}
+}
+
+func (Messages) UploadNotComplete() error {
+	return &Conflict{Message: "the upload is not complete"}
+}
+
+func (Messages) UploadTooSlow() error {
+	return &Unreadable{Message: "the drive needs too long to save this file, so nothing was saved. Copy the file to the drive in another way"}
+}
+
+func (Messages) FileTooLarge(size string, limit string) error {
+	return &TooLarge{Message: "this file has " + size + ". The largest file allowed here is " + limit}
+}
+
+func (Messages) OneVersion() error {
+	return &Forbidden{Message: "A second copy cannot be kept next to a shared file. Choose Replace, or put the copy in My files"}
+}

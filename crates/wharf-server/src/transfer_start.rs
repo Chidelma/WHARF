@@ -3,8 +3,8 @@ use std::sync::Arc;
 use wharf_files::TransferAction;
 
 use crate::{
-    BrowseError, ContainerLibrary, ShareKeeper, SpaceRule, Spot, Transfer, TransferRequest,
-    TransferWork,
+    BrowseError, ContainerLibrary, CrossNames, ShareKeeper, SpaceRule, Spot, Transfer,
+    TransferRequest, TransferWork,
 };
 
 pub struct TransferStart {
@@ -20,6 +20,7 @@ impl TransferStart {
         library: Arc<ContainerLibrary>,
         request: &TransferRequest,
     ) -> Result<TransferWork, BrowseError> {
+        self.check_names()?;
         let transfer = Transfer::plan(&self.origins, &self.target, library, request)?;
         let (largest, bytes) = self.new_bytes(&transfer);
         self.rule.check_file(&self.target, largest)?;
@@ -30,6 +31,12 @@ impl TransferStart {
             keeper: self.keeper,
             transfer,
         })
+    }
+
+    fn check_names(&self) -> Result<(), BrowseError> {
+        self.origins
+            .iter()
+            .try_for_each(|origin| self.target.check_new(CrossNames::last_part(&origin.path)))
     }
 
     fn new_bytes(&self, transfer: &Transfer) -> (u64, u64) {

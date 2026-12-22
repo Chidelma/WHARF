@@ -48,3 +48,7 @@ func (test *WharfErrorHandlerTest) TestNoVisitorIsAskedToSignIn() {
 func (test *WharfErrorHandlerTest) TestNoAdminIsToldSo() {
 	Assert.Equals("only an admin can do this", (&WharfErrorHandler{}).NoAdmin(&RoleMissing{}).Message)
 }
+
+func (test *WharfErrorHandlerTest) TestTooBigKeepsTheMessage() {
+	Assert.Equals("too big", (&WharfErrorHandler{}).TooBig(&problem.TooLarge{Message: "too big"}).Message)
+}

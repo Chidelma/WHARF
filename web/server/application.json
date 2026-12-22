@@ -4,6 +4,14 @@
     "proxies": ["127.0.0.1", "::1"],
     "environment": ["WHARF_*", "AWS_SHARED_CREDENTIALS_FILE", "AWS_CONFIG_FILE"]
   },
+  "handlers": {
+    "deadlineseconds": 300,
+    "bodyfile": {
+      "folder": "/var/tmp",
+      "maxbytes": 1099511627776,
+      "totalbytes": 1099511627776
+    }
+  },
   "outgoing": {
     "hosts": ["*.amazonaws.com"],
     "runtime": {

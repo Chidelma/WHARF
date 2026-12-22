@@ -70,6 +70,16 @@ impl Spot {
         self.path == item.relative && root.is_ok_and(|root| root.real() == item.root)
     }
 
+    pub fn check_new(&self, name: &str) -> Result<(), BrowseError> {
+        match self
+            .private
+            .covers(&self.root, &CrossNames::join(&self.path, name))
+        {
+            true => Err(BrowseError::NotFound),
+            false => Ok(()),
+        }
+    }
+
     pub fn is_top(&self) -> bool {
         self.is_shared() && self.path == self.base
     }

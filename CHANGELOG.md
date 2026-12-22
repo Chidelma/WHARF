@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The admin can no longer replace the private Vaults folder of a drive by
+  accident. Before, an upload, a copy or a move of an item named `Vaults` to the
+  top of the drive, with "Replace", put everyone's vaults in the trash. The
+  server now refuses it. (The trash of the drive keeps such a folder for 30
+  days.)
+
 ### Go back end, first slice
 
 - `web/server/` starts the Go back end that will replace the Rust server one
@@ -79,6 +87,11 @@
   serves drives that are mounted after the start.
   `accounts.lock` next to `accounts.json` keeps two first visits at
   once from making two accounts.
+- Uploads in the Go back end: KYCKR receives the file into a private local
+  file, and Go checks its size and SHA-256, copies it to the drive and handles
+  name clashes (ask, replace, keep both, skip) with the same answers as the Rust
+  server. The file size limit for people is kept. A handler may now run for up
+  to 300 seconds.
 
 ### Choose many items
 
