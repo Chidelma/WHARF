@@ -43,8 +43,12 @@ func (names AccountName) CheckNetwork(name string) (string, error) {
 }
 
 func (names AccountName) isUsable(name string) bool {
+	return names.IsFolderName(name, names.longest()) && names.hasAllowedLetters(name)
+}
+
+func (names AccountName) IsFolderName(name string, most int) bool {
 	length := utf8.RuneCountInString(name)
-	shaped := length >= 1 && length <= names.longest() && names.hasAllowedLetters(name)
+	shaped := length >= 1 && length <= most
 	return shaped && names.hasLetterEnds(name) && !names.isDevice(name)
 }
 

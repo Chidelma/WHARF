@@ -1,4 +1,5 @@
 import (
+	"wharf/amounts"
 	"wharf/places"
 	"wharf/uploads"
 )
@@ -15,11 +16,15 @@ func (controller *UploadsController) PostCheck(
 	id string,
 	// @FromBody
 	request UploadCheck) (UploadState, error) {
+	size, err := amounts.ByteCount{}.Of(request.Size)
+	if err != nil {
+		return UploadState{}, err
+	}
 	found, err := places.FromEnvironment()
 	if err != nil {
 		return UploadState{}, err
 	}
-	start := uploads.UploadStart{Path: request.Path, Name: request.Name, Size: request.Size, Sha256: request.Sha256}
+	start := uploads.UploadStart{Path: request.Path, Name: request.Name, Size: size, Sha256: request.Sha256}
 	clash, err := found.Uploading().Clashes(controller.visitorOf(identity), id, start)
 	return UploadState{Clash: clash}, err
 }
@@ -35,18 +40,22 @@ func (controller *UploadsController) PutFile(
 	// @FromQuery
 	name string,
 	// @FromQuery
-	size uint64,
+	size int64,
 	// @FromQuery
 	sha256 string,
 	// @FromQuery
 	clash *string,
 	// @FromBodyFile
 	file string) (PathsAnswer, error) {
+	length, err := amounts.ByteCount{}.Of(size)
+	if err != nil {
+		return PathsAnswer{}, err
+	}
 	found, err := places.FromEnvironment()
 	if err != nil {
 		return PathsAnswer{}, err
 	}
-	start := uploads.UploadStart{Path: path, Name: name, Size: size, Sha256: sha256}
+	start := uploads.UploadStart{Path: path, Name: name, Size: length, Sha256: sha256}
 	sent := places.UploadedFile{File: file, Clash: controller.ruleOf(clash)}
 	paths, err := found.Uploading().Save(controller.visitorOf(identity), id, start, sent)
 	return PathsAnswer{Paths: paths}, err

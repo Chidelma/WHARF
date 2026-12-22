@@ -16,6 +16,7 @@ type ServerSettings struct {
 	SharedDrives []SharedDrive       `json:"shared_drives"`
 	Buckets      []ConnectedBucket   `json:"connected_buckets"`
 	People       PeopleSetup         `json:"people"`
+	S3Listen     string              `json:"s3_listen"`
 	Folder       string              `json:"-"`
 	File         string              `json:"-"`
 }

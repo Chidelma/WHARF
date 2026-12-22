@@ -39,5 +39,5 @@ go_full_coverage() {
   local profile
   profile="$(mktemp)"
   go test -coverprofile="${profile}" $(go list ./... | grep -v /testkit) || return 1
-  go tool cover -func="${profile}" | tee /dev/stderr | tail -n 1 | grep -q '100.0%'
+  go tool cover -func="${profile}" | tee /dev/stderr | awk '$NF != "100.0%" { missed = 1 } END { exit missed }'
 }

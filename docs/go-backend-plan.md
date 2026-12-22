@@ -351,6 +351,29 @@ marks, except:
 - Go does not read a drive's volume id, so `volume_id` keeps the value the
   file has. Network drives have none.
 
+## App keys
+
+`/api/settings/apps` in Go works like the Rust server: the admin makes a
+security group on a shared drive, renews its key, adds and removes keys for one
+folder, sets its limits and allowed addresses, and removes it. Both servers
+keep the groups in `apps.json` next to `server.json`, in the same shape, so
+either one can read what the other wrote.
+
+Differences from the Rust server:
+
+- The report has no `refused` address yet. The S3 server notes it, so it
+  comes with G9b.
+- A request body with a missing or an unknown field gets 400 with the KYCKR
+  message, not 422.
+- KYCKR turns a negative number for an unsigned field into 0, so Go reads the
+  limits (and upload sizes) as signed numbers and refuses a negative one with
+  422.
+- The address for apps comes from `s3_listen` in `server.json`
+  (`127.0.0.1:9000` if it is missing). The KYCKR listener for S3 must use the
+  same port.
+- The Rust server refuses to start when a drive is open for people and also
+  holds a security group. Go does not check this at the start.
+
 ## Jobs
 
 Person jobs (G6b) wait for KYCKR. A KYCKR `@Job` list shows every run to
@@ -388,7 +411,12 @@ job today, so G6d2b waits for a schedule that starts a job (KYCKR request 10).
 | G6d3 Restore | `POST /api/mirrors/{id}/restore`, the download and the switch to the new drive | Done, with the notes under Mirrors; it runs when G6d2b starts the turns |
 | G7 Watch | Live folder changes (`GET /watch`) | Done, with the notes under Folder changes |
 | G8 Zip | Zip downloads of folders, chosen items and archive folders, and files inside a zip or tar | Done, with the notes under Downloads |
-| G9 S3 | The S3 server, after KYCKR has a second port or a prefix | Needs KYCKR |
+| G9a App keys | Security groups and their keys (`/api/settings/apps`) | Done, with the notes under App keys |
+| G9b S3 reading | The S3 server on a second KYCKR listener: signature check, list, `HEAD` and `GET`, and the refused address in the settings report | |
+| G9c S3 writing | `PUT`, copy, delete, delete many and multipart uploads | |
+| G11 People settings | The settings page for people (`/api/settings`, drives open for people, limits, admins and removing a person) | |
+| G12 Network folders | Network folders on the settings page (`/api/settings/network`) | |
+| G13 Search and recent | Search on a drive (`/search`) and the recent files (`/api/recent`) | |
 | G10 Switch | Production moves from the Rust server to KYCKR. The image then builds `kyckr` too, and the Dockerfile's KWYCKR pin (still 1915353 for the Rust-served page) moves to the gates' pin | Needs the owner's yes |
 
 The KYCKR features that G8, G9 and parts of G6 and G7 need are listed in the

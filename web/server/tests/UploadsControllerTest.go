@@ -54,3 +54,11 @@ func (test *UploadsControllerTest) TestUploadsNeedTheSettings() {
 	os.Unsetenv("WHARF_CONFIG")
 	Assert.IsTrue(check != nil && file != nil)
 }
+
+func (test *UploadsControllerTest) TestANegativeSizeIsRefused() {
+	controller := &UploadsController{}
+	_, check := controller.PostCheck(test.adminIdentity(), test.unknownDrive(), UploadCheck{Name: "a.txt", Size: -1})
+	_, file := controller.PutFile(test.adminIdentity(), test.unknownDrive(), "", "a.txt", -1, "", nil, "")
+	var refused *problem.Unopened
+	Assert.IsTrue(errors.As(check, &refused) && errors.As(file, &refused))
+}

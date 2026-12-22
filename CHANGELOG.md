@@ -13,6 +13,13 @@
   back. Before, a file that failed was missing on the new drive, and the next
   copy moved its backup to `.wharf-deleted/` in the bucket (kept for 30 days).
 
+### Go back end: app keys
+
+- The Go back end now answers `/api/settings/apps`: security groups, their
+  keys, limits and allowed addresses. It keeps them in the same `apps.json` as
+  the Rust server.
+- The Go back end refuses a negative upload size or limit.
+
 ### Go back end, first slice
 
 - `web/server/` starts the Go back end that will replace the Rust server one
