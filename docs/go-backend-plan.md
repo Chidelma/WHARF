@@ -184,6 +184,51 @@ the same `server.json`, except:
   call this route." on every `@SignedIn` route; the Rust server answers
   `{"message":"sign in first"}` (KYCKR request 7).
 
+## Buckets
+
+G6c1 ports the bucket routes. `wharf/remote` is a small S3 client in the Go
+standard library: AWS Signature Version 4 (checked against AWS's published
+example), check bucket, create bucket and list buckets. It sends requests
+through `http.DefaultTransport`, so KYCKR's outgoing guard sees them.
+`wharf/buckets` reads the AWS profile files (`AWS_SHARED_CREDENTIALS_FILE`,
+`AWS_CONFIG_FILE`, else `~/.aws`), keeps the connected buckets in
+`server.json` (`connected_buckets`) and the account listing in
+`server-buckets/account.json` beside it (mode 0600). The worker
+`server/workers/AccountBuckets.go` refreshes the listing every 60 seconds.
+
+Outgoing hosts (ADR 0149): Amazon addresses are on the fixed list
+(`*.amazonaws.com`). Every other bucket and profile endpoint goes on the
+run-time group `buckets` in `server/application.json` (ports 80, 443, 8080,
+9000 and 15811; loopback entries are marked `local`). The server must start
+with `kyckr serve --allow-runtime-hosts buckets`; production needs that flag
+at the switch (G10). KYCKR accepts only a plain list from a
+`@ChangesOutgoingHosts` route, so "Check again" (`POST /api/buckets/refresh`)
+is the route that sends the new list; add and remove are normal routes.
+
+A live run against the Rust server, with `rclone serve s3` as the storage
+service, gave the same answers for the settings, the list, every form
+error, wrong keys, removing an account bucket and removing an unknown id,
+and the same `connected_buckets`. The differences:
+
+- A bucket at an address that KYCKR does not allow yet is saved without a
+  check (the owner's choice, 2026-12-22, "Save now, check later"): the
+  guard's refusal counts as "could not reach", and only that is forgiven,
+  never wrong keys or a refused bucket. The address becomes reachable after
+  the next "Check again". Amazon buckets are always checked first, as in
+  Rust.
+- Until the first "Check again" after a start with a new profile endpoint,
+  that profile shows "could not reach".
+- An endpoint on another port gets 400 with the allowed ports; the Rust
+  server tried it. `localhost` gets 400 ("Write 127.0.0.1"), because KYCKR
+  refuses a host list that names it.
+- Add answers 200 with the bucket (Rust 201), remove answers 200 with `null`
+  (Rust 204), and "Check again" answers the host list instead of the
+  buckets. The page reads none of these bodies.
+- A person gets KYCKR's 403 on add, remove and "Check again", and a caller
+  who is not signed in gets KYCKR's plain-text 401. Error handlers for
+  `NotSignedIn` and `RoleMissing` work under `kyckr serve`, but `kyckr test`
+  cannot compile them yet (KYCKR request 8).
+
 ## Jobs
 
 Person jobs (G6b) wait for KYCKR. A KYCKR `@Job` list shows every run to
@@ -211,7 +256,8 @@ the file names in the title, so the list must be filtered by owner
 | G5c Share settings | How items are shared: `GET` and `POST /sharing`, `/sharing/look` and `/sharing/many` | Done, with the notes under Sharing |
 | G6a Drive sharing | Sharing and unsharing a whole network drive (`POST` and `DELETE /share`), with the mirror check | Done, with the notes under Drive sharing |
 | G6b Person jobs | The job list, cancel and clear (`/api/jobs`), with copy and move (G5b) as the first jobs | Needs KYCKR (owner jobs) |
-| G6c Buckets | Connected buckets and an S3 client in the Go standard library | |
+| G6c1 Connected buckets | The bucket list, settings, add, remove and "Check again" (`/api/buckets`), account buckets from the AWS profiles every 60 seconds, and an S3 client in the Go standard library | Done, with the notes under Buckets |
+| G6c2 Bucket files | Browsing, opening and reading files inside a bucket | |
 | G6d Mirrors | The mirror routes and the sync work as admin `@Job` and `@Schedule` workers | |
 | G7 Watch | Folder changes as streams that reconnect | |
 | G8 Zip | Zip and archive downloads, after KYCKR streams bodies | Needs KYCKR |

@@ -16,12 +16,6 @@ func (handler *WharfErrorHandler) Refused(failure *problem.Forbidden) ErrorMessa
 }
 
 // @HandlesError
-// @ResponseStatus(400)
-func (handler *WharfErrorHandler) NotAllowed(failure *problem.BadRequest) ErrorMessage {
-	return ErrorMessage{Message: failure.Message}
-}
-
-// @HandlesError
 // @ResponseStatus(409)
 func (handler *WharfErrorHandler) Clashed(failure *problem.Conflict) ClashMessage {
 	return ClashMessage{Message: failure.Message, Clashes: failure.Clashes}
@@ -36,6 +30,18 @@ func (handler *WharfErrorHandler) CannotRead(failure *problem.Unreadable) ErrorM
 // @HandlesError
 // @ResponseStatus(401)
 func (handler *WharfErrorHandler) SignIn(failure *problem.Unauthorized) ErrorMessage {
+	return ErrorMessage{Message: failure.Message}
+}
+
+// @HandlesError
+// @ResponseStatus(502)
+func (handler *WharfErrorHandler) StorageRefused(failure *problem.BadGateway) ErrorMessage {
+	return ErrorMessage{Message: failure.Error()}
+}
+
+// @HandlesError
+// @ResponseStatus(400)
+func (handler *WharfErrorHandler) NotAllowed(failure *problem.BadRequest) ErrorMessage {
 	return ErrorMessage{Message: failure.Message}
 }
 

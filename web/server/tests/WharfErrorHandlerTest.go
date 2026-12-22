@@ -35,3 +35,8 @@ func (test *WharfErrorHandlerTest) TestClashedKeepsTheNames() {
 	Assert.Equals("taken", answer.Message)
 	Assert.Equals("a.txt", answer.Clashes[0])
 }
+
+func (test *WharfErrorHandlerTest) TestStorageRefusedKeepsTheMessage() {
+	answer := (&WharfErrorHandler{}).StorageRefused(&problem.BadGateway{Message: "far away"})
+	Assert.Equals("far away", answer.Message)
+}

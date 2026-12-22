@@ -66,3 +66,21 @@ func TestDriveSharingMessagesHaveTheirKinds(t *testing.T) {
 	testkit.NewCheck(t).True(errors.As(problem.Messages{}.BadAccess(), &access))
 	testkit.NewCheck(t).True(errors.As(problem.Messages{}.MirrorUsesDrive(), &clash))
 }
+
+func TestBucketMessagesHaveTheirKinds(t *testing.T) {
+	var bad *problem.BadRequest
+	var clash *problem.Conflict
+	var gateway *problem.BadGateway
+	var unopened *problem.Unopened
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.BadBucketName("x"), &bad))
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.BadBucketLabel(), &bad))
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.BadEndpoint(), &bad))
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.BadEndpointPort("80"), &bad))
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.NoProfile("p", "/f"), &bad))
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.FromProfile("n", "p"), &bad))
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.MirrorUsesBucket(), &clash))
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.TooManyHosts(), &unopened))
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.LocalhostName(), &bad))
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.StorageRefused("far"), &gateway))
+	testkit.NewCheck(t).Equal("far", gateway.Error())
+}

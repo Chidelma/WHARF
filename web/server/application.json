@@ -2,9 +2,21 @@
   "server": {
     "port": 15840,
     "proxies": ["127.0.0.1", "::1"],
-    "environment": ["WHARF_*"]
+    "environment": ["WHARF_*", "AWS_SHARED_CREDENTIALS_FILE", "AWS_CONFIG_FILE"]
   },
   "handlers": {
     "files": { "drives": { "folder": "/", "inline": true } }
+  },
+  "outgoing": {
+    "hosts": ["*.amazonaws.com"],
+    "runtime": {
+      "buckets": {
+        "ports": [80, 443, 8080, 9000, 15811],
+        "most": 64,
+        "networks": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7"],
+        "file": "data/outgoing/buckets.json",
+        "local": true
+      }
+    }
   }
 }

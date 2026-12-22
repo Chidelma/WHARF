@@ -34,6 +34,12 @@ func (pairs MirrorPairs) Use(id string, shared []settings.SharedDrive) bool {
 	})
 }
 
+func (pairs MirrorPairs) UseBucket(endpoint string, bucket string) bool {
+	return slices.ContainsFunc(pairs.Pairs, func(pair MirrorPair) bool {
+		return pair.SameBucket(endpoint, bucket)
+	})
+}
+
 func (pairs MirrorPairs) idOf(path string, shared []settings.SharedDrive) string {
 	real := pairs.real(path)
 	index := slices.IndexFunc(shared, func(drive settings.SharedDrive) bool {

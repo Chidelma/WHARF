@@ -115,3 +115,13 @@ func TestStoppingTheLastDriveKeepsSetLimits(t *testing.T) {
 	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).StopSharing("/a"))
 	testkit.NewCheck(t).Equal(`{"limits":{"file_bytes":5}}`, textOf(documentOf(t, file)["people"]))
 }
+
+func TestSavingBucketsKeepsOtherSettings(t *testing.T) {
+	file := settingsWith(t, `{"listen":"127.0.0.1:1"}`)
+	bucket := settings.ConnectedBucket{Id: "abc", Name: "Photos", Endpoint: "https://s3.example.com", Region: "us-east-1", Bucket: "photos", Profile: "default", PathStyle: true}
+	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).SaveBuckets([]settings.ConnectedBucket{bucket}))
+	document := documentOf(t, file)
+	testkit.NewCheck(t).Equal(`[{"bucket":"photos","endpoint":"https://s3.example.com","id":"abc","name":"Photos","path_style":true,"profile":"default","region":"us-east-1"}]`, textOf(document["connected_buckets"]))
+	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).SaveBuckets(nil))
+	testkit.NewCheck(t).Equal(`{"listen":"127.0.0.1:1"}`, textOf(documentOf(t, file)))
+}

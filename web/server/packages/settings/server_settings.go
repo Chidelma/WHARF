@@ -14,6 +14,7 @@ type ServerSettings struct {
 	AdminFrom    network.AddressList `json:"admin_from"`
 	PeopleFrom   *PeopleSource       `json:"people_from"`
 	SharedDrives []SharedDrive       `json:"shared_drives"`
+	Buckets      []ConnectedBucket   `json:"connected_buckets"`
 	People       PeopleSetup         `json:"people"`
 	Folder       string              `json:"-"`
 	File         string              `json:"-"`

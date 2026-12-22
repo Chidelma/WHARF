@@ -25,7 +25,7 @@ kwyckr_bin() {
 }
 
 kyckr_bin() {
-  echo "${KYCKR_BIN:-$HOME/Developer/AnvilTargets/kyckr-builds/2c42977f070dd9240d9bfdaf1f88063a4fe927aa/macos-arm64/kyckr}"
+  echo "${KYCKR_BIN:-$HOME/Developer/AnvilTargets/kyckr-builds/9f3c20488f951e217c02ddd67d1e262940276906/macos-arm64/kyckr}"
 }
 
 go_format_check() {

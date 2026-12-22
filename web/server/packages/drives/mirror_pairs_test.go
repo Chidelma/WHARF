@@ -40,3 +40,10 @@ func TestMissingOrBrokenMirrorsUseNoDrive(t *testing.T) {
 func TestTheCatalogListsItsSharedDrives(t *testing.T) {
 	testkit.NewCheck(t).True(len(catalog().SharedDrives()) > 0)
 }
+
+func TestAMirrorUsesTheBucketItNames(t *testing.T) {
+	pairs := drives.LoadMirrorPairs(mirrorFolder(t, `{"pairs":[{"drive":"/a","endpoint":"https://S3.example.com/","bucket":"photos"}]}`))
+	testkit.NewCheck(t).True(pairs.UseBucket(" https://s3.example.com", "photos "))
+	testkit.NewCheck(t).True(!pairs.UseBucket("https://s3.example.com", "music"))
+	testkit.NewCheck(t).True(!pairs.UseBucket("https://other.example.com", "photos"))
+}

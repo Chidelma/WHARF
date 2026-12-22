@@ -23,6 +23,10 @@ func (SettingsFile) drivesKey() string {
 	return "shared_drives"
 }
 
+func (SettingsFile) bucketsKey() string {
+	return "connected_buckets"
+}
+
 func (SettingsFile) peopleKey() string {
 	return "people"
 }
@@ -44,6 +48,14 @@ func (file SettingsFile) Share(drive SharedDrive) error {
 func (file SettingsFile) StopSharing(path string) error {
 	return file.change(func(document map[string]json.RawMessage) error {
 		return file.removeDrive(document, path)
+	})
+}
+
+func (file SettingsFile) SaveBuckets(buckets []ConnectedBucket) error {
+	return file.change(func(document map[string]json.RawMessage) error {
+		document[file.bucketsKey()] = file.encoded(buckets)
+		file.dropEmpty(document, file.bucketsKey(), len(buckets))
+		return nil
 	})
 }
 

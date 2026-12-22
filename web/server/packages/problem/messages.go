@@ -141,3 +141,43 @@ func (Messages) BadAccess() error {
 func (Messages) MirrorUsesDrive() error {
 	return &Conflict{Message: "A mirror uses this drive. Stop the mirror first, then stop sharing the drive"}
 }
+
+func (Messages) BadBucketName(name string) error {
+	return &BadRequest{Message: "\"" + name + "\" cannot be a bucket name: use 3 to 63 lower-case letters, digits, dots or hyphens, starting and ending with a letter or digit"}
+}
+
+func (Messages) BadBucketLabel() error {
+	return &BadRequest{Message: "Enter a name of 1 to 64 characters."}
+}
+
+func (Messages) BadEndpoint() error {
+	return &BadRequest{Message: "The endpoint must start with https:// or http://."}
+}
+
+func (Messages) BadEndpointPort(ports string) error {
+	return &BadRequest{Message: "Wharf can reach a bucket only on port " + ports + ". Use one of these ports."}
+}
+
+func (Messages) NoProfile(name string, file string) error {
+	return &BadRequest{Message: "The server has no AWS profile \"" + name + "\". Add it to " + file + " on the server, then try again:\n\n[" + name + "]\naws_access_key_id = YOUR_ACCESS_KEY_ID\naws_secret_access_key = YOUR_SECRET_ACCESS_KEY"}
+}
+
+func (Messages) FromProfile(name string, profile string) error {
+	return &BadRequest{Message: "\"" + name + "\" comes from the AWS profile \"" + profile + "\". It shows while that account has it, so it cannot be disconnected."}
+}
+
+func (Messages) MirrorUsesBucket() error {
+	return &Conflict{Message: "A mirror uses this bucket. Stop the mirror first, then disconnect the bucket"}
+}
+
+func (Messages) StorageRefused(sentence string) error {
+	return &BadGateway{Message: sentence}
+}
+
+func (Messages) TooManyHosts() error {
+	return &Unopened{Message: "Wharf can reach at most 64 storage hosts. Disconnect a bucket first."}
+}
+
+func (Messages) LocalhostName() error {
+	return &BadRequest{Message: "Write 127.0.0.1 instead of localhost in the endpoint."}
+}

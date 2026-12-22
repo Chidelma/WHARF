@@ -39,6 +39,10 @@
   only Go's standard library, so 7z, tar.xz and tar.zst files and disk images
   do not open as folders there: their `opens` flag is false and they show as
   plain files.
+- The Go back end connects, lists and disconnects buckets, lists the
+  buckets of the AWS profiles every minute, and checks or creates a bucket
+  with its own S3 client (G6c1). A bucket at an address the server does not
+  reach yet is saved and checked on first use.
 - The Go back end shares and unshares a whole network drive for the admin,
   and refuses to unshare a drive that a mirror uses, as the Rust server
   does (G6a).
