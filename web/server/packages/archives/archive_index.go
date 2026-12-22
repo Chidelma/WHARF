@@ -7,23 +7,39 @@ import (
 )
 
 type ArchiveIndex struct {
-	most    int
-	entries map[string]TreeEntry
-	folders map[string][]string
+	most      int
+	entries   map[string]TreeEntry
+	folders   map[string][]string
+	positions map[string]int
 }
 
 func NewArchiveIndex(most int) *ArchiveIndex {
 	root := TreeEntry{Folder: true}
-	return &ArchiveIndex{most: most, entries: map[string]TreeEntry{"": root}, folders: map[string][]string{}}
+	return &ArchiveIndex{most: most, entries: map[string]TreeEntry{"": root}, folders: map[string][]string{}, positions: map[string]int{}}
 }
 
-func (index *ArchiveIndex) Add(path string, entry TreeEntry) error {
+func (index *ArchiveIndex) Add(path string, entry TreeEntry, position int) error {
 	err := index.checkRoom()
 	if err != nil {
 		return err
 	}
 	clean, safe := InnerPath{}.Clean(path)
-	index.addSafe(safe, clean, entry)
+	index.addSafe(safe, clean, entry, position)
+	return nil
+}
+
+func (index *ArchiveIndex) FileAt(path string) (TreeEntry, int, error) {
+	entry, err := index.Find(path)
+	if err != nil {
+		return TreeEntry{}, 0, err
+	}
+	return entry, index.positions[path], index.mustBeFile(entry)
+}
+
+func (index *ArchiveIndex) mustBeFile(entry TreeEntry) error {
+	if entry.Folder {
+		return problem.Messages{}.NotAFile()
+	}
 	return nil
 }
 
@@ -77,10 +93,11 @@ func (index *ArchiveIndex) children(folder string) []TreeEntry {
 	return listed
 }
 
-func (index *ArchiveIndex) addSafe(safe bool, path string, entry TreeEntry) {
+func (index *ArchiveIndex) addSafe(safe bool, path string, entry TreeEntry, position int) {
 	if safe {
 		index.addParents(path)
 		index.place(path, entry)
+		index.positions[path] = position
 	}
 }
 

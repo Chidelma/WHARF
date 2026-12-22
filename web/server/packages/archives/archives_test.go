@@ -85,7 +85,7 @@ func sampleZip(t *testing.T) string {
 }
 
 func zipIndex(t *testing.T) *archives.ArchiveIndex {
-	index, err := archives.NewZipIndexer(100).Index(sampleZip(t))
+	index, err := archives.NewZipTree(100).Index(sampleZip(t))
 	testkit.NewCheck(t).NoError(err)
 	return index
 }
@@ -136,13 +136,13 @@ func TestAFileIsNotAFolder(t *testing.T) {
 func TestABrokenZipCannotBeOpened(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "bad.zip")
 	os.WriteFile(path, []byte("nope"), 0o644)
-	_, err := archives.NewZipIndexer(10).Index(path)
+	_, err := archives.NewZipTree(10).Index(path)
 	var unopened *problem.Unopened
 	testkit.NewCheck(t).True(errors.As(err, &unopened))
 }
 
 func TestTooManyZipItemsAreRefused(t *testing.T) {
-	_, err := archives.NewZipIndexer(2).Index(sampleZip(t))
+	_, err := archives.NewZipTree(2).Index(sampleZip(t))
 	testkit.NewCheck(t).Equal("there are too many items to show", err.Error())
 }
 
@@ -171,7 +171,7 @@ func writeTar(t *testing.T, name string, gzipped bool) string {
 }
 
 func TestATarIsListed(t *testing.T) {
-	index, err := archives.NewTarIndexer(10).Index(writeTar(t, "a.tar", false), archives.ArchiveKind{}.Tar())
+	index, err := archives.NewTarTree(10).Index(writeTar(t, "a.tar", false), archives.ArchiveKind{}.Tar())
 	testkit.NewCheck(t).NoError(err)
 	root, _ := index.List("")
 	testkit.NewCheck(t).Equal("dir,old.txt,", names(root))
@@ -180,7 +180,7 @@ func TestATarIsListed(t *testing.T) {
 }
 
 func TestAGzipTarIsListed(t *testing.T) {
-	index, err := archives.NewTarIndexer(10).Index(writeTar(t, "a.tgz", true), archives.ArchiveKind{}.Gzip())
+	index, err := archives.NewTarTree(10).Index(writeTar(t, "a.tgz", true), archives.ArchiveKind{}.Gzip())
 	testkit.NewCheck(t).NoError(err)
 	inner, _ := index.List("dir")
 	testkit.NewCheck(t).Equal("x.txt,", names(inner))
@@ -190,14 +190,14 @@ func TestABzip2TarIsListed(t *testing.T) {
 	data, _ := base64.StdEncoding.DecodeString("QlpoOTFBWSZTWXDlXzUAAI77gMmAAAFAAfeAAIRkYB5ACAggAHQKqI9KPSGgNqD1PQRUjRoAAAPu68LWKgc0qiRw6MiwKi6iYkIkBg+yMYJQqyDa0CyGS3nqqohZq550T046J1zTog9NsL3Xe2FsP+GOmqUjcXckU4UJBw5V81A=")
 	path := filepath.Join(t.TempDir(), "a.tar.bz2")
 	os.WriteFile(path, data, 0o644)
-	index, err := archives.NewTarIndexer(10).Index(path, archives.ArchiveKind{}.Bzip2())
+	index, err := archives.NewTarTree(10).Index(path, archives.ArchiveKind{}.Bzip2())
 	testkit.NewCheck(t).NoError(err)
 	inner, _ := index.List("dir")
 	testkit.NewCheck(t).Equal("x.txt,", names(inner))
 }
 
 func TestABrokenGzipCannotBeOpened(t *testing.T) {
-	_, err := archives.NewTarIndexer(10).Index(writeTar(t, "a.tgz", false), archives.ArchiveKind{}.Gzip())
+	_, err := archives.NewTarTree(10).Index(writeTar(t, "a.tgz", false), archives.ArchiveKind{}.Gzip())
 	var unopened *problem.Unopened
 	testkit.NewCheck(t).True(errors.As(err, &unopened))
 }
@@ -205,18 +205,18 @@ func TestABrokenGzipCannotBeOpened(t *testing.T) {
 func TestABrokenTarCannotBeOpened(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "bad.tar")
 	os.WriteFile(path, bytes.Repeat([]byte("x"), 700), 0o644)
-	_, err := archives.NewTarIndexer(10).Index(path, archives.ArchiveKind{}.Tar())
+	_, err := archives.NewTarTree(10).Index(path, archives.ArchiveKind{}.Tar())
 	var unopened *problem.Unopened
 	testkit.NewCheck(t).True(errors.As(err, &unopened))
 }
 
 func TestAMissingTarCannotBeOpened(t *testing.T) {
-	_, err := archives.NewTarIndexer(10).Index(filepath.Join(t.TempDir(), "none.tar"), archives.ArchiveKind{}.Tar())
+	_, err := archives.NewTarTree(10).Index(filepath.Join(t.TempDir(), "none.tar"), archives.ArchiveKind{}.Tar())
 	testkit.NewCheck(t).Equal("this file cannot be opened: No such file or directory (os error 2)", err.Error())
 }
 
 func TestTooManyTarItemsAreRefused(t *testing.T) {
-	_, err := archives.NewTarIndexer(1).Index(writeTar(t, "a.tar", false), archives.ArchiveKind{}.Tar())
+	_, err := archives.NewTarTree(1).Index(writeTar(t, "a.tar", false), archives.ArchiveKind{}.Tar())
 	testkit.NewCheck(t).Equal("there are too many items to show", err.Error())
 }
 

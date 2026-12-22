@@ -76,3 +76,15 @@ func TestTooManyItemsCannotBeOpened(t *testing.T) {
 func TestAnUnopenedFileGivesItsReason(t *testing.T) {
 	testkit.NewCheck(t).Equal("this file cannot be opened: broken", problem.Messages{}.Unopened("broken").Error())
 }
+
+func TestFileMessagesHaveTheirKinds(t *testing.T) {
+	var bad *problem.BadRequest
+	var refused *problem.Forbidden
+	var unopened *problem.Unopened
+	messages := problem.Messages{}
+	testkit.NewCheck(t).True(errors.As(messages.NotAFile(), &bad))
+	testkit.NewCheck(t).True(errors.As(messages.Locked(), &refused))
+	testkit.NewCheck(t).True(errors.As(messages.OpenFirst(), &refused))
+	testkit.NewCheck(t).True(errors.As(messages.EndsEarly(), &unopened))
+	testkit.NewCheck(t).True(errors.As(messages.NotInArchivesYet(), &unopened))
+}

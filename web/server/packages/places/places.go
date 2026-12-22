@@ -57,6 +57,10 @@ func (places Places) adminDrives(visitor Visitor, found []volumes.Volume) []driv
 	return places.catalog.AdminViews(found)
 }
 
+func (places Places) Spots() Spots {
+	return Spots{places: places}
+}
+
 func (places Places) Items(visitor Visitor, id string, path string) (browse.FolderView, error) {
 	if err := (browse.RelativePath{}).Check(path); err != nil {
 		return browse.FolderView{}, err

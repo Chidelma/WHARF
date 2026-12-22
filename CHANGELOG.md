@@ -39,6 +39,14 @@
   only Go's standard library, so 7z, tar.xz and tar.zst files and disk images
   do not open as folders there: their `opens` flag is false and they show as
   plain files.
+- Text previews and file downloads in the Go back end:
+  `GET /api/drives/{id}/text` answers with the same JSON as the Rust server
+  (the first 256 KiB, bad bytes shown as the replacement mark), also for a
+  file inside a zip or tar. `GET /api/drives/{id}/file` sends drive files
+  through KYCKR's file answers, with byte ranges, from the folder `/`
+  (`handlers.files.drives` in `web/server/application.json`), after Wharf's
+  own checks. The gates' `kyckr` pin moves to KYCKR develop 2c42977, which
+  serves drives that are mounted after the start.
   `accounts.lock` next to `accounts.json` keeps two first visits at
   once from making two accounts.
 

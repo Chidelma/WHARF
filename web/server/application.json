@@ -3,5 +3,8 @@
     "port": 15840,
     "proxies": ["127.0.0.1", "::1"],
     "environment": ["WHARF_*"]
+  },
+  "handlers": {
+    "files": { "drives": { "folder": "/", "inline": true } }
   }
 }

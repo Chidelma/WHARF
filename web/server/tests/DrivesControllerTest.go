@@ -48,3 +48,36 @@ func (test *DrivesControllerTest) TestItemsWithoutSettingsFail() {
 	_, err := (&DrivesController{}).GetItems(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", nil)
 	Assert.IsTrue(err != nil)
 }
+
+func (test *DrivesControllerTest) TestTextOfAnUnknownDriveIsNotShared() {
+	os.Setenv("WHARF_CONFIG", test.settingsFile())
+	_, err := (&DrivesController{}).GetText(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", nil)
+	os.Unsetenv("WHARF_CONFIG")
+	var missing *problem.NotFound
+	Assert.IsTrue(errors.As(err, &missing))
+}
+
+func (test *DrivesControllerTest) TestTextWithoutSettingsFails() {
+	_, err := (&DrivesController{}).GetText(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", nil)
+	Assert.IsTrue(err != nil)
+}
+
+func (test *DrivesControllerTest) TestAPersonCannotReadADriveText() {
+	os.Setenv("WHARF_CONFIG", test.settingsFile())
+	_, err := (&DrivesController{}).GetText(Identity{User: "ada", Name: "ada", Roles: []string{"Person"}}, "0123456789abcdef", nil)
+	os.Unsetenv("WHARF_CONFIG")
+	var refused *problem.Forbidden
+	Assert.IsTrue(errors.As(err, &refused))
+}
+
+func (test *DrivesControllerTest) TestAFileOfAnUnknownDriveGivesNoPath() {
+	os.Setenv("WHARF_CONFIG", test.settingsFile())
+	found := (&DrivesController{}).GetFile(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", nil)
+	os.Unsetenv("WHARF_CONFIG")
+	Assert.Equals("", found)
+}
+
+func (test *DrivesControllerTest) TestAFileWithoutSettingsGivesNoPath() {
+	found := (&DrivesController{}).GetFile(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", nil)
+	Assert.Equals("", found)
+}

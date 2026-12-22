@@ -42,6 +42,26 @@ func (Messages) VaultNotMade(reason error) error {
 	return &NotSaved{Message: "the accounts cannot be saved: the vault folder cannot be made: " + OsError{}.Text(reason)}
 }
 
+func (Messages) NotAFile() error {
+	return &BadRequest{Message: "this is not a file"}
+}
+
+func (Messages) Locked() error {
+	return &Forbidden{Message: "this file is locked with a password"}
+}
+
+func (Messages) OpenFirst() error {
+	return &Forbidden{Message: "Open one of the shared folders first. Nothing can be added next to them"}
+}
+
+func (Messages) EndsEarly() error {
+	return &Unopened{Message: "this file cannot be opened: the file inside ends too early"}
+}
+
+func (Messages) NotInArchivesYet() error {
+	return &Unopened{Message: "this file cannot be opened: files inside an archive cannot be downloaded from the Go back end yet"}
+}
+
 func (Messages) TooManyItems() error {
 	return &Unopened{Message: "there are too many items to show"}
 }

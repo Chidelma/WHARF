@@ -1,6 +1,9 @@
 import (
+	"errors"
+
 	"wharf/drives"
 	"wharf/places"
+	"wharf/preview"
 )
 
 // @RequestRoute("/api/drives")
@@ -29,6 +32,36 @@ func (controller *DrivesController) GetItems(
 	}
 	view, err := found.Items(controller.visitorOf(identity), id, controller.pathOf(path))
 	return FolderView{FolderView: view}, err
+}
+
+// @GetRoute("/{id}/text")
+func (controller *DrivesController) GetText(
+	// @FromIdentity
+	identity Identity,
+	// @FromPath
+	id string,
+	// @FromQuery
+	path *string) (TextView, error) {
+	found, err := places.FromEnvironment()
+	if err != nil {
+		return TextView{}, err
+	}
+	view, err := found.Spots().Text(controller.visitorOf(identity), id, controller.pathOf(path))
+	return TextView{TextView: view}, err
+}
+
+// @GetRoute("/{id}/file")
+// @FileAnswer("drives")
+func (controller *DrivesController) GetFile(
+	// @FromIdentity
+	identity Identity,
+	// @FromPath
+	id string,
+	// @FromQuery
+	path *string) string {
+	found, err := places.FromEnvironment()
+	real, fileErr := found.Spots().File(controller.visitorOf(identity), id, controller.pathOf(path))
+	return preview.FileRoot{}.Inside(real, errors.Join(err, fileErr))
 }
 
 func (controller *DrivesController) views(found []drives.DriveView) []DriveView {

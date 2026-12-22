@@ -75,6 +75,32 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
   run in several short-lived processes, so the Go back end reads the archive
   again for every listing. A large tar.gz is slower to browse there.
 
+## Downloads
+
+- `GET /api/drives/{id}/text` answers as the Rust server does, for drive
+  files and for files inside a zip or tar: same JSON, status codes and
+  messages (only a broken archive's library text differs).
+- `GET /api/drives/{id}/file` returns the checked real path to KYCKR, which
+  sends it from the file answer folder `/` (KYCKR develop 2c42977, ADR 0152).
+  Wharf's Go code makes every access decision first: the place, the Vaults
+  rule, links and share limits. The bytes, byte ranges (206 and 416) and
+  `HEAD` match the Rust server.
+- Limits until KYCKR and KWYCKR change (the fifth request, 2026-12-21):
+  - A Go `@FileAnswer` method may return only `string` (YC2015). It cannot
+    return an error or KYCKR's documented native answer, so every refusal is
+    an empty 404 (the Rust server answers 400, 403 or 404 with a message).
+  - Go cannot set headers on a file. Every file is
+    `application/octet-stream` with `inline` (the `download` flag is
+    ignored; the page's links use the `download` attribute). The Rust server
+    sends the real type, `attachment` for downloads, and its own sandbox.
+  - KWYCKR adds `X-Frame-Options: DENY` and `frame-ancestors 'none'`, which
+    block the page's PDF preview frame (the Rust server sends `SAMEORIGIN`).
+  - KYCKR refuses names with a colon, a name part that ends with a dot or a
+    space, and Windows device names such as `con.txt` (404). These are
+    normal file names on macOS and Linux.
+  - A file inside an archive cannot be downloaded (404): that needs streamed
+    answers (G8).
+
 ## Slices
 
 | Slice | What | Status |
@@ -86,7 +112,7 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
 | G2c1 Archives | Zip, tar, tar.gz and tar.bz2 files as read-only folders, Go standard library only | Done |
 | G2c2 The computer | Signing in on the computer and the computer's own drives | Needs KYCKR |
 | G2d Admin key | The command line's `admin.key` (a `wharf_` bearer key) | |
-| G3 Downloads | Files through `@FileAnswer` | |
+| G3 Downloads | Text previews, and files through `@FileAnswer` | Done, with the limits under Downloads |
 | G4 Uploads | Uploads through `@FromBodyFile` | |
 | G5 Changes | Write routes: new folder, rename, move, delete, share | |
 | G6 Jobs | Mirrors and long work through `@Job` and `@Schedule` | |

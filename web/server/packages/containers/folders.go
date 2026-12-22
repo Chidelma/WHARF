@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 
 	"wharf/browse"
-	"wharf/problem"
 )
 
 type Folders struct {
@@ -36,16 +35,9 @@ func (folders Folders) readFound(place ArchivePlace, found bool, root string, ba
 }
 
 func (folders Folders) archive(place ArchivePlace, root string, base string, shown string) (browse.FolderView, error) {
-	limit, err := browse.NewFolderReader(folders.private).RealItem(root, base)
+	err := ShareLimit{}.Check(root, base, place.File)
 	if err != nil {
 		return browse.FolderView{}, err
-	}
-	return folders.inside(limit, place, shown)
-}
-
-func (Folders) inside(limit string, place ArchivePlace, shown string) (browse.FolderView, error) {
-	if !(browse.PathRule{}).Inside(limit, place.File) {
-		return browse.FolderView{}, problem.Messages{}.Outside()
 	}
 	return ArchiveReader{}.View(place, shown)
 }

@@ -54,11 +54,21 @@ func (items SharedItems) Folder(drivePath string, driveKey string, visitor strin
 	if err != nil {
 		return browse.FolderView{}, err
 	}
-	vault := accounts.VaultFolder{}.Path(drivePath, owner)
-	view, err := containers.NewFolders(browse.NewPrivateFolders(nil)).ReadBelow(vault, share.Place.Path, rest)
+	spot := items.spotOf(drivePath, owner, share, rest)
+	view, err := containers.NewFolders(browse.NewPrivateFolders(nil)).ReadBelow(spot.Root, spot.Base, spot.Rest)
 	view.Path = path
 	view.ReadOnly = view.ReadOnly || share.LevelFor(accounts.AccountName{}.Key(visitor)) != items.editLevel()
 	return view, err
+}
+
+func (items SharedItems) Spot(drivePath string, driveKey string, visitor string, path string) (containers.Spot, error) {
+	label, rest, _ := strings.Cut(path, "/")
+	share, owner, err := items.find(driveKey, accounts.AccountName{}.Key(visitor), label)
+	return items.spotOf(drivePath, owner, share, rest), err
+}
+
+func (SharedItems) spotOf(drivePath string, owner string, share Share, rest string) containers.Spot {
+	return containers.Spot{Root: accounts.VaultFolder{}.Path(drivePath, owner), Base: share.Place.Path, Rest: rest}
 }
 
 func (items SharedItems) find(driveKey string, key string, label string) (Share, string, error) {
@@ -67,9 +77,16 @@ func (items SharedItems) find(driveKey string, key string, label string) (Share,
 		return share.Label == label
 	})
 	if index < 0 {
-		return Share{}, "", problem.Messages{}.FolderMissing()
+		return Share{}, "", items.notThere(label)
 	}
 	return items.withOwner(shared[index])
+}
+
+func (SharedItems) notThere(label string) error {
+	if label == "" {
+		return problem.Messages{}.OpenFirst()
+	}
+	return problem.Messages{}.FolderMissing()
 }
 
 func (items SharedItems) withOwner(share Share) (Share, string, error) {

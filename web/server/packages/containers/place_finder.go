@@ -7,7 +7,6 @@ import (
 
 	"wharf/archives"
 	"wharf/browse"
-	"wharf/problem"
 )
 
 type PlaceFinder struct{}
@@ -50,7 +49,7 @@ func (finder PlaceFinder) at(root string, path string, prefix string) (ArchivePl
 }
 
 func (finder PlaceFinder) realFile(root string, prefix string) (string, error) {
-	err := finder.checkNotOwn(prefix)
+	err := OwnNames{}.Check(prefix)
 	if err != nil {
 		return "", err
 	}
@@ -59,13 +58,6 @@ func (finder PlaceFinder) realFile(root string, prefix string) (string, error) {
 		return "", err
 	}
 	return finder.fileOrNothing(real), nil
-}
-
-func (finder PlaceFinder) checkNotOwn(prefix string) error {
-	if slices.ContainsFunc(strings.Split(prefix, finder.separator()), browse.ItemNames{}.IsWharfs) {
-		return problem.Messages{}.FolderMissing()
-	}
-	return nil
 }
 
 func (PlaceFinder) fileOrNothing(real string) string {
