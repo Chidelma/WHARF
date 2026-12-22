@@ -120,6 +120,7 @@ impl ArchiveRoutes {
             items,
             truncated,
             read_only: true,
+            archive: true,
             shares: BTreeMap::new(),
         }
     }

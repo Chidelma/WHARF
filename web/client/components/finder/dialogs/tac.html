@@ -193,6 +193,9 @@ aws_secret_access_key = YOUR_SECRET_ACCESS_KEY</pre>
   <div class="finder-backdrop">
     <form class="finder-dialog finder-sharing" role="dialog" aria-modal="true" aria-labelledby="finder-sharing-title" aria-describedby="finder-sharing-text" on:submit.prevent="sharing.save()" on:keydown.escape="sharing.close()">
       <h2 id="finder-sharing-title">Share {sharing.name}</h2>
+      <logic :if="sharing.mixed">
+        <p class="finder-hint">These items are shared in different ways. Save gives all of them the choices below.</p>
+      </logic>
       <p id="finder-sharing-text">They see it under Shared on this drive. Your other files stay private.</p>
       <label class="finder-sharing-row"><strong>Everyone on this drive</strong>
         <select class="finder-select" autofocus on:change="sharing.chooseEveryone()">

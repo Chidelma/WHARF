@@ -13,6 +13,8 @@ pub struct RequestGuard {
 }
 
 impl RequestGuard {
+    const FETCH_SITE: &'static str = "sec-fetch-site";
+
     pub fn new(hosts: HostRule) -> Self {
         Self { hosts }
     }
@@ -29,8 +31,10 @@ impl RequestGuard {
     fn refusal(&self, headers: &HeaderMap) -> Option<StatusCode> {
         let host = Self::text_of(headers, HOST.as_str()).unwrap_or_default();
         let origin = Self::text_of(headers, ORIGIN.as_str());
+        let fetch_site = Self::text_of(headers, Self::FETCH_SITE);
         let wrong_host = (!self.hosts.allows(host)).then_some(StatusCode::MISDIRECTED_REQUEST);
-        let wrong_origin = (!OriginRule::allows(origin, host)).then_some(StatusCode::FORBIDDEN);
+        let wrong_origin =
+            (!OriginRule::allows(origin, host, fetch_site)).then_some(StatusCode::FORBIDDEN);
         wrong_host.or(wrong_origin)
     }
 

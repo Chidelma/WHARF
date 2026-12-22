@@ -567,7 +567,7 @@ async fn the_share_window_lists_the_other_people() {
         .await;
     assert_eq!(
         view,
-        json!({ "everyone": null, "people": { "Bea": "edit" }, "names": ["Bea"] })
+        json!({ "everyone": null, "people": { "Bea": "edit" }, "names": ["Bea"], "mixed": false })
     );
 }
 
@@ -788,4 +788,154 @@ async fn the_clean_up_of_the_trash_removes_old_unfinished_uploads() {
     let (status, _) = fixture.ask(&ada, "DELETE", &path, Body::empty()).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     assert!(!fixture.file(part).exists());
+}
+
+async fn share_many(fixture: &Fixture, person: &str, body: Value) -> (StatusCode, Value) {
+    fixture
+        .post(person, &fixture.mine("sharing/many"), body)
+        .await
+}
+
+async fn look(fixture: &Fixture, person: &str, paths: Value) -> (StatusCode, Value) {
+    let body = json!({ "paths": paths });
+    fixture
+        .post(person, &fixture.mine("sharing/look"), body)
+        .await
+}
+
+async fn ada_with_three_files() -> (Fixture, String, String) {
+    let fixture = Fixture::new();
+    let ada = fixture.join("Ada").await;
+    let bea = fixture.join("Bea").await;
+    fixture.write("Ada/Docs/a.txt", "a");
+    fixture.write("Ada/Docs/b.txt", "b");
+    fixture.write("Ada/Docs/c.txt", "c");
+    (fixture, ada, bea)
+}
+
+#[tokio::test]
+async fn many_items_are_shared_at_once() {
+    let (fixture, ada, bea) = ada_with_three_files().await;
+    let body = json!({ "paths": ["Docs/a.txt", "Docs/b.txt"], "people": { "Bea": "view" } });
+    let (status, _) = share_many(&fixture, &ada, body).await;
+    let (_, list) = fixture.get(&bea, &fixture.shared("items?path=")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(names(&list), ["a.txt", "b.txt"]);
+}
+
+#[tokio::test]
+async fn sharing_many_items_answers_with_their_common_setting() {
+    let (fixture, ada, _) = ada_with_three_files().await;
+    let body = json!({ "paths": ["Docs/a.txt", "Docs/b.txt"], "everyone": "edit" });
+    let (_, view) = share_many(&fixture, &ada, body).await;
+    assert_eq!(
+        view,
+        json!({ "everyone": "edit", "people": {}, "names": ["Bea"], "mixed": false })
+    );
+}
+
+#[tokio::test]
+async fn items_shared_the_same_way_look_the_same() {
+    let (fixture, ada, _) = ada_with_three_files().await;
+    let body = json!({ "paths": ["Docs/a.txt", "Docs/b.txt"], "people": { "Bea": "edit" } });
+    share_many(&fixture, &ada, body).await;
+    let (_, view) = look(&fixture, &ada, json!(["Docs/a.txt", "Docs/b.txt"])).await;
+    assert_eq!(view["people"], json!({ "Bea": "edit" }));
+    assert_eq!(view["mixed"], json!(false));
+}
+
+#[tokio::test]
+async fn items_shared_in_different_ways_are_marked_mixed() {
+    let (fixture, ada, _) = ada_with_three_files().await;
+    fixture
+        .share(&ada, "Docs/a.txt", json!({ "Bea": "view" }))
+        .await;
+    let (status, view) = look(&fixture, &ada, json!(["Docs/a.txt", "Docs/b.txt"])).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        view,
+        json!({ "everyone": null, "people": {}, "names": ["Bea"], "mixed": true })
+    );
+}
+
+#[tokio::test]
+async fn one_missing_item_shares_nothing() {
+    let (fixture, ada, bea) = ada_with_three_files().await;
+    let body = json!({ "paths": ["Docs/a.txt", "Docs/gone.txt"], "people": { "Bea": "view" } });
+    let (status, _) = share_many(&fixture, &ada, body).await;
+    let (_, list) = fixture.get(&bea, &fixture.shared("items?path=")).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(names(&list), [""; 0]);
+}
+
+#[tokio::test]
+async fn one_bad_path_shares_nothing() {
+    let (fixture, ada, bea) = ada_with_three_files().await;
+    let body = json!({ "paths": ["Docs/a.txt", "../Bea"], "people": { "Bea": "view" } });
+    let (status, _) = share_many(&fixture, &ada, body).await;
+    let (_, list) = fixture.get(&bea, &fixture.shared("items?path=")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(names(&list), [""; 0]);
+}
+
+#[tokio::test]
+async fn a_name_without_an_account_shares_nothing_of_many() {
+    let (fixture, ada, bea) = ada_with_three_files().await;
+    let body = json!({ "paths": ["Docs/a.txt", "Docs/b.txt"], "people": { "Nobody": "view" } });
+    let (status, _) = share_many(&fixture, &ada, body).await;
+    let (_, list) = fixture.get(&bea, &fixture.shared("items?path=")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(names(&list), [""; 0]);
+}
+
+#[tokio::test]
+async fn sharing_no_items_is_refused() {
+    let (fixture, ada, _) = ada_with_three_files().await;
+    let (status, _) = share_many(&fixture, &ada, json!({ "paths": [] })).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn sharing_too_many_items_is_refused() {
+    let (fixture, ada, _) = ada_with_three_files().await;
+    let paths: Vec<String> = (0..10_001)
+        .map(|index| format!("Docs/{index}.txt"))
+        .collect();
+    let (status, _) = share_many(&fixture, &ada, json!({ "paths": paths })).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn the_same_item_twice_is_shared_once() {
+    let (fixture, ada, bea) = ada_with_three_files().await;
+    let body = json!({ "paths": ["Docs/a.txt", "Docs/a.txt"], "people": { "Bea": "view" } });
+    share_many(&fixture, &ada, body).await;
+    let (_, list) = fixture.get(&bea, &fixture.shared("items?path=")).await;
+    assert_eq!(names(&list), ["a.txt"]);
+}
+
+#[tokio::test]
+async fn items_shared_with_me_cannot_be_shared_again() {
+    let (fixture, _, bea) = Fixture::two_people("edit").await;
+    let path = format!("/api/drives/shared-{}/sharing/many", fixture.key());
+    let body = json!({ "paths": ["Trip"], "people": { "Ada": "view" } });
+    let (status, _) = fixture.post(&bea, &path, body).await;
+    assert_ne!(status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn sharing_many_from_another_site_is_refused() {
+    let (fixture, ada, _) = ada_with_three_files().await;
+    let body = json!({ "paths": ["Docs/a.txt"], "everyone": "view" });
+    let mut request = Request::post(fixture.mine("sharing/many"))
+        .header("host", "localhost:8080")
+        .header("origin", "https://other.example")
+        .header("content-type", "application/json")
+        .header(HEADER, ada.as_str())
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let peer: SocketAddr = PHONE.parse().unwrap();
+    request.extensions_mut().insert(ConnectInfo(peer));
+    let answer = fixture.web.clone().oneshot(request).await.unwrap();
+    assert_eq!(answer.status(), StatusCode::FORBIDDEN);
 }

@@ -8,4 +8,5 @@ pub struct SharingView {
     pub everyone: Option<ShareLevel>,
     pub people: BTreeMap<String, ShareLevel>,
     pub names: Vec<String>,
+    pub mixed: bool,
 }

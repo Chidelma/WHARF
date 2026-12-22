@@ -10,6 +10,7 @@ pub struct FolderView {
     pub items: Vec<ItemView>,
     pub truncated: bool,
     pub read_only: bool,
+    pub archive: bool,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub shares: BTreeMap<String, ShareMark>,
 }
@@ -27,6 +28,7 @@ impl FolderView {
             items,
             truncated: false,
             read_only: true,
+            archive: false,
             shares,
         }
     }
