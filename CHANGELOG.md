@@ -4,9 +4,9 @@
 
 ### Go back end, first slice
 
-- `api/server/` starts the Go back end that will replace the Rust server one
-  slice at a time. It is a KYCKR project with its own root, `api/`, next to
-  the KWYCKR page in `web/`. The Rust server stays the production server until the Go
+- `web/server/` starts the Go back end that will replace the Rust server one
+  slice at a time. It is the KYCKR half of the `web/` project, next to the
+  KWYCKR page in `web/client/`. The Rust server stays the production server until the Go
   back end does everything it does.
 - `GET /api/health` and `GET /api/session` answer from Go with the same JSON
   as the Rust server. Signing in with a machine account is not in Go yet, so
@@ -15,8 +15,11 @@
   `WHARF_CONFIG`. It finds the admin by address (`admin_from`, direct
   connections only) and people by the VPN header (`people_from`), with the
   same rules and the same error messages.
-- `api/server/packages/` holds Wharf's own Go code (addresses, settings, who
+- `web/server/packages/` holds Wharf's own Go code (addresses, settings, who
   is calling), with plain Go tests at 100% coverage.
+- `scripts/gates-go.sh` checks the Go side: gofmt, go vet, go test at full
+  coverage and `kyckr test --coverage`. The KWYCKR pin moves to KWYCKR
+  develop 4280953, which links to today's `kyckr`.
 
 ### Choose many items
 

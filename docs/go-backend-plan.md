@@ -7,23 +7,33 @@ does, and each slice keeps the page's API (paths and JSON) the same.
 
 ## Layout
 
-The page and the back end are two project roots. Each tool then checks only
-its own half: today neither `kwyckr test --coverage` nor `kyckr test
---coverage` can see the other tool's tests, so one root with both halves
-fails both checks. They run as two processes, as KYCKR production always
-does: `kyckr serve --production --key-file <file>` in `api/`, then
-`kwyckr start --backend <url> --key-file <file>` in `web/`.
+The page and the back end are one project, `web/`: `kwyckr` finds the
+back-end routes by reading `web/server/controllers`, and forwards those
+paths to `kyckr`. They run as two processes: `kyckr serve` and `kwyckr
+serve` (or `kwyckr start` in production) with `--backend` and the same
+`--key-file`.
 
-- `web/`: the KWYCKR page, as before.
-- `api/server/application.json`: KYCKR settings. Handlers see only the
+- `web/client/`: the KWYCKR page, as before.
+- `web/server/application.json`: KYCKR settings. Handlers see only the
   `WHARF_*` environment variables, and `127.0.0.1` and `::1` are the trusted
-  proxies (Tailscale's local proxy).
-- `api/server/controllers/`, `models/`, `roles/`: KYCKR roles. Controllers
+  proxies (Tailscale's local proxy and `kwyckr`).
+- `web/server/controllers/`, `models/`, `roles/`: KYCKR roles. Controllers
   stay thin and call the packages.
-- `api/server/packages/`: one Go module named `wharf`, with Wharf's own code.
+- `web/server/packages/`: one Go module named `wharf`, with Wharf's own code.
   It has no outside modules; if one is needed it must be vendored.
-- `api/server/tests/`: KYCKR test units, one test for each public method of
+- `web/server/tests/`: KYCKR test units, one test for each public method of
   a role.
+
+## Gates
+
+- `scripts/gates-web.sh`: `kwyckr test --coverage` and the bundle.
+- `scripts/gates-go.sh`: gofmt, go vet, go test at 100% coverage in
+  `web/server/packages`, and `kyckr test --coverage`.
+- Today each tool's coverage check lists both halves but sees only its own
+  tests, so each would fail on the other half. `scripts/own_coverage.py`
+  runs one tool and fails on a failed case or on any untested method in its
+  own half (`client/` for `kwyckr`, `server/` for `kyckr`). It goes away
+  when KYCKR and KWYCKR share one coverage record.
 
 ## Who is calling
 
