@@ -1,0 +1,117 @@
+package settings_test
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"wharf/problem"
+	"wharf/settings"
+	"wharf/testkit"
+)
+
+func settingsWith(t *testing.T, text string) string {
+	file := filepath.Join(t.TempDir(), "server.json")
+	os.WriteFile(file, []byte(text), 0o600)
+	return file
+}
+
+func documentOf(t *testing.T, file string) map[string]any {
+	document := map[string]any{}
+	data, _ := os.ReadFile(file)
+	testkit.NewCheck(t).NoError(json.Unmarshal(data, &document))
+	return document
+}
+
+func textOf(value any) string {
+	data, _ := json.Marshal(value)
+	return string(data)
+}
+
+func TestSharingADriveAddsOrReplacesIt(t *testing.T) {
+	file := settingsWith(t, `{"listen":"127.0.0.1:1","shared_drives":[{"path":"/a","access":"read-only"}]}`)
+	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).Share(settings.SharedDrive{Path: "/b", Access: "read-only"}))
+	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).Share(settings.SharedDrive{Path: "/a", Access: "read-write"}))
+	document := documentOf(t, file)
+	testkit.NewCheck(t).Equal(`[{"access":"read-write","path":"/a"},{"access":"read-only","path":"/b"}]`, textOf(document["shared_drives"]))
+	testkit.NewCheck(t).Equal(`"127.0.0.1:1"`, textOf(document["listen"]))
+	stat, _ := os.Stat(file)
+	testkit.NewCheck(t).True(stat.Mode().Perm() == 0o600)
+}
+
+func TestSharingAFirstDriveMakesTheList(t *testing.T) {
+	file := settingsWith(t, `{}`)
+	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).Share(settings.SharedDrive{Path: "/a", Access: "read-only"}))
+	testkit.NewCheck(t).Equal(`[{"access":"read-only","path":"/a"}]`, textOf(documentOf(t, file)["shared_drives"]))
+}
+
+func TestStoppingADriveClosesItForPeople(t *testing.T) {
+	file := settingsWith(t, `{"shared_drives":[{"path":"/a","access":"read-only"},{"path":"/b","access":"read-only"}],"people":{"drives":["/a","/b"],"limits":{"x":1}}}`)
+	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).StopSharing("/a"))
+	document := documentOf(t, file)
+	testkit.NewCheck(t).Equal(`[{"access":"read-only","path":"/b"}]`, textOf(document["shared_drives"]))
+	testkit.NewCheck(t).Equal(`{"drives":["/b"],"limits":{"x":1}}`, textOf(document["people"]))
+}
+
+func TestStoppingTheLastDriveLeavesNoEmptyPeople(t *testing.T) {
+	file := settingsWith(t, `{"shared_drives":[{"path":"/a","access":"read-only"}],"people":{"drives":["/a"]}}`)
+	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).StopSharing("/a"))
+	testkit.NewCheck(t).Equal(`{"shared_drives":[]}`, textOf(documentOf(t, file)))
+}
+
+func stopIsRefused(t *testing.T, text string) bool {
+	var bad *problem.BadRequest
+	return errors.As(settings.NewSettingsFile(settingsWith(t, text)).StopSharing("/a"), &bad)
+}
+
+func shareIsRefused(t *testing.T, text string) bool {
+	var bad *problem.BadRequest
+	return errors.As(settings.NewSettingsFile(settingsWith(t, text)).Share(settings.SharedDrive{Path: "/a"}), &bad)
+}
+
+func TestBrokenJsonIsNotSaved(t *testing.T) {
+	testkit.NewCheck(t).True(stopIsRefused(t, `{`))
+	testkit.NewCheck(t).True(shareIsRefused(t, `{`))
+}
+
+func TestABrokenDriveListIsNotSaved(t *testing.T) {
+	testkit.NewCheck(t).True(stopIsRefused(t, `{"shared_drives":"x"}`))
+	testkit.NewCheck(t).True(shareIsRefused(t, `{"shared_drives":"x"}`))
+}
+
+func TestBrokenPeopleSettingsAreNotSaved(t *testing.T) {
+	testkit.NewCheck(t).True(stopIsRefused(t, `{"people":"x"}`))
+	testkit.NewCheck(t).True(stopIsRefused(t, `{"people":{"drives":"x"}}`))
+}
+
+func TestAMissingOrLockedSettingsFileIsNotSaved(t *testing.T) {
+	var bad *problem.BadRequest
+	err := settings.NewSettingsFile(filepath.Join(t.TempDir(), "none.json")).StopSharing("/a")
+	testkit.NewCheck(t).True(errors.As(err, &bad))
+	file := settingsWith(t, `{}`)
+	os.Chmod(filepath.Dir(file), 0o500)
+	defer os.Chmod(filepath.Dir(file), 0o700)
+	err = settings.NewSettingsFile(file).StopSharing("/a")
+	testkit.NewCheck(t).True(errors.As(err, &bad))
+}
+
+func TestLoadingRemembersTheSettingsFile(t *testing.T) {
+	file := settingsWith(t, `{}`)
+	found, err := settings.Load(file)
+	testkit.NewCheck(t).NoError(err)
+	testkit.NewCheck(t).Equal(file, found.File)
+}
+
+func TestStoppingTheLastDriveDropsDefaultLimits(t *testing.T) {
+	file := settingsWith(t, `{"shared_drives":[],"people":{"drives":["/a"],"limits":{"file_bytes":null}}}`)
+	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).StopSharing("/a"))
+	testkit.NewCheck(t).Equal(`{"shared_drives":[]}`, textOf(documentOf(t, file)))
+}
+
+func TestStoppingTheLastDriveKeepsSetLimits(t *testing.T) {
+	file := settingsWith(t, `{"shared_drives":[],"people":{"drives":["/a"],"limits":{"file_bytes":5}}}`)
+	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).StopSharing("/a"))
+	testkit.NewCheck(t).Equal(`{"limits":{"file_bytes":5}}`, textOf(documentOf(t, file)["people"]))
+}

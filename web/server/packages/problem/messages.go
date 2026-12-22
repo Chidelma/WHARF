@@ -129,3 +129,15 @@ func (Messages) BadLevel() error {
 func (Messages) TooManyShares() error {
 	return &Unopened{Message: "Share at most 10000 items at once"}
 }
+
+func (Messages) SettingsNotSaved(reason error) error {
+	return &BadRequest{Message: "the settings file cannot be saved: " + OsError{}.Text(reason)}
+}
+
+func (Messages) BadAccess() error {
+	return &Unopened{Message: "this drive access is not allowed"}
+}
+
+func (Messages) MirrorUsesDrive() error {
+	return &Conflict{Message: "A mirror uses this drive. Stop the mirror first, then stop sharing the drive"}
+}

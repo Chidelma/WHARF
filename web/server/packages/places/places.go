@@ -18,6 +18,7 @@ type Places struct {
 	catalog drives.Catalog
 	volumes volumes.VolumeList
 	folder  string
+	file    string
 }
 
 func (Places) minePrefix() string {
@@ -30,7 +31,7 @@ func (Places) sharedPrefix() string {
 
 func New(found settings.ServerSettings, list volumes.VolumeList) Places {
 	catalog := drives.NewCatalog(found, drives.NewMountCheck(list.MountPaths()))
-	return Places{catalog: catalog, volumes: list, folder: found.Folder}
+	return Places{catalog: catalog, volumes: list, folder: found.Folder, file: found.File}
 }
 
 func FromEnvironment() (Places, error) {

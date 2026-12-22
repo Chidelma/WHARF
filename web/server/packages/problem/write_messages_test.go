@@ -56,3 +56,13 @@ func TestBadLevelsAndTooManySharesCannotBeOpened(t *testing.T) {
 	testkit.NewCheck(t).True(errors.As(problem.Messages{}.BadLevel(), &level))
 	testkit.NewCheck(t).True(errors.As(problem.Messages{}.TooManyShares(), &many))
 }
+
+func TestDriveSharingMessagesHaveTheirKinds(t *testing.T) {
+	var bad *problem.BadRequest
+	var access *problem.Unopened
+	var clash *problem.Conflict
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.SettingsNotSaved(errors.New("full")), &bad))
+	testkit.NewCheck(t).Equal("the settings file cannot be saved: full", bad.Message)
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.BadAccess(), &access))
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.MirrorUsesDrive(), &clash))
+}

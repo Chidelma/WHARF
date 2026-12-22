@@ -16,6 +16,7 @@ type ServerSettings struct {
 	SharedDrives []SharedDrive       `json:"shared_drives"`
 	People       PeopleSetup         `json:"people"`
 	Folder       string              `json:"-"`
+	File         string              `json:"-"`
 }
 
 func (ServerSettings) settingsName() string {
@@ -48,6 +49,7 @@ func (ServerSettings) parse(path string, data []byte) (ServerSettings, error) {
 		return ServerSettings{}, fmt.Errorf("the settings file %s is not valid: %w", path, err)
 	}
 	found.Folder = filepath.Dir(path)
+	found.File = path
 	return found, found.check()
 }
 

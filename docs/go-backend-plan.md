@@ -163,6 +163,36 @@ The slice also fixed a G5a difference: an empty item path (the drive
 itself) now answers "this path is not allowed", as in Rust, for rename and
 trash too.
 
+## Drive sharing
+
+G6a ports `POST /api/drives/{id}/share` (`{"access": "read-only" |
+"read-write"}`) and `DELETE /api/drives/{id}/share` for the admin. A share
+adds the connected network drive to `shared_drives` in `server.json`, or
+changes its access in place. A stop refuses with 409 while a mirror in
+`server-mirrors/pairs.json` uses the drive, then removes the drive from
+`shared_drives` and from the people drives (and drops `people` when only
+default limits are left). Every other field of `server.json` is kept. A
+live run against the Rust server on an NFS drive gave the same answers and
+the same `server.json`, except:
+
+- Both routes answer 200 with `null` instead of 204 (KYCKR request 6).
+- An access other than the two above answers 422 with a JSON message; the
+  Rust server answers 422 with a plain-text parse error.
+- `server.json` is written with mode 0600 and the keys in sorted order.
+  The Rust server writes mode 0644 in its own field order.
+- A caller who is not signed in gets KYCKR's plain-text 401 "Sign in to
+  call this route." on every `@SignedIn` route; the Rust server answers
+  `{"message":"sign in first"}` (KYCKR request 7).
+
+## Jobs
+
+Person jobs (G6b) wait for KYCKR. A KYCKR `@Job` list shows every run to
+anyone with the route's role, has no owner, no failure message and no
+"clear finished", and `@StartsJob` needs a role, not only a signed-in
+person. Wharf shows each person only their own copy and move jobs, with
+the file names in the title, so the list must be filtered by owner
+(KYCKR request 7). Admin work (mirrors, G6d) fits KYCKR jobs as they are.
+
 ## Slices
 
 | Slice | What | Status |
@@ -179,7 +209,10 @@ trash too.
 | G5a Changes | New folder, rename, trash, trash list, restore and empty trash, with shares kept in step | Done, with the notes under Changes |
 | G5b Copy and move | Copy and move between folders and drives (a job) | |
 | G5c Share settings | How items are shared: `GET` and `POST /sharing`, `/sharing/look` and `/sharing/many` | Done, with the notes under Sharing |
-| G6 Jobs | Mirrors and long work through `@Job` and `@Schedule`, and sharing or unsharing a whole network drive (`/share`), which must check the mirrors | |
+| G6a Drive sharing | Sharing and unsharing a whole network drive (`POST` and `DELETE /share`), with the mirror check | Done, with the notes under Drive sharing |
+| G6b Person jobs | The job list, cancel and clear (`/api/jobs`), with copy and move (G5b) as the first jobs | Needs KYCKR (owner jobs) |
+| G6c Buckets | Connected buckets and an S3 client in the Go standard library | |
+| G6d Mirrors | The mirror routes and the sync work as admin `@Job` and `@Schedule` workers | |
 | G7 Watch | Folder changes as streams that reconnect | |
 | G8 Zip | Zip and archive downloads, after KYCKR streams bodies | Needs KYCKR |
 | G9 S3 | The S3 server, after KYCKR has a second port or a prefix | Needs KYCKR |

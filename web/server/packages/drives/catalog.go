@@ -143,3 +143,7 @@ func (catalog Catalog) openCheck(path string) error {
 	}
 	return nil
 }
+
+func (catalog Catalog) SharedDrives() []settings.SharedDrive {
+	return catalog.settings.SharedDrives
+}
