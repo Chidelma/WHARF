@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"wharf/containers"
+	"wharf/preview"
 	"wharf/testkit"
 )
 
@@ -37,21 +38,19 @@ func TestAFileInsideAZipIsReadAsText(t *testing.T) {
 	testkit.NewCheck(t).True(view.SizeBytes == 0)
 }
 
-func TestAPlainFileGivesItsRealPath(t *testing.T) {
-	root := fileDrive(t)
-	real, err := containers.Files{}.Plain(spot(root, "", "Docs/note.txt"))
+func TestAPlainFileIsSent(t *testing.T) {
+	response, err := containers.Files{}.Answer(spot(fileDrive(t), "", "Docs/note.txt"), preview.WantedFile{})
 	testkit.NewCheck(t).NoError(err)
-	want, _ := filepath.EvalSymlinks(filepath.Join(root, "Docs", "note.txt"))
-	testkit.NewCheck(t).Equal(want, real)
+	testkit.NewCheck(t).True(response.StatusCode == 200)
 }
 
 func TestAFileInsideAZipCannotBeSentYet(t *testing.T) {
-	_, err := containers.Files{}.Plain(spot(fileDrive(t), "", "Photos/trip.zip/notes.txt"))
+	_, err := containers.Files{}.Answer(spot(fileDrive(t), "", "Photos/trip.zip/notes.txt"), preview.WantedFile{})
 	testkit.NewCheck(t).Equal("this file cannot be opened: files inside an archive cannot be downloaded from the Go back end yet", err.Error())
 }
 
 func TestAFolderIsNotAFile(t *testing.T) {
-	_, err := containers.Files{}.Plain(spot(fileDrive(t), "", "Docs"))
+	_, err := containers.Files{}.Answer(spot(fileDrive(t), "", "Docs"), preview.WantedFile{})
 	testkit.NewCheck(t).Equal("this is not a file", err.Error())
 }
 
@@ -71,7 +70,7 @@ func TestAZipInWharfsOwnFolderIsNotRead(t *testing.T) {
 }
 
 func TestALinkOutOfTheShareIsRefused(t *testing.T) {
-	_, err := containers.Files{}.Plain(spot(fileDrive(t), "Docs", "link.txt"))
+	_, err := containers.Files{}.Answer(spot(fileDrive(t), "Docs", "link.txt"), preview.WantedFile{})
 	testkit.NewCheck(t).Equal(outsideText(), err.Error())
 }
 

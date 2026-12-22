@@ -30,7 +30,7 @@ func TestTheSignerSendsTheSessionTokenAndSortsTheQuery(t *testing.T) {
 	testkit.NewCheck(t).Equal("token", request.Header.Get("X-Amz-Security-Token"))
 	testkit.NewCheck(t).True(strings.Contains(request.Header.Get("Authorization"), "x-amz-security-token"))
 	testkit.NewCheck(t).Equal("a=1%202&b=2", exampleSigner(AccessKey{}).canonicalQuery(request.URL))
-	testkit.NewCheck(t).Equal("/a%20b/", exampleSigner(AccessKey{}).canonicalPath(request.URL))
+	testkit.NewCheck(t).Equal("/a%20b/", exampleSigner(AccessKey{}).escapedPath(request.URL.Path))
 }
 
 func TestAnAccessKeyNeverPrintsItsSecret(t *testing.T) {

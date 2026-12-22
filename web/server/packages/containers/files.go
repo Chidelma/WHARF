@@ -1,6 +1,7 @@
 package containers
 
 import (
+	"net/http"
 	"os"
 	"path"
 
@@ -29,12 +30,12 @@ func (files Files) Text(spot Spot) (preview.TextView, error) {
 	return files.textOf(location)
 }
 
-func (files Files) Plain(spot Spot) (string, error) {
+func (files Files) Answer(spot Spot, wanted preview.WantedFile) (*http.Response, error) {
 	location, err := files.Locate(spot)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return files.plainOf(location)
+	return files.answerOf(location, wanted)
 }
 
 func (files Files) choose(root string, base string, full string, place ArchivePlace, inside bool) (Location, error) {
@@ -76,9 +77,9 @@ func (Files) textOf(location Location) (preview.TextView, error) {
 	return preview.TextReader{}.FromBytes(data, size), err
 }
 
-func (Files) plainOf(location Location) (string, error) {
+func (Files) answerOf(location Location, wanted preview.WantedFile) (*http.Response, error) {
 	if location.InArchive {
-		return "", problem.Messages{}.NotInArchivesYet()
+		return nil, problem.Messages{}.NotInArchivesYet()
 	}
-	return location.Real, nil
+	return preview.FileAnswer{}.Of(location.Real, wanted)
 }

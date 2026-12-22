@@ -81,11 +81,3 @@ func TestAFolderIsUnreadableAsText(t *testing.T) {
 	_, err := preview.TextReader{}.Read(t.TempDir())
 	testkit.NewCheck(t).True(unreadable(err))
 }
-
-func TestTheFileRootDropsTheFirstSlash(t *testing.T) {
-	testkit.NewCheck(t).Equal("Volumes/Photos/a.jpg", preview.FileRoot{}.Inside("/Volumes/Photos/a.jpg", nil))
-}
-
-func TestTheFileRootGivesNothingAfterAFailure(t *testing.T) {
-	testkit.NewCheck(t).Equal("", preview.FileRoot{}.Inside("/Volumes/Photos/a.jpg", errors.New("no")))
-}

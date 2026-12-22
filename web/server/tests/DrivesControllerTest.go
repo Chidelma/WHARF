@@ -1,5 +1,7 @@
 import (
 	"errors"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 
@@ -70,14 +72,19 @@ func (test *DrivesControllerTest) TestAPersonCannotReadADriveText() {
 	Assert.IsTrue(errors.As(err, &refused))
 }
 
-func (test *DrivesControllerTest) TestAFileOfAnUnknownDriveGivesNoPath() {
+func (test *DrivesControllerTest) TestAFileOfAnUnknownDriveIsNotShared() {
 	os.Setenv("WHARF_CONFIG", test.settingsFile())
-	found := (&DrivesController{}).GetFile(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", nil)
+	_, err := (&DrivesController{}).GetFile(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", test.fileRequest())
 	os.Unsetenv("WHARF_CONFIG")
-	Assert.Equals("", found)
+	var missing *problem.NotFound
+	Assert.IsTrue(errors.As(err, &missing))
 }
 
-func (test *DrivesControllerTest) TestAFileWithoutSettingsGivesNoPath() {
-	found := (&DrivesController{}).GetFile(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", nil)
-	Assert.Equals("", found)
+func (test *DrivesControllerTest) TestAFileWithoutSettingsFails() {
+	_, err := (&DrivesController{}).GetFile(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", test.fileRequest())
+	Assert.IsTrue(err != nil)
+}
+
+func (test *DrivesControllerTest) fileRequest() *http.Request {
+	return &http.Request{Method: "GET", Header: http.Header{}, URL: &url.URL{RawQuery: "path=a.txt"}}
 }

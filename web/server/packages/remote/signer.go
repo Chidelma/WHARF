@@ -44,11 +44,12 @@ func (Signer) dateLength() int {
 func (signer Signer) Sign(request *http.Request, payload []byte) {
 	moment := signer.now().UTC().Format(signer.timeLayout())
 	payloadHash := signer.hashOf(payload)
+	request.URL.RawQuery = signer.canonicalQuery(request.URL)
 	request.Header.Set("X-Amz-Date", moment)
 	request.Header.Set("X-Amz-Content-Sha256", payloadHash)
 	signer.setToken(request)
 	names, headerText := signer.canonicalHeaders(request)
-	canonical := strings.Join([]string{request.Method, signer.canonicalPath(request.URL), signer.canonicalQuery(request.URL), headerText, names, payloadHash}, "\n")
+	canonical := strings.Join([]string{request.Method, signer.escapedPath(request.URL.Path), request.URL.RawQuery, headerText, names, payloadHash}, "\n")
 	scope := strings.Join([]string{moment[:signer.dateLength()], signer.region, signer.service(), signer.ending()}, "/")
 	toSign := strings.Join([]string{signer.algorithm(), moment, scope, signer.hashOf([]byte(canonical))}, "\n")
 	signature := hex.EncodeToString(signer.mac(signer.signingKey(moment[:signer.dateLength()]), toSign))
@@ -110,8 +111,8 @@ func (Signer) sortedKeys(values map[string]string) []string {
 	return keys
 }
 
-func (signer Signer) canonicalPath(address *url.URL) string {
-	parts := strings.Split(address.Path, "/")
+func (signer Signer) escapedPath(path string) string {
+	parts := strings.Split(path, "/")
 	for index, part := range parts {
 		parts[index] = signer.escaped(part)
 	}

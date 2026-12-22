@@ -6,6 +6,7 @@ import (
 
 	"wharf/accounts"
 	"wharf/browse"
+	"wharf/buckets"
 	"wharf/containers"
 	"wharf/drives"
 	"wharf/problem"
@@ -19,6 +20,7 @@ type Places struct {
 	volumes volumes.VolumeList
 	folder  string
 	file    string
+	buckets buckets.BucketFiles
 }
 
 func (Places) minePrefix() string {
@@ -31,7 +33,8 @@ func (Places) sharedPrefix() string {
 
 func New(found settings.ServerSettings, list volumes.VolumeList) Places {
 	catalog := drives.NewCatalog(found, drives.NewMountCheck(list.MountPaths()))
-	return Places{catalog: catalog, volumes: list, folder: found.Folder, file: found.File}
+	board := buckets.NewBucketBoard(found, buckets.UsualAwsFiles(), buckets.Endpoint{}.Ports())
+	return Places{buckets: buckets.NewBucketFiles(board), catalog: catalog, volumes: list, folder: found.Folder, file: found.File}
 }
 
 func FromEnvironment() (Places, error) {
@@ -83,6 +86,13 @@ func (places Places) itemsOf(visitor Visitor, id string, path string) (browse.Fo
 func (places Places) adminItems(visitor Visitor, id string, path string) (browse.FolderView, error) {
 	if !visitor.IsAdmin() {
 		return browse.FolderView{}, problem.Messages{}.AdminOnly()
+	}
+	return places.bucketOrDrive(id, path)
+}
+
+func (places Places) bucketOrDrive(id string, path string) (browse.FolderView, error) {
+	if places.buckets.Owns(id) {
+		return places.buckets.Items(id, path)
 	}
 	return places.driveItems(id, path)
 }

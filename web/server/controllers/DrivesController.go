@@ -1,5 +1,5 @@
 import (
-	"errors"
+	"net/http"
 
 	"wharf/drives"
 	"wharf/places"
@@ -51,17 +51,17 @@ func (controller *DrivesController) GetText(
 }
 
 // @GetRoute("/{id}/file")
-// @FileAnswer("drives")
 func (controller *DrivesController) GetFile(
 	// @FromIdentity
 	identity Identity,
 	// @FromPath
 	id string,
-	// @FromQuery
-	path *string) string {
+	request *http.Request) (*http.Response, error) {
 	found, err := places.FromEnvironment()
-	real, fileErr := found.Spots().File(controller.visitorOf(identity), id, controller.pathOf(path))
-	return preview.FileRoot{}.Inside(real, errors.Join(err, fileErr))
+	if err != nil {
+		return nil, err
+	}
+	return found.Spots().File(controller.visitorOf(identity), id, request.URL.Query().Get("path"), preview.WantedFile{}.From(request))
 }
 
 func (controller *DrivesController) views(found []drives.DriveView) []DriveView {

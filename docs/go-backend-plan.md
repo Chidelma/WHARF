@@ -86,26 +86,24 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
 - `GET /api/drives/{id}/text` answers as the Rust server does, for drive
   files and for files inside a zip or tar: same JSON, status codes and
   messages (only a broken archive's library text differs).
-- `GET /api/drives/{id}/file` returns the checked real path to KYCKR, which
-  sends it from the file answer folder `/` (KYCKR develop 2c42977, ADR 0152).
-  Wharf's Go code makes every access decision first: the place, the Vaults
-  rule, links and share limits. The bytes, byte ranges (206 and 416) and
-  `HEAD` match the Rust server.
-- Limits until KYCKR and KWYCKR change (the fifth request, 2026-12-21):
-  - A Go `@FileAnswer` method may return only `string` (YC2015). It cannot
-    return an error or KYCKR's documented native answer, so every refusal is
-    an empty 404 (the Rust server answers 400, 403 or 404 with a message).
-  - Go cannot set headers on a file. Every file is
-    `application/octet-stream` with `inline` (the `download` flag is
-    ignored; the page's links use the `download` attribute). The Rust server
-    sends the real type, `attachment` for downloads, and its own sandbox.
-  - KWYCKR adds `X-Frame-Options: DENY` and `frame-ancestors 'none'`, which
-    block the page's PDF preview frame (the Rust server sends `SAMEORIGIN`).
-  - KYCKR refuses names with a colon, a name part that ends with a dot or a
-    space, and Windows device names such as `con.txt` (404). These are
-    normal file names on macOS and Linux.
-  - A file inside an archive cannot be downloaded (404): that needs streamed
-    answers (G8).
+- `GET /api/drives/{id}/file` answers with a native `*http.Response` that Go
+  streams (KYCKR develop eadb749, ADR 0159). `preview.FileAnswer` uses the
+  standard library's `http.ServeContent` for ranges (206, 416) and
+  `If-Modified-Since` (304). `preview.FileHeaders` sets the type, `inline` or
+  `attachment`, `SAMEORIGIN` and the sandbox. Refusals have the Rust status
+  and message. This replaces `@FileAnswer` and its limits: names with a colon
+  and names such as `con.txt` now work.
+- A file that ends too early breaks the download; it never looks complete.
+- Speed on this Mac, 300 MB over loopback: a drive file 0.6 s (Rust 0.4 s), a
+  bucket file 0.5 s (Rust 0.8 s).
+- Differences:
+  - KYCKR drops `Content-Length` from a streamed answer (above 8 MiB), so a
+    browser shows no download total (the ninth KYCKR request).
+  - A PDF gets the rule `frame-ancestors 'self'`. Without a rule of its own,
+    KWYCKR adds one that blocks the page's PDF preview.
+  - A refused range (416) has a short text body; the Rust one is empty.
+  - A file inside an archive cannot be downloaded yet (422 with a message;
+    G8).
 
 ## Changes
 
@@ -221,13 +219,19 @@ and the same `connected_buckets`. The differences:
 - An endpoint on another port gets 400 with the allowed ports; the Rust
   server tried it. `localhost` gets 400 ("Write 127.0.0.1"), because KYCKR
   refuses a host list that names it.
-- Add answers 200 with the bucket (Rust 201), remove answers 200 with `null`
-  (Rust 204), and "Check again" answers the host list instead of the
+- Add answers 200 with the bucket (Rust 201), and "Check again" answers the host list instead of the
   buckets. The page reads none of these bodies.
 - A person gets KYCKR's 403 on add, remove and "Check again", and a caller
   who is not signed in gets KYCKR's plain-text 401. Error handlers for
   `NotSignedIn` and `RoleMissing` work under `kyckr serve`, but `kyckr test`
   cannot compile them yet (KYCKR request 8).
+
+G6c2 adds `/items`, `/text` and `/file` for places that start with `bucket-`
+(admin only). `remote.ObjectStore` lists a folder (up to 50,000 items over all
+pages), reads a size and opens an object, whole or in part. Object bytes are
+never held in memory; the 30-second limit covers only the wait for the first
+answer. `BucketPrivacy` hides the top folder `Vaults` of a bucket that a
+mirror uses, in any letter case.
 
 ## Jobs
 
@@ -249,7 +253,7 @@ the file names in the title, so the list must be filtered by owner
 | G2c1 Archives | Zip, tar, tar.gz and tar.bz2 files as read-only folders, Go standard library only | Done |
 | G2c2 The computer | Signing in on the computer and the computer's own drives | Needs KYCKR |
 | G2d Admin key | The command line's `admin.key` (a `wharf_` bearer key) | Done |
-| G3 Downloads | Text previews, and files through `@FileAnswer` | Done, with the limits under Downloads |
+| G3 Downloads | Text previews and files | Done, with the limits under Downloads |
 | G4 Uploads | Uploads through `@FromBodyFile` | |
 | G5a Changes | New folder, rename, trash, trash list, restore and empty trash, with shares kept in step | Done, with the notes under Changes |
 | G5b Copy and move | Copy and move between folders and drives (a job) | |
@@ -257,7 +261,7 @@ the file names in the title, so the list must be filtered by owner
 | G6a Drive sharing | Sharing and unsharing a whole network drive (`POST` and `DELETE /share`), with the mirror check | Done, with the notes under Drive sharing |
 | G6b Person jobs | The job list, cancel and clear (`/api/jobs`), with copy and move (G5b) as the first jobs | Needs KYCKR (owner jobs) |
 | G6c1 Connected buckets | The bucket list, settings, add, remove and "Check again" (`/api/buckets`), account buckets from the AWS profiles every 60 seconds, and an S3 client in the Go standard library | Done, with the notes under Buckets |
-| G6c2 Bucket files | Browsing, opening and reading files inside a bucket | |
+| G6c2 Bucket files | Browsing, opening and reading files inside a bucket; every file answer is now streamed by Go | Done, with the notes under Downloads and Buckets |
 | G6d Mirrors | The mirror routes and the sync work as admin `@Job` and `@Schedule` workers | |
 | G7 Watch | Folder changes as streams that reconnect | |
 | G8 Zip | Zip and archive downloads, after KYCKR streams bodies | Needs KYCKR |

@@ -258,10 +258,14 @@ func (BucketBoard) sortKey(host HostEntry) string {
 }
 
 func (board BucketBoard) checkedNow(bucket settings.ConnectedBucket) error {
-	store := remote.NewStore(remote.Place{Endpoint: bucket.Endpoint, Region: bucket.Region, Bucket: bucket.Bucket}, board.aws.KeyOf(bucket.Profile))
+	store := board.storeOf(bucket)
 	found, err := store.BucketState()
 	err = board.createdWhenMissing(store, found, err)
 	return board.refused(board.forgiven(Endpoint{bucket.Endpoint}, err))
+}
+
+func (board BucketBoard) storeOf(bucket settings.ConnectedBucket) remote.Store {
+	return remote.NewStore(remote.Place{Endpoint: bucket.Endpoint, Region: bucket.Region, Bucket: bucket.Bucket}, board.aws.KeyOf(bucket.Profile))
 }
 
 func (BucketBoard) createdWhenMissing(store remote.Store, found bool, err error) error {

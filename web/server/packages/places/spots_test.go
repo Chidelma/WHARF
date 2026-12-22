@@ -2,12 +2,14 @@ package places_test
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"wharf/drives"
 	"wharf/places"
+	"wharf/preview"
 	"wharf/problem"
 	"wharf/testkit"
 )
@@ -40,14 +42,14 @@ func TestTheAdminCannotReadTheVaults(t *testing.T) {
 
 func TestAPersonCannotReadADriveFile(t *testing.T) {
 	found, key, _ := filesSetUp(t)
-	_, err := found.Spots().File(person("Bea"), key, "Photos.txt")
+	_, err := found.Spots().File(person("Bea"), key, "Photos.txt", preview.WantedFile{})
 	var refused *problem.Forbidden
 	testkit.NewCheck(t).True(errors.As(err, &refused))
 }
 
 func TestAnUnknownDriveFileIsNotShared(t *testing.T) {
 	found, _, _ := filesSetUp(t)
-	_, err := found.Spots().File(admin(), "0000000000000000", "a.txt")
+	_, err := found.Spots().File(admin(), "0000000000000000", "a.txt", preview.WantedFile{})
 	testkit.NewCheck(t).Equal("this drive is not shared", err.Error())
 }
 
@@ -59,11 +61,11 @@ func TestABadFilePathIsRefused(t *testing.T) {
 }
 
 func TestAPersonReadsTheirOwnFile(t *testing.T) {
-	found, key, root := filesSetUp(t)
-	real, err := found.Spots().File(person("ada"), "mine-"+key, "note.txt")
+	found, key, _ := filesSetUp(t)
+	response, err := found.Spots().File(person("ada"), "mine-"+key, "note.txt", preview.WantedFile{})
 	testkit.NewCheck(t).NoError(err)
-	want, _ := filepath.EvalSymlinks(filepath.Join(root, "Vaults", "ada", "note.txt"))
-	testkit.NewCheck(t).Equal(want, real)
+	data, _ := io.ReadAll(response.Body)
+	testkit.NewCheck(t).Equal("ada note", string(data))
 }
 
 func TestMyFilesFilesNeedAKnownDrive(t *testing.T) {
@@ -97,4 +99,28 @@ func TestABrokenShareBookStopsSharedFiles(t *testing.T) {
 	_, err := found.Spots().Text(person("Bea"), "shared-"+key, "Note")
 	var broken *problem.Unreadable
 	testkit.NewCheck(t).True(errors.As(err, &broken))
+}
+
+func TestOnlyTheAdminOpensABucket(t *testing.T) {
+	found, _, _ := filesSetUp(t)
+	refused := &problem.Forbidden{}
+	_, textErr := found.Spots().Text(person("ada"), "bucket-x", "a.txt")
+	_, fileErr := found.Spots().File(person("ada"), "bucket-x", "a.txt", preview.WantedFile{})
+	_, itemsErr := found.Items(person("ada"), "bucket-x", "")
+	testkit.NewCheck(t).True(errors.As(textErr, &refused) && errors.As(fileErr, &refused) && errors.As(itemsErr, &refused))
+}
+
+func TestAnUnknownBucketIsNotShared(t *testing.T) {
+	found, _, _ := filesSetUp(t)
+	missing := &problem.NotFound{}
+	_, textErr := found.Spots().Text(admin(), "bucket-x", "a.txt")
+	_, fileErr := found.Spots().File(admin(), "bucket-x", "a.txt", preview.WantedFile{})
+	_, itemsErr := found.Items(admin(), "bucket-x", "")
+	testkit.NewCheck(t).True(errors.As(textErr, &missing) && errors.As(fileErr, &missing) && errors.As(itemsErr, &missing))
+}
+
+func TestABadPathInABucketIsRefused(t *testing.T) {
+	found, _, _ := filesSetUp(t)
+	_, err := found.Spots().Text(admin(), "bucket-x", "../a")
+	testkit.NewCheck(t).Equal("this path is not allowed", err.Error())
 }

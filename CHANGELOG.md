@@ -39,6 +39,8 @@
   only Go's standard library, so 7z, tar.xz and tar.zst files and disk images
   do not open as folders there: their `opens` flag is false and they show as
   plain files.
+- The Go back end shows, previews and downloads the files in a bucket, and
+  streams every file with its real type, ranges and refusal messages (G6c2).
 - The Go back end connects, lists and disconnects buckets, lists the
   buckets of the AWS profiles every minute, and checks or creates a bucket
   with its own S3 client (G6c1). A bucket at an address the server does not

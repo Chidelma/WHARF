@@ -1,6 +1,7 @@
 package places
 
 import (
+	"net/http"
 	"strings"
 
 	"wharf/accounts"
@@ -16,6 +17,43 @@ type Spots struct {
 }
 
 func (spots Spots) Text(visitor Visitor, id string, path string) (preview.TextView, error) {
+	err := spots.bucketAllowed(visitor, id, path)
+	if err != nil {
+		return preview.TextView{}, err
+	}
+	return spots.textOf(visitor, id, path)
+}
+
+func (spots Spots) File(visitor Visitor, id string, path string, wanted preview.WantedFile) (*http.Response, error) {
+	err := spots.bucketAllowed(visitor, id, path)
+	if err != nil {
+		return nil, err
+	}
+	return spots.fileOf(visitor, id, path, wanted)
+}
+
+func (spots Spots) bucketAllowed(visitor Visitor, id string, path string) error {
+	if !spots.places.buckets.Owns(id) {
+		return nil
+	}
+	err := browse.RelativePath{}.Check(path)
+	if err != nil {
+		return err
+	}
+	return spots.onlyAdmin(visitor)
+}
+
+func (Spots) onlyAdmin(visitor Visitor) error {
+	if !visitor.IsAdmin() {
+		return problem.Messages{}.AdminOnly()
+	}
+	return nil
+}
+
+func (spots Spots) textOf(visitor Visitor, id string, path string) (preview.TextView, error) {
+	if spots.places.buckets.Owns(id) {
+		return spots.places.buckets.Text(id, path)
+	}
 	spot, err := spots.Find(visitor, id, path)
 	if err != nil {
 		return preview.TextView{}, err
@@ -23,12 +61,15 @@ func (spots Spots) Text(visitor Visitor, id string, path string) (preview.TextVi
 	return containers.Files{}.Text(spot)
 }
 
-func (spots Spots) File(visitor Visitor, id string, path string) (string, error) {
+func (spots Spots) fileOf(visitor Visitor, id string, path string, wanted preview.WantedFile) (*http.Response, error) {
+	if spots.places.buckets.Owns(id) {
+		return spots.places.buckets.File(id, path, wanted)
+	}
 	spot, err := spots.Find(visitor, id, path)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return containers.Files{}.Plain(spot)
+	return containers.Files{}.Answer(spot, wanted)
 }
 
 func (spots Spots) Find(visitor Visitor, id string, path string) (containers.Spot, error) {

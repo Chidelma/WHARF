@@ -126,19 +126,27 @@ func (store Store) createdOf(reply answer) error {
 }
 
 func (store Store) send(method string, path string, query url.Values, payload []byte, action string) (answer, error) {
-	request, err := http.NewRequest(method, strings.TrimRight(store.place.Endpoint, "/")+path, bytes.NewReader(payload))
+	request, err := http.NewRequest(method, store.address(path), bytes.NewReader(payload))
 	if err != nil {
-		return answer{}, store.logged(&RemoteError{Action: action, Unreachable: true, Detail: err.Error()})
+		return answer{}, store.unreachable(action, err)
 	}
 	request.URL.RawQuery = query.Encode()
 	store.signer.Sign(request, payload)
 	response, err := store.client.Do(request)
 	if err != nil {
-		return answer{}, store.logged(&RemoteError{Action: action, Unreachable: true, Detail: err.Error()})
+		return answer{}, store.unreachable(action, err)
 	}
 	defer response.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(response.Body, store.bodyLimit()))
 	return answer{status: response.StatusCode, kind: response.Header.Get("Content-Type"), body: body}, nil
+}
+
+func (store Store) address(path string) string {
+	return strings.TrimRight(store.place.Endpoint, "/") + store.signer.escapedPath(path)
+}
+
+func (store Store) unreachable(action string, err error) error {
+	return store.logged(&RemoteError{Action: action, Unreachable: true, Detail: err.Error()})
 }
 
 func (store Store) refusal(reply answer, action string) *RemoteError {
