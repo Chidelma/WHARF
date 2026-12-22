@@ -21,7 +21,7 @@ release_version() {
 }
 
 kwyckr_bin() {
-  echo "${KWYCKR_BIN:-$HOME/Developer/AnvilTargets/kwyckr-builds/4280953de59742a3e305e69e3de2b6f08e0c2281/macos-arm64/kwyckr}"
+  echo "${KWYCKR_BIN:-$HOME/Developer/AnvilTargets/kwyckr-builds/3d50a0165cc8a961826d76c524d83d7d2a62f5a1/macos-arm64/kwyckr}"
 }
 
 kyckr_bin() {

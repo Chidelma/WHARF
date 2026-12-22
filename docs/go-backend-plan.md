@@ -29,11 +29,9 @@ serve` (or `kwyckr start` in production) with `--backend` and the same
 - `scripts/gates-web.sh`: `kwyckr test --coverage` and the bundle.
 - `scripts/gates-go.sh`: gofmt, go vet, go test at 100% coverage in
   `web/server/packages`, and `kyckr test --coverage`.
-- Today each tool's coverage check lists both halves but sees only its own
-  tests, so each would fail on the other half. `scripts/own_coverage.py`
-  runs one tool and fails on a failed case or on any untested method in its
-  own half (`client/` for `kwyckr`, `server/` for `kyckr`). It goes away
-  when KYCKR and KWYCKR share one coverage record.
+- Each tool judges the coverage of its own half only (`client/` for
+  `kwyckr`, `server/` for `kyckr`), so the two scripts run alone and in any
+  order. Each one says when the other half has no current record.
 
 ## Who is calling
 
@@ -50,13 +48,9 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
   several may run at once, so Go reads `accounts.json` on each visit and
   takes a file lock (`accounts.lock`) to add a person. The Rust server keeps
   the accounts in memory instead.
-- Blocker for the switch (G10): through KWYCKR 4280953 and KYCKR f7fe8dc4,
-  a header value that is not valid UTF-8 never reaches the Go code. A VPN
-  name header with such a byte then looks like no header at all, and a
-  direct local call without the header is the admin. Behind Tailscale the
-  forwarding hop keeps such a caller from the admin rule, but the edge must
-  refuse or keep such headers before Go replaces the Rust server. Reported
-  to the KYCKR team on 2026-12-21.
+- A header value that is not valid UTF-8 is refused with 400 before it
+  reaches the Go code (checked on 2026-12-22 through KWYCKR and KYCKR), so a
+  bad VPN name header cannot look like no header.
 - A caller who is not signed in gets 401 with `{"message":"sign in first"}`,
   and a person on an admin route gets 403 with `{"message":"only an admin can
   do this"}`, as in Rust. `WharfErrorHandler` shapes KYCKR's `NotSignedIn`
