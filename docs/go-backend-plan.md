@@ -97,8 +97,8 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
 - Speed on this Mac, 300 MB over loopback: a drive file 0.6 s (Rust 0.4 s), a
   bucket file 0.5 s (Rust 0.8 s).
 - Differences:
-  - KYCKR drops `Content-Length` from a streamed answer (above 8 MiB), so a
-    browser shows no download total (the ninth KYCKR request).
+  - A zip is made while it is sent, so it has no `Content-Length`, as in
+    Rust. Files send their size since KYCKR 14e5179 (ADR 0159).
   - A PDF gets the rule `frame-ancestors 'self'`. Without a rule of its own,
     KWYCKR adds one that blocks the page's PDF preview.
   - A refused range (416) has a short text body; the Rust one is empty.
@@ -376,12 +376,10 @@ Differences from the Rust server:
 
 ## Jobs
 
-Person jobs (G6b) wait for KYCKR. A KYCKR `@Job` list shows every run to
-anyone with the route's role, has no owner, no failure message and no
-"clear finished", and `@StartsJob` needs a role, not only a signed-in
-person. Wharf shows each person only their own copy and move jobs, with
-the file names in the title, so the list must be filtered by owner
-(KYCKR request 7). The mirror copies need a KYCKR job too, because a schedule
+Person jobs (G6b) can start now: since KYCKR 14e5179 (ADR 0164) a job has an
+owner, a title and a failure text, a `@SignedIn` route lists and stops only
+the caller's own jobs, and `@ClearsJobs` clears finished ones. So each person
+can see only their own copy and move jobs. The mirror copies need a KYCKR job too, because a schedule
 run is cut after 300 seconds at most. But only a person's request can start a
 job today, so G6d2b waits for a schedule that starts a job (KYCKR request 10).
 
@@ -402,7 +400,7 @@ job today, so G6d2b waits for a schedule that starts a job (KYCKR request 10).
 | G5b Copy and move | Copy and move between folders and drives (a job) | |
 | G5c Share settings | How items are shared: `GET` and `POST /sharing`, `/sharing/look` and `/sharing/many` | Done, with the notes under Sharing |
 | G6a Drive sharing | Sharing and unsharing a whole network drive (`POST` and `DELETE /share`), with the mirror check | Done, with the notes under Drive sharing |
-| G6b Person jobs | The job list, cancel and clear (`/api/jobs`), with copy and move (G5b) as the first jobs | Needs KYCKR (owner jobs) |
+| G6b Person jobs | The job list, cancel and clear (`/api/jobs`), with copy and move (G5b) as the first jobs | Ready |
 | G6c1 Connected buckets | The bucket list, settings, add, remove and "Check again" (`/api/buckets`), account buckets from the AWS profiles every 60 seconds, and an S3 client in the Go standard library | Done, with the notes under Buckets |
 | G6c2 Bucket files | Browsing, opening and reading files inside a bucket; every file answer is now streamed by Go | Done, with the notes under Downloads and Buckets |
 | G6d1 Mirror list | The mirror list, its settings and the live list (`/api/mirrors`) | Done, with the notes under Mirrors |
