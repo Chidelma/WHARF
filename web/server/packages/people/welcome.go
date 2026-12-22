@@ -26,8 +26,16 @@ func FromRequest(request *http.Request) caller.Who {
 	if err != nil {
 		return caller.Who{Problem: err.Error()}
 	}
-	who := caller.NewFinder(found).Find(request)
-	return NewWelcome(found, volumes.SystemVolumes().MountPaths()).Of(who)
+	door := caller.OpenKeyDoor(found.Folder)
+	welcome := NewWelcome(found, volumes.SystemVolumes().MountPaths())
+	return welcome.at(door, caller.BearerKey{}.Read(request), caller.NewFinder(found), request)
+}
+
+func (welcome Welcome) at(door caller.KeyDoor, given string, finder caller.Finder, request *http.Request) caller.Who {
+	if given != "" {
+		return door.Of(given)
+	}
+	return welcome.Of(finder.Find(request))
 }
 
 func (Welcome) noVaults() error {

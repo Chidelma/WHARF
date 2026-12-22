@@ -61,6 +61,12 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
   body, not Wharf's `{"message":"sign in first"}`. KYCKR documents error
   shapes for `NotSignedIn` and `RoleMissing`, but `kyckr test` (f7fe8dc4)
   does not know those types yet. The handler comes back when it does.
+- G2d: a `Bearer wharf_...` key in `Authorization` is checked against
+  `admin.key` next to `server.json` before any address rule, as in the Rust
+  server: the right key is the admin from any address, a wrong one is nobody
+  even on the server itself, and other bearer values are ignored. The Rust
+  server makes the file at start; Go handlers have no start hook, so Go makes
+  it (mode 0600, one exclusive create) on the first visit when it is missing.
 
 ## Archives
 
@@ -111,7 +117,7 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
 | G2b2 Sharing | The shared list, shared folders and share marks from `shares.json` | Done |
 | G2c1 Archives | Zip, tar, tar.gz and tar.bz2 files as read-only folders, Go standard library only | Done |
 | G2c2 The computer | Signing in on the computer and the computer's own drives | Needs KYCKR |
-| G2d Admin key | The command line's `admin.key` (a `wharf_` bearer key) | |
+| G2d Admin key | The command line's `admin.key` (a `wharf_` bearer key) | Done |
 | G3 Downloads | Text previews, and files through `@FileAnswer` | Done, with the limits under Downloads |
 | G4 Uploads | Uploads through `@FromBodyFile` | |
 | G5 Changes | Write routes: new folder, rename, move, delete, share | |

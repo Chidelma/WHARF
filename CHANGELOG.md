@@ -39,6 +39,10 @@
   only Go's standard library, so 7z, tar.xz and tar.zst files and disk images
   do not open as folders there: their `opens` flag is false and they show as
   plain files.
+- The Go back end accepts the command line's admin key (`Authorization:
+  Bearer wharf_...`, checked against `admin.key` next to `server.json`) with
+  the same rules as the Rust server, and makes `admin.key` on the first visit
+  when it is missing.
 - Text previews and file downloads in the Go back end:
   `GET /api/drives/{id}/text` answers with the same JSON as the Rust server
   (the first 256 KiB, bad bytes shown as the replacement mark), also for a

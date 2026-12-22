@@ -90,3 +90,28 @@ func TestSettingsFromTheFileFindTheAdmin(t *testing.T) {
 	request.RemoteAddr = "127.0.0.1:5000"
 	testkit.NewCheck(t).True(people.FromRequest(request).Admin)
 }
+
+func keySettings(t *testing.T) string {
+	folder := t.TempDir()
+	path := filepath.Join(folder, "server.json")
+	os.WriteFile(path, []byte(`{"admin_from":["127.0.0.1"]}`), 0o600)
+	os.WriteFile(filepath.Join(folder, "admin.key"), []byte("wharf_right\n"), 0o600)
+	t.Setenv("WHARF_CONFIG", path)
+	return path
+}
+
+func TestTheAdminKeyOpensFromAnyAddress(t *testing.T) {
+	keySettings(t)
+	request := httptest.NewRequest(http.MethodGet, "/api/session", nil)
+	request.RemoteAddr = "192.168.1.7:5000"
+	request.Header.Set("Authorization", "Bearer wharf_right")
+	testkit.NewCheck(t).True(people.FromRequest(request).Admin)
+}
+
+func TestAWrongKeyIsRefusedOnTheServerItself(t *testing.T) {
+	keySettings(t)
+	request := httptest.NewRequest(http.MethodGet, "/api/session", nil)
+	request.RemoteAddr = "127.0.0.1:5000"
+	request.Header.Set("Authorization", "Bearer wharf_wrong")
+	testkit.NewCheck(t).True(!people.FromRequest(request).Known())
+}
