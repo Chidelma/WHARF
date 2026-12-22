@@ -13,6 +13,11 @@
   back. Before, a file that failed was missing on the new drive, and the next
   copy moved its backup to `.wharf-deleted/` in the bucket (kept for 30 days).
 
+### Go back end: people settings
+
+- The Go back end now answers the People settings: which drives are open for
+  people, the largest file, who is an admin, and removing a person.
+
 ### Go back end: search and recent files
 
 - The Go back end now answers search on a drive and the recent files, with the

@@ -324,3 +324,9 @@ func TestTheBoardOpensFromTheSettings(t *testing.T) {
 	testkit.NewCheck(t).NoError(err)
 	testkit.NewCheck(t).True(len(report.Apps) == 0)
 }
+
+func TestTheGroupOnADriveIsNamed(t *testing.T) {
+	book := apps.AppBook{Apps: []apps.App{{Name: "photos", Drive: "/a"}}}
+	testkit.NewCheck(t).Equal("photos", book.GroupOn("/a"))
+	testkit.NewCheck(t).Equal("", book.GroupOn("/b"))
+}

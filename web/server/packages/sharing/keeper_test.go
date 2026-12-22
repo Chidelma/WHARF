@@ -143,3 +143,13 @@ func TestAMoveKeepingTheNameKeepsTheLabel(t *testing.T) {
 	testkit.NewCheck(t).NoError(keeper.Moved(vault(drive, "Docs/Trip"), vault(drive, "Trip")))
 	testkit.NewCheck(t).Equal("1:Trip@ada/Trip 2:Docs@ada/Docs 3:Other@bea/Docs", shareText(t, folder))
 }
+
+func TestForgettingAPersonDropsTheirSharesAndTheirPlaceInOthers(t *testing.T) {
+	_, folder, _, _ := keeperSetUp(t, tripShares())
+	testkit.NewCheck(t).NoError(sharing.NewShareFile(folder).Change(func(changes sharing.ShareChanges) {
+		changes.ForgetPerson("bea")
+	}))
+	text := shareText(t, folder)
+	testkit.NewCheck(t).True(!strings.Contains(text, "bea"))
+	testkit.NewCheck(t).True(!strings.Contains(text, `"Trip"`) && !strings.Contains(text, `"Other"`))
+}

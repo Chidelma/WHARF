@@ -24,6 +24,24 @@ func (changes ShareChanges) Gone(place SharePlace) {
 	changes.gone(place)
 }
 
+func (changes ShareChanges) ForgetPerson(key string) {
+	changes.forgetPerson(key)
+}
+
+func (changes ShareChanges) forgetPerson(key string) {
+	changes.keep(func(share Share) bool {
+		return share.Place.Owner != key
+	})
+	changes.unshare(key)
+	changes.keep(Share.IsOpen)
+}
+
+func (changes ShareChanges) unshare(key string) {
+	for _, share := range changes.book.Shares {
+		delete(share.People, key)
+	}
+}
+
 func (changes ShareChanges) CloseDrive(drive string) {
 	changes.closeDrive(drive)
 }

@@ -217,3 +217,23 @@ func (Messages) OneVersion() error {
 func (Messages) BadSearchNumber() error {
 	return &BadRequest{Message: "a search number must be 0 or more"}
 }
+
+func (Messages) NoSuchAccount() error {
+	return &NotFound{Message: "there is no account with this name"}
+}
+
+func (Messages) UsedByApps(group string) error {
+	return &Conflict{Message: "the security group " + group + " keeps its files on this drive, so it cannot be opened for people. A drive is for people or for apps, not both"}
+}
+
+func (Messages) AccountsNotSaved(reason error) error {
+	return &Unreadable{Message: "the accounts cannot be saved: " + OsError{}.Text(reason)}
+}
+
+func (Messages) AccountsUnreadable(reason error) error {
+	return &Unreadable{Message: "the accounts cannot be read: " + OsError{}.Text(reason)}
+}
+
+func (Messages) VaultsFolderNotMade(reason error) error {
+	return &Unreadable{Message: "the accounts cannot be saved: the Vaults folder cannot be made: " + OsError{}.Text(reason)}
+}

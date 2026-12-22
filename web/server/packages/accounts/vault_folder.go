@@ -39,3 +39,7 @@ func (folders VaultFolder) make(path string) error {
 func (folders VaultFolder) OnDrive(drive string) string {
 	return filepath.Join(drive, folders.vaultsName())
 }
+
+func (folders VaultFolder) MakeOnDrive(drive string) error {
+	return os.MkdirAll(folders.OnDrive(drive), folders.mode())
+}

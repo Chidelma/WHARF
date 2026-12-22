@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
 	"os"
 	"slices"
@@ -49,6 +50,46 @@ func (file SettingsFile) StopSharing(path string) error {
 	return file.change(func(document map[string]json.RawMessage) error {
 		return file.removeDrive(document, path)
 	})
+}
+
+func (file SettingsFile) OpenForPeople(path string) error {
+	return file.change(func(document map[string]json.RawMessage) error {
+		placed := file.placeDrive(document, SharedDrive{Path: path, Access: SharedDrive{}.readWrite()})
+		opened := file.changePeople(document, func(_ map[string]json.RawMessage, paths []string) []string {
+			return append(file.without(paths, func(kept string) bool { return kept == path }), path)
+		})
+		return errors.Join(placed, opened)
+	})
+}
+
+func (file SettingsFile) CloseForPeople(closed func(string) bool) error {
+	return file.change(func(document map[string]json.RawMessage) error {
+		return file.changePeople(document, func(_ map[string]json.RawMessage, paths []string) []string {
+			return file.without(paths, closed)
+		})
+	})
+}
+
+func (file SettingsFile) SetLimits(limits PeopleLimits) error {
+	return file.change(func(document map[string]json.RawMessage) error {
+		return file.changePeople(document, func(people map[string]json.RawMessage, paths []string) []string {
+			people[file.limitsKey()] = file.encoded(limits)
+			return paths
+		})
+	})
+}
+
+func (SettingsFile) without(paths []string, gone func(string) bool) []string {
+	return slices.DeleteFunc(paths, gone)
+}
+
+func (file SettingsFile) changePeople(document map[string]json.RawMessage, edit func(map[string]json.RawMessage, []string) []string) error {
+	people := map[string]json.RawMessage{}
+	paths := []string{}
+	err := file.decoded(document[file.peopleKey()], &people)
+	err = file.decodedAfter(err, people[file.peopleDrivesKey()], &paths)
+	file.keepPeople(document, people, edit(people, paths))
+	return err
 }
 
 func (file SettingsFile) SaveBuckets(buckets []ConnectedBucket) error {
@@ -110,18 +151,14 @@ func (SettingsFile) placed(drives []SharedDrive, index int, drive SharedDrive) [
 
 func (file SettingsFile) removeDrive(document map[string]json.RawMessage, path string) error {
 	drives := []SharedDrive{}
-	people := map[string]json.RawMessage{}
-	paths := []string{}
 	err := file.decoded(document[file.drivesKey()], &drives)
-	err = file.decodedAfter(err, document[file.peopleKey()], &people)
-	err = file.decodedAfter(err, people[file.peopleDrivesKey()], &paths)
 	document[file.drivesKey()] = file.encoded(slices.DeleteFunc(drives, func(kept SharedDrive) bool {
 		return kept.Path == path
 	}))
-	file.keepPeople(document, people, slices.DeleteFunc(paths, func(kept string) bool {
-		return kept == path
-	}))
-	return err
+	closed := file.changePeople(document, func(_ map[string]json.RawMessage, paths []string) []string {
+		return file.without(paths, func(kept string) bool { return kept == path })
+	})
+	return errors.Join(err, closed)
 }
 
 func (file SettingsFile) keepPeople(document map[string]json.RawMessage, people map[string]json.RawMessage, paths []string) {

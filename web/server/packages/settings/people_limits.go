@@ -1,7 +1,7 @@
 package settings
 
 type PeopleLimits struct {
-	FileBytes *uint64 `json:"file_bytes"`
+	FileBytes *uint64 `json:"file_bytes,omitempty"`
 }
 
 func (limits PeopleLimits) Allows(bytes uint64) bool {

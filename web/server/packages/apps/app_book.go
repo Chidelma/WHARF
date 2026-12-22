@@ -42,3 +42,13 @@ func (book AppBook) complete() AppBook {
 	}
 	return book
 }
+
+func (book AppBook) GroupOn(drive string) string {
+	index := slices.IndexFunc(book.Apps, func(app App) bool {
+		return app.Drive == drive
+	})
+	if index < 0 {
+		return ""
+	}
+	return book.Apps[index].Name
+}

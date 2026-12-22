@@ -32,6 +32,30 @@ func (store AccountStore) Book() (AccountBook, error) {
 	return book, store.file.Read(&book)
 }
 
+func (store AccountStore) Change(change func(AccountBook) AccountBook) error {
+	lock, err := store.takeLock()
+	if err != nil {
+		return problem.Messages{}.AccountsNotSaved(err)
+	}
+	defer lock.Close()
+	return store.changeLocked(change)
+}
+
+func (store AccountStore) changeLocked(change func(AccountBook) AccountBook) error {
+	book, err := store.Book()
+	if err != nil {
+		return problem.Messages{}.AccountsNotSaved(err)
+	}
+	return store.written(change(book))
+}
+
+func (store AccountStore) written(book AccountBook) error {
+	if err := store.file.Write(book); err != nil {
+		return problem.Messages{}.AccountsNotSaved(err)
+	}
+	return nil
+}
+
 func (store AccountStore) Visit(name string, drives []string) (Account, error) {
 	trimmed, err := AccountName{}.CheckNetwork(name)
 	if err != nil {

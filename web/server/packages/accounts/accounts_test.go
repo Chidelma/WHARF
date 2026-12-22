@@ -181,3 +181,36 @@ func TestAMissingPrivateFileReadsAsNothing(t *testing.T) {
 func TestTheVaultsFolderIsOnTheDrive(t *testing.T) {
 	testkit.NewCheck(t).Equal(filepath.Join("/drive", "Vaults"), accounts.VaultFolder{}.OnDrive("/drive"))
 }
+
+func storeWith(t *testing.T, text string) (accounts.AccountStore, string) {
+	folder := t.TempDir()
+	testkit.NewCheck(t).NoError(os.WriteFile(filepath.Join(folder, "accounts.json"), []byte(text), 0o600))
+	return accounts.NewAccountStore(folder), folder
+}
+
+func TestAChangeMarksAndRemovesAccountsByAnyLetterCase(t *testing.T) {
+	store, _ := storeWith(t, `{"accounts":[{"name":"Ada"},{"name":"Bea"}]}`)
+	testkit.NewCheck(t).NoError(store.Change(func(book accounts.AccountBook) accounts.AccountBook {
+		return book.Marked("ada", true).Without("BEA")
+	}))
+	book, err := store.Book()
+	testkit.NewCheck(t).True(err == nil && len(book.Accounts) == 1 && book.Accounts[0].Admin)
+}
+
+func TestAChangeThatCannotBeReadOrSavedIsReported(t *testing.T) {
+	keep := func(book accounts.AccountBook) accounts.AccountBook { return book }
+	broken, _ := storeWith(t, `{`)
+	testkit.NewCheck(t).True(strings.HasPrefix(broken.Change(keep).Error(), "the accounts cannot be saved"))
+	locked, folder := storeWith(t, `{}`)
+	testkit.NewCheck(t).NoError(os.Mkdir(filepath.Join(folder, "accounts.new"), 0o700))
+	testkit.NewCheck(t).True(strings.HasPrefix(locked.Change(keep).Error(), "the accounts cannot be saved"))
+	gone := accounts.NewAccountStore(filepath.Join(folder, "accounts.json", "below"))
+	testkit.NewCheck(t).True(strings.HasPrefix(gone.Change(keep).Error(), "the accounts cannot be saved"))
+}
+
+func TestTheVaultsFolderOfADriveIsMade(t *testing.T) {
+	drive := t.TempDir()
+	testkit.NewCheck(t).NoError(accounts.VaultFolder{}.MakeOnDrive(drive))
+	info, err := os.Stat(filepath.Join(drive, "Vaults"))
+	testkit.NewCheck(t).True(err == nil && info.IsDir())
+}

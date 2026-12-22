@@ -389,6 +389,19 @@ the same events and lists, except:
 - While one folder read takes over 15 seconds, Go sends no heartbeat. The
   Rust server does.
 
+## People settings
+
+G11 ports the five `/api/settings` routes of the People settings with the Rust
+server's rules (admins only). The Go server saves the same three files
+(`server.json`, `accounts.json`, `shares.json`) in the same form.
+
+- Removing a person also removes what they shared and their place in what
+  others shared with them. Their vault folder stays on the drive.
+- A drive that keeps files of a security group cannot be opened for people.
+- A request body that does not fit gets KYCKR's own 400 answer (the Rust
+  server answers 422 with plain text). The Go server also refuses an unknown
+  field in the limits call, which the Rust server ignores.
+
 ## Jobs
 
 Person jobs (G6b) wait for KYCKR. A probe on KYCKR 14e5179 (ADR 0164) showed
@@ -435,7 +448,7 @@ G6d2b waits for a schedule that starts a job (KYCKR request 10).
 | G9a App keys | Security groups and their keys (`/api/settings/apps`) | Done, with the notes under App keys |
 | G9b S3 reading | The S3 server on a second KYCKR listener: signature check, list, `HEAD` and `GET`, and the refused address in the settings report | |
 | G9c S3 writing | `PUT`, copy, delete, delete many and multipart uploads | |
-| G11 People settings | The settings page for people (`/api/settings`, drives open for people, limits, admins and removing a person) | |
+| G11 People settings | The settings page for people (`/api/settings`, drives open for people, limits, admins and removing a person) | Done, with the notes under People settings |
 | G12 Network folders | Network folders on the settings page (`/api/settings/network`) | |
 | G13 Search and recent | Search on a drive (`/search`) and the recent files (`/api/recent`) | Done, with the notes under Search and recent |
 | G10 Switch | Production moves from the Rust server to KYCKR. The image then builds `kyckr` too, and the Dockerfile's KWYCKR pin (still 1915353 for the Rust-served page) moves to the gates' pin | Needs the owner's yes |

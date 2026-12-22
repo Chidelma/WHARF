@@ -125,3 +125,28 @@ func TestSavingBucketsKeepsOtherSettings(t *testing.T) {
 	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).SaveBuckets(nil))
 	testkit.NewCheck(t).Equal(`{"listen":"127.0.0.1:1"}`, textOf(documentOf(t, file)))
 }
+
+func TestOpeningADriveForPeopleSharesItForWriting(t *testing.T) {
+	file := settingsWith(t, `{"people":{"drives":["/b","/a"]}}`)
+	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).OpenForPeople("/b"))
+	document := documentOf(t, file)
+	testkit.NewCheck(t).Equal(`[{"access":"read-write","path":"/b"}]`, textOf(document["shared_drives"]))
+	testkit.NewCheck(t).Equal(`{"drives":["/a","/b"]}`, textOf(document["people"]))
+}
+
+func TestClosingADriveForPeopleKeepsItShared(t *testing.T) {
+	file := settingsWith(t, `{"shared_drives":[{"path":"/a","access":"read-write"}],"people":{"drives":["/a","/b"]}}`)
+	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).CloseForPeople(func(path string) bool { return path == "/a" }))
+	document := documentOf(t, file)
+	testkit.NewCheck(t).Equal(`[{"access":"read-write","path":"/a"}]`, textOf(document["shared_drives"]))
+	testkit.NewCheck(t).Equal(`{"drives":["/b"]}`, textOf(document["people"]))
+}
+
+func TestTheLargestFileIsSetAndCleared(t *testing.T) {
+	file := settingsWith(t, `{"people":{"drives":["/a"]}}`)
+	size := uint64(9)
+	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).SetLimits(settings.PeopleLimits{FileBytes: &size}))
+	testkit.NewCheck(t).Equal(`{"drives":["/a"],"limits":{"file_bytes":9}}`, textOf(documentOf(t, file)["people"]))
+	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).SetLimits(settings.PeopleLimits{}))
+	testkit.NewCheck(t).Equal(`{"drives":["/a"],"limits":{}}`, textOf(documentOf(t, file)["people"]))
+}
