@@ -43,3 +43,10 @@ func TestAppMessagesNameTheirSubject(t *testing.T) {
 	check.Equal(`"x" is not an address or a network, such as 192.168.1.20 or 192.168.1.0/24`, messages.BadAddress("x").Error())
 	check.Equal("the folder Apps/photos on this drive already has files. Rename or move that folder first, or choose another name", messages.AppFolderInUse("photos").Error())
 }
+
+func TestABadSettingKeepsItsReason(t *testing.T) {
+	err := problem.Messages{}.BadSetting(errors.New("why"))
+	var bad *problem.BadRequest
+	testkit.NewCheck(t).True(errors.As(err, &bad))
+	testkit.NewCheck(t).Equal("why", err.Error())
+}

@@ -396,6 +396,22 @@ server's rules (admins only). The Go server saves the same three files
   server answers 422 with plain text). The Go server also refuses an unknown
   field in the limits call, which the Rust server ignores.
 
+## Network setting
+
+- `GET`, `POST` and `DELETE /api/settings/network`, for admins only. They read,
+  save and remove `people_from` in the settings file.
+- The answer also shows the headers of the last visit that could name a person,
+  so an admin can see which header the VPN adds. Headers that look like a
+  secret, are long or are not plain text are hidden.
+- Go runs in several processes, so the last visit is kept in `last_visit.json`
+  beside the settings file, readable by the server's user only. The Rust server
+  keeps it in memory. The file is written when the visit changes, or once a
+  minute.
+- Headers that KYCKR and KWYCKR add themselves (`yckr-`, `x-yckr-`,
+  `x-forwarded-port`, `x-forwarded-prefix`) are not listed.
+- A refused header or address gets the same 400 answer as the Rust server, with
+  slightly different words.
+
 ## Jobs
 
 Person jobs (G6b) wait for KYCKR. A probe on KYCKR 14e5179 (ADR 0164) showed
@@ -443,7 +459,7 @@ G6d2b waits for a schedule that starts a job (KYCKR request 10).
 | G9b S3 reading | The S3 server on a second KYCKR listener: signature check, list, `HEAD` and `GET`, and the refused address in the settings report | |
 | G9c S3 writing | `PUT`, copy, delete, delete many and multipart uploads | |
 | G11 People settings | The settings page for people (`/api/settings`, drives open for people, limits, admins and removing a person) | Done, with the notes under People settings |
-| G12 Network folders | Network folders on the settings page (`/api/settings/network`) | |
+| G12 Network setting | The VPN header that names people (`/api/settings/network`), used by the `network` commands | Done, with the notes under Network setting |
 | G13 Search and recent | Search on a drive (`/search`) and the recent files (`/api/recent`) | Done, with the notes under Search and recent |
 | G10 Switch | Production moves from the Rust server to KYCKR. The image then builds `kyckr` too, and the Dockerfile's KWYCKR pin (still 1915353 for the Rust-served page) moves to the gates' pin | Needs the owner's yes |
 

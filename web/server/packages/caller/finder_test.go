@@ -97,3 +97,10 @@ func TestAnUnreadablePeerIsNobody(t *testing.T) {
 func TestANamedAdminIsCalledByName(t *testing.T) {
 	testkit.NewCheck(t).Equal("Ada", caller.Who{Name: "Ada", Admin: true}.User())
 }
+
+func TestTheProxyAddressIsTheLastHop(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	request.Header.Set("X-Forwarded-For", "203.0.113.5, 100.64.0.2")
+	address := caller.NewFinder(settings.ServerSettings{}).ProxyAddress(request)
+	testkit.NewCheck(t).Equal("100.64.0.2", address.String())
+}

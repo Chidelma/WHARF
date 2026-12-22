@@ -37,6 +37,10 @@ func (finder Finder) Find(request *http.Request) Who {
 	return finder.whoOf(admin, name)
 }
 
+func (finder Finder) ProxyAddress(request *http.Request) netip.Addr {
+	return finder.lastHop(finder.hops(request), finder.clientAddress(request))
+}
+
 func (Finder) whoOf(admin bool, name string) Who {
 	if admin {
 		return Who{Admin: true}

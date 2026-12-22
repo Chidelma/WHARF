@@ -3,11 +3,13 @@ package people
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"wharf/accounts"
 	"wharf/caller"
 	"wharf/drives"
 	"wharf/settings"
+	"wharf/visits"
 	"wharf/volumes"
 )
 
@@ -28,7 +30,16 @@ func FromRequest(request *http.Request) caller.Who {
 	}
 	door := caller.OpenKeyDoor(found.Folder)
 	welcome := NewWelcome(found, volumes.SystemVolumes().MountPaths())
-	return welcome.at(door, caller.BearerKey{}.Read(request), caller.NewFinder(found), request)
+	given := caller.BearerKey{}.Read(request)
+	finder := caller.NewFinder(found)
+	welcome.note(given, visits.NewVisitBook(found.Folder), finder, request)
+	return welcome.at(door, given, finder, request)
+}
+
+func (Welcome) note(given string, book visits.VisitBook, finder caller.Finder, request *http.Request) {
+	if given == "" {
+		book.Note(finder.ProxyAddress(request), request.Header, time.Now().Unix())
+	}
 }
 
 func (welcome Welcome) at(door caller.KeyDoor, given string, finder caller.Finder, request *http.Request) caller.Who {

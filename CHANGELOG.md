@@ -13,6 +13,11 @@
   back. Before, a file that failed was missing on the new drive, and the next
   copy moved its backup to `.wharf-deleted/` in the bucket (kept for 30 days).
 
+### Go back end: the network setting
+
+- The Go back end now serves `/api/settings/network`: the VPN header that names
+  people, and the headers of the last visit, for the `network` commands.
+
 ### Go back end: people settings
 
 - The Go back end now answers the People settings: which drives are open for

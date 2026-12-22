@@ -50,6 +50,10 @@ func (addressRange AddressRange) String() string {
 	return addressRange.prefix.String()
 }
 
+func (addressRange AddressRange) MarshalJSON() ([]byte, error) {
+	return json.Marshal(addressRange.String())
+}
+
 func (addressRange *AddressRange) UnmarshalJSON(data []byte) error {
 	var text string
 	if err := json.Unmarshal(data, &text); err != nil {

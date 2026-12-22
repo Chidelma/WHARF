@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"wharf/network"
 	"wharf/problem"
 	"wharf/settings"
 	"wharf/testkit"
@@ -149,4 +150,21 @@ func TestTheLargestFileIsSetAndCleared(t *testing.T) {
 	testkit.NewCheck(t).Equal(`{"drives":["/a"],"limits":{"file_bytes":9}}`, textOf(documentOf(t, file)["people"]))
 	testkit.NewCheck(t).NoError(settings.NewSettingsFile(file).SetLimits(settings.PeopleLimits{}))
 	testkit.NewCheck(t).Equal(`{"drives":["/a"],"limits":{}}`, textOf(documentOf(t, file)["people"]))
+}
+
+func TestTheNetworkSourceIsSavedAndRemoved(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "server.json")
+	check := testkit.NewCheck(t)
+	check.NoError(os.WriteFile(path, []byte(`{"s3_listen":"a"}`), 0o600))
+	file := settings.NewSettingsFile(path)
+	addresses, err := network.ParseAddressList([]string{"127.0.0.1"})
+	check.NoError(err)
+	check.NoError(file.SavePeopleFrom(settings.PeopleSource{Header: "X-User", Proxies: addresses}))
+	found, err := settings.Load(path)
+	check.NoError(err)
+	check.Equal("X-User", found.PeopleFrom.Header)
+	check.NoError(file.RemovePeopleFrom())
+	found, err = settings.Load(path)
+	check.NoError(err)
+	check.True(found.PeopleFrom == nil && found.S3Listen == "a")
 }

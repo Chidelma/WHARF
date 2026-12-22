@@ -134,6 +134,10 @@ func (Messages) TooManyShares() error {
 	return &Unopened{Message: "Share at most 10000 items at once"}
 }
 
+func (Messages) BadSetting(reason error) error {
+	return &BadRequest{Message: reason.Error()}
+}
+
 func (Messages) SettingsNotSaved(reason error) error {
 	return &BadRequest{Message: "the settings file cannot be saved: " + OsError{}.Text(reason)}
 }

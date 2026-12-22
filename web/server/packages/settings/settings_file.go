@@ -28,6 +28,10 @@ func (SettingsFile) bucketsKey() string {
 	return "connected_buckets"
 }
 
+func (SettingsFile) peopleFromKey() string {
+	return "people_from"
+}
+
 func (SettingsFile) peopleKey() string {
 	return "people"
 }
@@ -96,6 +100,20 @@ func (file SettingsFile) SaveBuckets(buckets []ConnectedBucket) error {
 	return file.change(func(document map[string]json.RawMessage) error {
 		document[file.bucketsKey()] = file.encoded(buckets)
 		file.dropEmpty(document, file.bucketsKey(), len(buckets))
+		return nil
+	})
+}
+
+func (file SettingsFile) SavePeopleFrom(source PeopleSource) error {
+	return file.change(func(document map[string]json.RawMessage) error {
+		document[file.peopleFromKey()] = file.encoded(source)
+		return nil
+	})
+}
+
+func (file SettingsFile) RemovePeopleFrom() error {
+	return file.change(func(document map[string]json.RawMessage) error {
+		delete(document, file.peopleFromKey())
 		return nil
 	})
 }

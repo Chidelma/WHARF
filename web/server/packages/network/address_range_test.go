@@ -70,3 +70,14 @@ func TestANonTextEntryStopsTheRead(t *testing.T) {
 func TestAnEmptyListHoldsNothing(t *testing.T) {
 	testkit.NewCheck(t).True(!network.AddressList{}.Contains(netip.MustParseAddr("127.0.0.1")))
 }
+
+func TestAListOfAddressesIsParsedAndWrittenAsRanges(t *testing.T) {
+	check := testkit.NewCheck(t)
+	list, err := network.ParseAddressList([]string{"127.0.0.1", "100.64.0.0/10"})
+	check.NoError(err)
+	text, err := json.Marshal(list)
+	check.NoError(err)
+	check.Equal(`["127.0.0.1/32","100.64.0.0/10"]`, string(text))
+	_, err = network.ParseAddressList([]string{"nowhere"})
+	check.True(err != nil)
+}

@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"net/netip"
@@ -48,7 +49,7 @@ func (PeopleSource) neverAPerson() []string {
 }
 
 func (source PeopleSource) Check() error {
-	return errors.Join(source.checkName(), source.checkPerson(), source.checkProxies())
+	return cmp.Or(source.checkName(), source.checkPerson(), source.checkProxies())
 }
 
 func (source PeopleSource) checkName() error {
