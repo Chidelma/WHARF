@@ -13,6 +13,13 @@
   back. Before, a file that failed was missing on the new drive, and the next
   copy moved its backup to `.wharf-deleted/` in the bucket (kept for 30 days).
 
+### Go back end: S3 reading
+
+- The Go back end now answers S3 reads on a second port: list, `HEAD` and
+  download, with app keys. Error answers still show as 500 until KYCKR allows
+  answers that are not JSON.
+- The security group settings now show the last address that was refused.
+
 ### Go back end: the network setting
 
 - The Go back end now serves `/api/settings/network`: the VPN header that names

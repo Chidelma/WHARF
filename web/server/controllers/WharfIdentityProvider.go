@@ -3,6 +3,7 @@ import (
 
 	"wharf/caller"
 	"wharf/people"
+	"wharf/s3"
 )
 
 // @IdentityProvider
@@ -10,7 +11,14 @@ type WharfIdentityProvider struct {
 }
 
 func (provider *WharfIdentityProvider) Identify(request *http.Request) *Identity {
-	return provider.identityOf(people.FromRequest(request))
+	return provider.identityOf(provider.whoOf(request))
+}
+
+func (provider *WharfIdentityProvider) whoOf(request *http.Request) caller.Who {
+	if (s3.SignedMark{}).Present(request) {
+		return caller.Who{}
+	}
+	return people.FromRequest(request)
 }
 
 func (provider *WharfIdentityProvider) identityOf(who caller.Who) *Identity {

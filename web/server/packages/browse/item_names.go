@@ -21,6 +21,21 @@ func (ItemNames) hiddenMark() string {
 	return "."
 }
 
+func (ItemNames) systemNames() []string {
+	return []string{
+		".fseventsd", ".Spotlight-V100", ".Trashes", ".TemporaryItems", ".DocumentRevisions-V100",
+		".DS_Store", "$RECYCLE.BIN", "System Volume Information",
+	}
+}
+
+func (names ItemNames) HiddenFromApps(name string) bool {
+	return names.either(names.IsWharfs(name), slices.Contains(names.systemNames(), name))
+}
+
+func (ItemNames) either(wharfs bool, system bool) bool {
+	return wharfs || system
+}
+
 func (names ItemNames) IsWharfs(name string) bool {
 	return slices.Contains(names.ownNames(), name) || names.endsWithAny(name, names.ownEndings())
 }

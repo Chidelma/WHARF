@@ -36,6 +36,29 @@ func (AppBook) takenWhen(found bool) error {
 	return nil
 }
 
+func (book AppBook) Pass(accessKey string) (Pass, bool) {
+	passes := book.passes()
+	index := slices.IndexFunc(passes, func(pass Pass) bool {
+		return pass.AccessKey == accessKey
+	})
+	return book.passAt(passes, index)
+}
+
+func (book AppBook) passes() []Pass {
+	passes := []Pass{}
+	for _, app := range book.Apps {
+		passes = append(passes, app.Passes()...)
+	}
+	return passes
+}
+
+func (AppBook) passAt(passes []Pass, index int) (Pass, bool) {
+	if index < 0 {
+		return Pass{}, false
+	}
+	return passes[index], true
+}
+
 func (book AppBook) complete() AppBook {
 	for index := range book.Apps {
 		book.Apps[index].Allow = append([]string{}, book.Apps[index].Allow...)

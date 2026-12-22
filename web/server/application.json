@@ -5,6 +5,13 @@
     "proxies": ["127.0.0.1", "::1"],
     "environment": ["WHARF_*", "AWS_SHARED_CREDENTIALS_FILE", "AWS_CONFIG_FILE"]
   },
+  "listeners": {
+    "s3": {
+      "port": 9000,
+      "controllers": ["S3RootController", "S3BucketController"],
+      "hosts": ["localhost"]
+    }
+  },
   "handlers": {
     "deadlineseconds": 300,
     "bodyfile": {

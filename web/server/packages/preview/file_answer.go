@@ -11,6 +11,10 @@ import (
 type FileAnswer struct{}
 
 func (answers FileAnswer) Of(real string, wanted WantedFile) (*http.Response, error) {
+	return answers.Serve(real, FileHeaders{}.Of(real, wanted.Download), answers.requestOf(wanted))
+}
+
+func (answers FileAnswer) Serve(real string, header http.Header, request *http.Request) (*http.Response, error) {
 	info, err := os.Stat(real)
 	if err != nil {
 		return nil, answers.unreadable(err)
@@ -19,8 +23,8 @@ func (answers FileAnswer) Of(real string, wanted WantedFile) (*http.Response, er
 	if err != nil {
 		return nil, answers.unreadable(err)
 	}
-	relay := newAnswerRelay(FileHeaders{}.Of(real, wanted.Download))
-	go answers.serve(relay, file, info, answers.requestOf(wanted))
+	relay := newAnswerRelay(header)
+	go answers.serve(relay, file, info, request)
 	return <-relay.ready, nil
 }
 

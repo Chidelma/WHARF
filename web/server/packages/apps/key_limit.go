@@ -20,6 +20,10 @@ func (KeyLimit) separator() string {
 	return "/"
 }
 
+func (limit KeyLimit) AllowsKey(key string) bool {
+	return strings.HasPrefix(key, limit.Prefix)
+}
+
 func (limit KeyLimit) Check() error {
 	return limit.problemOf(limit.isPlain())
 }

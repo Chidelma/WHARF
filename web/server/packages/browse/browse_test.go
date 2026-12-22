@@ -194,3 +194,11 @@ func TestAnEntryIsViewedByItsDetails(t *testing.T) {
 	items := browse.FolderReader{}.ViewOfEntry("here", info)
 	testkit.NewCheck(t).True(len(items) == 1 && items[0].Kind == "folder")
 }
+
+func TestSystemAndWharfNamesAreHiddenFromApps(t *testing.T) {
+	names := browse.ItemNames{}
+	for _, name := range []string{".DS_Store", "$RECYCLE.BIN", ".wharf", "a.wharf-part"} {
+		testkit.NewCheck(t).True(names.HiddenFromApps(name))
+	}
+	testkit.NewCheck(t).True(!names.HiddenFromApps(".env"))
+}

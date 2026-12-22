@@ -355,8 +355,9 @@ either one can read what the other wrote.
 
 Differences from the Rust server:
 
-- The report has no `refused` address yet. The S3 server notes it, so it
-  comes with G9b.
+- The last refused address of a group is kept in `app_refusals.json` next to
+  `server.json`. The Rust server keeps it in memory, so it forgets it on a
+  restart.
 - A request body with a missing or an unknown field gets 400 with the KYCKR
   message, not 422.
 - KYCKR turns a negative number for an unsigned field into 0, so Go reads the
@@ -367,6 +368,34 @@ Differences from the Rust server:
   same port.
 - The Rust server refuses to start when a drive is open for people and also
   holds a security group. Go does not check this at the start.
+
+## S3 reading
+
+G9b serves the S3 reads on a second KYCKR listener (`listeners.s3` in
+`server/application.json`): list the bucket, list objects (both kinds), bucket
+place, `HEAD` and `GET` of a file, and the signature in a header or in a link.
+`wharf/s3` holds it. The routes are `@Public`, and the code checks the
+signature. The identity provider does not treat an S3 request as a person.
+
+A live run against the Rust server (`aws`, `rclone` and plain links, on a
+network drive) sent 72 requests to each.
+
+- **Error answers do not work yet (KYCKR request 16).** KYCKR refuses an error
+  answer that is not JSON when its status is one that the app's error handler
+  declares. So 400, 403 and 404 reach an S3 client as 500. Listing and
+  downloading work. 13 of the 72 requests differ for this reason only.
+- With that rule switched off in a throwaway copy, 70 of 72 were identical,
+  errors included.
+- The other 2: Go honors `If-Match` and `If-None-Match` on a read (412 and
+  304), as Amazon S3 does. The Rust server ignores them.
+- The listener gives no client address (KYCKR request 15). A group's allowed
+  addresses can be checked only behind a proxy in `server.proxies`. A request
+  with no address is refused.
+- The listener's `port` must be the port of `s3_listen` in `server.json`, and
+  its `hosts` must hold every name that S3 clients use. Both are set for local
+  use now (`9000`, `localhost`); G10 sets the production values.
+- KYCKR refuses a key with `%2F`, `//` or a `.` or `..` part before Wharf sees
+  it, with a JSON answer. `OPTIONS` is answered by KYCKR, and `PATCH` gets 405.
 
 ## Search and recent
 
@@ -456,12 +485,12 @@ G6d2b waits for a schedule that starts a job (KYCKR request 10).
 | G7 Watch | Live folder changes (`GET /watch`) | Done, with the notes under Folder changes |
 | G8 Zip | Zip downloads of folders, chosen items and archive folders, and files inside a zip or tar | Done, with the notes under Downloads |
 | G9a App keys | Security groups and their keys (`/api/settings/apps`) | Done, with the notes under App keys |
-| G9b S3 reading | The S3 server on a second KYCKR listener: signature check, list, `HEAD` and `GET`, and the refused address in the settings report | |
+| G9b S3 reading | The S3 server on a second KYCKR listener: signature check, list, `HEAD` and `GET`, and the refused address in the settings report | Done, with the notes under S3 reading; error answers wait for KYCKR (request 16) |
 | G9c S3 writing | `PUT`, copy, delete, delete many and multipart uploads | |
 | G11 People settings | The settings page for people (`/api/settings`, drives open for people, limits, admins and removing a person) | Done, with the notes under People settings |
 | G12 Network setting | The VPN header that names people (`/api/settings/network`), used by the `network` commands | Done, with the notes under Network setting |
 | G13 Search and recent | Search on a drive (`/search`) and the recent files (`/api/recent`) | Done, with the notes under Search and recent |
-| G10 Switch | Production moves from the Rust server to KYCKR. The image then builds `kyckr` too, and the Dockerfile's KWYCKR pin (still 1915353 for the Rust-served page) moves to the gates' pin | Needs the owner's yes |
+| G10 Switch | Waits for KYCKR requests 15 and 16. Production moves from the Rust server to KYCKR. The image then builds `kyckr` too, and the Dockerfile's KWYCKR pin (still 1915353 for the Rust-served page) moves to the gates' pin | Needs the owner's yes |
 
 The KYCKR features that G8, G9 and parts of G6 and G7 need are listed in the
 request sent to the KYCKR team on 2026-12-21.

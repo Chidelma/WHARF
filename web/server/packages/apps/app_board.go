@@ -112,7 +112,11 @@ func (board AppBoard) Remove(name string) (AppReport, error) {
 	err := board.store.Change(func(book *AppBook) error {
 		return board.drop(book, name)
 	})
-	return board.reportAfter(err)
+	if err != nil {
+		return AppReport{}, err
+	}
+	NewRefusalBook(board.found.Folder).Forget(name)
+	return board.Report()
 }
 
 func (board AppBoard) appDrive(id string) (string, error) {

@@ -15,10 +15,11 @@ type AppViews struct {
 	found     settings.ServerSettings
 	connected []settings.SharedDrive
 	catalog   drives.Catalog
+	refusals  RefusalBook
 }
 
 func NewAppViews(found settings.ServerSettings, catalog drives.Catalog) AppViews {
-	return AppViews{found: found, connected: catalog.Connected(), catalog: catalog}
+	return AppViews{found: found, connected: catalog.Connected(), catalog: catalog, refusals: NewRefusalBook(found.Folder)}
 }
 
 func (AppViews) usualListen() netip.AddrPort {
@@ -87,8 +88,25 @@ func (views AppViews) viewOf(app App) AppView {
 		Name: app.Name, Drive: drives.DriveKey{}.Of(app.Drive), DriveName: filepath.Base(app.Drive),
 		Connected: len(connected) > 0, Writable: slices.ContainsFunc(connected, settings.SharedDrive.Writable),
 		AccessKey: app.AccessKey, Allow: app.Allow, FileBytes: app.FileBytes, SpaceBytes: app.SpaceBytes,
-		Keys: views.keysOf(app.Keys),
+		Refused: views.refusalOf(app),
+		Keys:    views.keysOf(app.Keys),
 	}
+}
+
+func (views AppViews) refusalOf(app App) *Refusal {
+	last := views.refusals.Last(app.Name)
+	if last == nil {
+		return nil
+	}
+	return views.stillRefused(app, last)
+}
+
+func (AppViews) stillRefused(app App, last *Refusal) *Refusal {
+	address, _ := netip.ParseAddr(last.Address)
+	if app.Admits(address) {
+		return nil
+	}
+	return last
 }
 
 func (views AppViews) connectedAt(path string) []settings.SharedDrive {
