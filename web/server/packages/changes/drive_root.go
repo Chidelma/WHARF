@@ -39,7 +39,7 @@ func (root DriveRoot) Folder(path string) (string, error) {
 
 func (root DriveRoot) Item(path string) (ItemPath, error) {
 	parent, name := root.split(path)
-	err := browse.RelativePath{}.Check(path)
+	err := root.checked(path)
 	if err != nil {
 		return ItemPath{}, err
 	}
@@ -87,6 +87,13 @@ func (DriveRoot) present(full string) error {
 		return problem.Messages{}.FromOs(err)
 	}
 	return nil
+}
+
+func (DriveRoot) checked(path string) error {
+	if path == "" {
+		return problem.Messages{}.BadPath()
+	}
+	return browse.RelativePath{}.Check(path)
 }
 
 func (DriveRoot) split(path string) (string, string) {

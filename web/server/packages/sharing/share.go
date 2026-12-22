@@ -50,3 +50,7 @@ func (share Share) Parent() string {
 func (share Share) LastName() string {
 	return path.Base("/" + share.Place.Path)
 }
+
+func (share Share) IsOpen() bool {
+	return share.Everyone != nil || len(share.People) > 0
+}

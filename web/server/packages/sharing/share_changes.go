@@ -1,6 +1,12 @@
 package sharing
 
-import "wharf/changes"
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"maps"
+
+	"wharf/changes"
+)
 
 type ShareChanges struct {
 	book *ShareBook
@@ -20,6 +26,51 @@ func (changes ShareChanges) Gone(place SharePlace) {
 
 func (changes ShareChanges) CloseDrive(drive string) {
 	changes.closeDrive(drive)
+}
+
+func (changes ShareChanges) SetAll(chosen []SharePlace, everyone *string, people map[string]string) {
+	changes.setAll(chosen, everyone, people)
+}
+
+func (changes ShareChanges) setAll(chosen []SharePlace, everyone *string, people map[string]string) {
+	for _, place := range chosen {
+		changes.set(place, everyone, people)
+	}
+}
+
+func (changes ShareChanges) set(place SharePlace, everyone *string, people map[string]string) {
+	share := changes.shareFor(place)
+	share.Everyone = everyone
+	share.People = changes.withoutOwner(people, place.Owner)
+	changes.keep(func(other Share) bool {
+		return other.Place != place
+	})
+	changes.book.Shares = append(changes.book.Shares, share)
+	changes.keep(Share.IsOpen)
+}
+
+func (changes ShareChanges) shareFor(place SharePlace) Share {
+	known, found := changes.book.At(place)
+	if found {
+		return Share{Id: known.Id, Label: known.Label, Place: place}
+	}
+	return Share{Id: changes.freshId(), Label: changes.freeLabel(place), Place: place}
+}
+
+func (ShareChanges) withoutOwner(people map[string]string, owner string) map[string]string {
+	kept := maps.Clone(people)
+	delete(kept, owner)
+	return kept
+}
+
+func (ShareChanges) idBytes() int {
+	return 16
+}
+
+func (changes ShareChanges) freshId() string {
+	random := make([]byte, changes.idBytes())
+	rand.Read(random)
+	return hex.EncodeToString(random)
 }
 
 func (changes ShareChanges) makeWay(from *SharePlace, to SharePlace) {

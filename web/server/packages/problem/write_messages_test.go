@@ -44,3 +44,15 @@ func TestOsErrorsBecomeMessages(t *testing.T) {
 	testkit.NewCheck(t).Equal("this folder does not exist", missing.Error())
 	testkit.NewCheck(t).Equal("the folder cannot be read: Permission denied (os error 13)", denied.Error())
 }
+
+func TestAStrangerIsABadRequest(t *testing.T) {
+	var bad *problem.BadRequest
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.NoSuchPerson(), &bad))
+}
+
+func TestBadLevelsAndTooManySharesCannotBeOpened(t *testing.T) {
+	var level *problem.Unopened
+	var many *problem.Unopened
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.BadLevel(), &level))
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.TooManyShares(), &many))
+}

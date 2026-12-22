@@ -59,6 +59,15 @@ func (changes FileChanges) Trash(root string, paths []string, leave func(string)
 	return changes.putAway(root, bin, items, now, leave)
 }
 
+func (changes FileChanges) Present(root string, paths []string) error {
+	drive, err := OpenDriveRoot(root)
+	if err != nil {
+		return err
+	}
+	_, err = changes.itemsOf(drive, paths)
+	return err
+}
+
 func (FileChanges) TrashList(root string) ([]TrashRecord, error) {
 	drive, err := OpenDriveRoot(root)
 	if err != nil {

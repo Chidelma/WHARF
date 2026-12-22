@@ -117,3 +117,15 @@ func (messages Messages) FromOs(err error) error {
 	}
 	return messages.Unreadable(OsError{}.Text(err))
 }
+
+func (Messages) NoSuchPerson() error {
+	return &BadRequest{Message: "There is no account with this name"}
+}
+
+func (Messages) BadLevel() error {
+	return &Unopened{Message: "this share level is not allowed"}
+}
+
+func (Messages) TooManyShares() error {
+	return &Unopened{Message: "Share at most 10000 items at once"}
+}

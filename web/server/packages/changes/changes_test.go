@@ -77,7 +77,7 @@ func TestTheDriveRootRefusesBadItems(t *testing.T) {
 	_, missing := root.Item("Docs/none.txt")
 	_, folder := root.Item("b.txt/c")
 	testkit.NewCheck(t).Equal("this path is not allowed", bad.Error())
-	testkit.NewCheck(t).Equal("this name is not allowed", name.Error())
+	testkit.NewCheck(t).Equal("this path is not allowed", name.Error())
 	testkit.NewCheck(t).Equal("this folder does not exist", missing.Error())
 	testkit.NewCheck(t).Equal("this is not a folder", folder.Error())
 }
@@ -341,4 +341,20 @@ func TestALockUnderAFileCannotBeMade(t *testing.T) {
 
 func TestALockThatIsAFolderCannotBeOpened(t *testing.T) {
 	testkit.NewCheck(t).True(changes.NewFileLock(t.TempDir()).Hold(nil) != nil)
+}
+
+func TestPresentItemsPassAndMissingOnesStop(t *testing.T) {
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, "a.txt"), []byte("a"), 0o644)
+	testkit.NewCheck(t).NoError(changes.FileChanges{}.Present(root, []string{"a.txt"}))
+	var missing *problem.NotFound
+	testkit.NewCheck(t).True(errors.As(changes.FileChanges{}.Present(root, []string{"a.txt", "b.txt"}), &missing))
+	testkit.NewCheck(t).True(changes.FileChanges{}.Present(filepath.Join(root, "gone"), []string{"a.txt"}) != nil)
+}
+
+func TestTheDriveItselfIsNotAnItem(t *testing.T) {
+	var bad *problem.BadRequest
+	_, err := changes.FileChanges{}.Rename(t.TempDir(), "", "x")
+	testkit.NewCheck(t).True(errors.As(err, &bad))
+	testkit.NewCheck(t).Equal("this path is not allowed", bad.Message)
 }

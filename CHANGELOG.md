@@ -39,6 +39,9 @@
   only Go's standard library, so 7z, tar.xz and tar.zst files and disk images
   do not open as folders there: their `opens` flag is false and they show as
   plain files.
+- The Go back end shows and changes how items are shared, one item or many
+  at once, as the Rust server does (G5c). An empty item path now answers
+  "this path is not allowed", as in Rust.
 - The Go back end makes folders, renames, moves items to the trash, lists,
   restores and empties the trash, and keeps shares in step, as the Rust
   server does (G5a). Copy, move and share writes come in G5b and G5c.

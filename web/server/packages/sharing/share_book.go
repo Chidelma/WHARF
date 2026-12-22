@@ -2,6 +2,7 @@ package sharing
 
 import (
 	"path/filepath"
+	"slices"
 
 	"wharf/accounts"
 )
@@ -47,4 +48,22 @@ func (ShareBook) ifInside(share Share, place SharePlace) []Share {
 		return []Share{}
 	}
 	return []Share{share}
+}
+
+func (book ShareBook) At(place SharePlace) (Share, bool) {
+	index := slices.IndexFunc(book.Shares, book.isAt(place))
+	return book.found(index)
+}
+
+func (ShareBook) isAt(place SharePlace) func(Share) bool {
+	return func(share Share) bool {
+		return share.Place == place
+	}
+}
+
+func (book ShareBook) found(index int) (Share, bool) {
+	if index < 0 {
+		return Share{}, false
+	}
+	return book.Shares[index], true
 }

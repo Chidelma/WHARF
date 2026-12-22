@@ -134,6 +134,35 @@ except:
 - `NotSaved` errors are now the 500 `Unreadable` type, so the error handler
   stays under KYCKR's duplicate-code limit.
 
+## Sharing
+
+G5c ports the four routes that read and change how a person's items are
+shared, with the Rust rules: only items in My files can be shared (other
+places answer "only an admin can do this"), every item must exist, every
+chosen person must have an account, at most 10000 items at once, names are
+stored as account keys without the owner, a new share gets a free label on
+its drive, a changed share keeps its id and label and moves to the end of
+`shares.json`, and a share with nobody left is removed. The answer lists the
+full names, and says "mixed" when the chosen items are shared differently. A
+live run of 23 steps against the Rust server on an NFS share gave the same
+answers and the same `shares.json`, except:
+
+- A share level other than `view` or `edit` answers 422 with the JSON
+  message "this share level is not allowed". The Rust server answers 422
+  with a plain-text parse error.
+- Unknown fields in the request body are ignored. The Rust server refuses
+  them.
+- The single-item routes (`GET` and `POST /sharing`) run the many-item
+  routes with one path, which the Rust server answers the same way. This
+  keeps the controller under KYCKR's duplicate-code limit.
+
+Sharing a whole network drive (`POST` and `DELETE /share`) moves to G6,
+because stopping must check that no mirror uses the drive.
+
+The slice also fixed a G5a difference: an empty item path (the drive
+itself) now answers "this path is not allowed", as in Rust, for rename and
+trash too.
+
 ## Slices
 
 | Slice | What | Status |
@@ -149,8 +178,8 @@ except:
 | G4 Uploads | Uploads through `@FromBodyFile` | |
 | G5a Changes | New folder, rename, trash, trash list, restore and empty trash, with shares kept in step | Done, with the notes under Changes |
 | G5b Copy and move | Copy and move between folders and drives (a job) | |
-| G5c Share writes | Share, stop sharing and the sharing settings | |
-| G6 Jobs | Mirrors and long work through `@Job` and `@Schedule` | |
+| G5c Share settings | How items are shared: `GET` and `POST /sharing`, `/sharing/look` and `/sharing/many` | Done, with the notes under Sharing |
+| G6 Jobs | Mirrors and long work through `@Job` and `@Schedule`, and sharing or unsharing a whole network drive (`/share`), which must check the mirrors | |
 | G7 Watch | Folder changes as streams that reconnect | |
 | G8 Zip | Zip and archive downloads, after KYCKR streams bodies | Needs KYCKR |
 | G9 S3 | The S3 server, after KYCKR has a second port or a prefix | Needs KYCKR |
