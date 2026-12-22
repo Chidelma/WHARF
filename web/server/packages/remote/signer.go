@@ -42,8 +42,11 @@ func (Signer) dateLength() int {
 }
 
 func (signer Signer) Sign(request *http.Request, payload []byte) {
+	signer.SignHash(request, signer.hashOf(payload))
+}
+
+func (signer Signer) SignHash(request *http.Request, payloadHash string) {
 	moment := signer.now().UTC().Format(signer.timeLayout())
-	payloadHash := signer.hashOf(payload)
 	request.URL.RawQuery = signer.canonicalQuery(request.URL)
 	request.Header.Set("X-Amz-Date", moment)
 	request.Header.Set("X-Amz-Content-Sha256", payloadHash)

@@ -251,7 +251,21 @@ seconds after the page closes.
 A live run against the Rust server gave the same answers, `pairs.json` and
 marks, except:
 
-- Nothing is copied yet: a mirror stays at "starting" until G6d2. Do not
+- `web/server/packages/passes/` copies one drive to one bucket: it reads the
+  drive, lists the bucket, compares both with the sync record, uploads, and
+  moves deleted files to `.wharf-deleted/<day>/` for 30 days. It keeps the
+  Rust record file, so it can take over a mirror that the Rust server made.
+- `MirrorTurn` in `web/server/packages/mirrors/` does one pass for one mirror:
+  it takes the wishes, finds a drive that moved, checks the bucket's mark,
+  copies, and writes the status. Two turns of one mirror never run together,
+  and a turn stops within about a second when its mirror is removed.
+- Three differences from Rust, all on the safe side. A folder that cannot be
+  read keeps its copies in the bucket. The drive's mark is checked again
+  before every delete. When only the bucket's tag changed, the content is
+  compared before anything is sent again.
+- A drive that lost its mark is shown as missing. The "use this drive" wish
+  comes with G6d3.
+- Nothing starts a turn yet: a mirror stays at "starting" until G6d2b. Do not
   switch production to Go before that.
 - Add answers 200 (Rust 201). The page reads only the body.
 - A request body with a missing or wrong field answers 400 with KYCKR's text;
@@ -266,7 +280,9 @@ anyone with the route's role, has no owner, no failure message and no
 "clear finished", and `@StartsJob` needs a role, not only a signed-in
 person. Wharf shows each person only their own copy and move jobs, with
 the file names in the title, so the list must be filtered by owner
-(KYCKR request 7). Admin work (mirrors, G6d) fits KYCKR jobs as they are.
+(KYCKR request 7). The mirror copies need a KYCKR job too, because a schedule
+run is cut after 300 seconds at most. But only a person's request can start a
+job today, so G6d2b waits for a schedule that starts a job (KYCKR request 10).
 
 ## Slices
 
@@ -289,7 +305,8 @@ the file names in the title, so the list must be filtered by owner
 | G6c1 Connected buckets | The bucket list, settings, add, remove and "Check again" (`/api/buckets`), account buckets from the AWS profiles every 60 seconds, and an S3 client in the Go standard library | Done, with the notes under Buckets |
 | G6c2 Bucket files | Browsing, opening and reading files inside a bucket; every file answer is now streamed by Go | Done, with the notes under Downloads and Buckets |
 | G6d1 Mirror list | The mirror list, its settings and the live list (`/api/mirrors`) | Done, with the notes under Mirrors |
-| G6d2 Mirror sync | The copy work: the plan, the uploads, the delete guard and the finder for a moved drive, as a `@Schedule` worker | |
+| G6d2a Mirror copy work | The plan, the uploads, the delete guard, the finder for a moved drive and one turn for one mirror | Done, with the notes under Mirrors |
+| G6d2b Mirror runner | What starts the turns without a person: after a start, every 5 minutes, on a wish, and when a drive comes back | Needs KYCKR (a schedule that starts a job) |
 | G6d3 Restore | `POST /api/mirrors/{id}/restore` | |
 | G7 Watch | Folder changes as streams that reconnect | |
 | G8 Zip | Zip and archive downloads, after KYCKR streams bodies | Needs KYCKR |

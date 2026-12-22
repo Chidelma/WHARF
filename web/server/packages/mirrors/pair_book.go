@@ -66,6 +66,25 @@ func (book PairBook) ChangePair(id string, work func(*Pair) error) error {
 	})
 }
 
+func (book PairBook) WhileSame(pair Pair, work func() error) error {
+	return changes.LocalLock{}.For(book.path()).Hold(func() error {
+		_, same, err := book.current(pair)
+		if err != nil || !same {
+			return err
+		}
+		return work()
+	})
+}
+
+func (book PairBook) current(pair Pair) (Pair, bool, error) {
+	pairs, err := book.Pairs()
+	index := book.indexOf(pairs, pair.Id)
+	if err != nil || index < 0 {
+		return Pair{}, false, err
+	}
+	return pairs[index], pairs[index].SameMirror(pair), nil
+}
+
 func (PairBook) indexOf(pairs []Pair, id string) int {
 	return slices.IndexFunc(pairs, func(pair Pair) bool {
 		return pair.Id == id

@@ -1,9 +1,11 @@
 package mirrors
 
 import (
+	"slices"
 	"strings"
 
 	"wharf/drives"
+	"wharf/passes"
 	"wharf/settings"
 )
 
@@ -40,6 +42,15 @@ func (pair Pair) RemoteText() string {
 
 func (pair Pair) SameBucket(other Pair) bool {
 	return drives.MirrorPair{Endpoint: pair.Endpoint, Bucket: pair.Bucket}.SameBucket(other.Endpoint, other.Bucket)
+}
+
+func (pair Pair) SameMirror(other Pair) bool {
+	return pair.DriveId == other.DriveId && pair.Endpoint == other.Endpoint && pair.Bucket == other.Bucket
+}
+
+func (pair Pair) Rules() passes.IgnoreRules {
+	names := []string{DriveMarker{}.FileName(), ".wharf-restore", ".wharf-trash", ".wharf"}
+	return passes.UsualRules().With(slices.Concat(names, pair.ExtraIgnored), []string{".wharf-upload"})
 }
 
 func (pair Pair) Connected() settings.ConnectedBucket {

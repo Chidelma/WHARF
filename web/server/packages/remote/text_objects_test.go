@@ -16,14 +16,15 @@ type fakeTexts struct {
 
 func (storage *fakeTexts) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	answers := map[string]func(){
-		"GET /photos":        func() { writer.Write([]byte("<ListBucketResult><Contents><Key>/</Key></Contents></ListBucketResult>")) },
-		"GET /empty":         func() { writer.Write([]byte("<ListBucketResult/>")) },
-		"GET /photos/a":      func() { writer.Write([]byte("hello")) },
-		"GET /photos/none":   func() { writer.WriteHeader(404); writer.Write([]byte("<Error><Code>NoSuchKey</Code></Error>")) },
-		"GET /gone/a":        func() { writer.WriteHeader(404); writer.Write([]byte("<Error><Code>NoSuchBucket</Code></Error>")) },
-		"GET /photos/locked": func() { writer.WriteHeader(403) },
-		"GET /photos/short":  func() { writer.Header().Set("Content-Length", "9"); writer.Write([]byte("he")) },
-		"PUT /photos/locked": func() { writer.WriteHeader(403) },
+		"GET /photos":          func() { writer.Write([]byte("<ListBucketResult><Contents><Key>/</Key></Contents></ListBucketResult>")) },
+		"GET /empty":           func() { writer.Write([]byte("<ListBucketResult/>")) },
+		"GET /photos/a":        func() { writer.Write([]byte("hello")) },
+		"GET /photos/none":     func() { writer.WriteHeader(404); writer.Write([]byte("<Error><Code>NoSuchKey</Code></Error>")) },
+		"GET /gone/a":          func() { writer.WriteHeader(404); writer.Write([]byte("<Error><Code>NoSuchBucket</Code></Error>")) },
+		"GET /photos/locked":   func() { writer.WriteHeader(403) },
+		"GET /photos/short":    func() { writer.Header().Set("Content-Length", "9"); writer.Write([]byte("he")) },
+		"DELETE /photos/short": func() { writer.Header().Set("Content-Length", "9"); writer.Write([]byte("he")) },
+		"PUT /photos/locked":   func() { writer.WriteHeader(403) },
 		"PUT /photos/a b": func() {
 			data, _ := io.ReadAll(request.Body)
 			storage.stored = string(data)

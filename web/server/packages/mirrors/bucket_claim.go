@@ -34,6 +34,14 @@ func (claim BucketClaim) Take() error {
 	return claim.refused(claim.store.Texts().Write(claim.key(), claim.driveId+"\n"))
 }
 
+func (claim BucketClaim) Check() error {
+	owner, _, err := claim.store.Texts().Read(claim.key())
+	if err != nil {
+		return claim.refused(err)
+	}
+	return claim.owned(owner)
+}
+
 func (claim BucketClaim) free(owner string, claimed bool) error {
 	if claimed {
 		return claim.owned(owner)

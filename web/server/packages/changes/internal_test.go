@@ -73,7 +73,16 @@ func TestACopyThatCannotBeReadOrWrittenFails(t *testing.T) {
 func TestALockOnAClosedFileFails(t *testing.T) {
 	file, _ := os.Create(filepath.Join(t.TempDir(), ".lock"))
 	file.Close()
-	testkit.NewCheck(t).True(FileLock{}.whileLocked(file, nil) != nil)
+	testkit.NewCheck(t).True(FileLock{}.whileLocked(file, 0, nil) != nil)
+}
+
+func TestABusyLockIsSkipped(t *testing.T) {
+	lock := NewFileLock(filepath.Join(t.TempDir(), "a.lock"))
+	runs := 0
+	count := func() error { runs++; return nil }
+	testkit.NewCheck(t).NoError(lock.HoldIfFree(count))
+	testkit.NewCheck(t).NoError(lock.Hold(func() error { return lock.HoldIfFree(count) }))
+	testkit.NewCheck(t).True(runs == 1)
 }
 
 func TestAWriteErrorClosesTheFile(t *testing.T) {

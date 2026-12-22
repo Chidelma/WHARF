@@ -58,6 +58,12 @@ func (objects ObjectStore) page(prefix string, next string) (objectPage, error) 
 	return objects.asked(query)
 }
 
+func (objects ObjectStore) fullPage(next string) (objectPage, error) {
+	query := url.Values{"list-type": {"2"}}
+	objects.store.addToken(query, next)
+	return objects.asked(query)
+}
+
 func (objects ObjectStore) Empty() (bool, error) {
 	page, err := objects.asked(url.Values{"list-type": {"2"}, "max-keys": {"1"}})
 	return len(page.Objects) == 0, err

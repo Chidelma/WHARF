@@ -1,6 +1,11 @@
 package mirrors
 
-import "slices"
+import (
+	"slices"
+	"time"
+
+	"wharf/passes"
+)
 
 type MirrorStatus struct {
 	State             string        `json:"state"`
@@ -27,6 +32,36 @@ func (MirrorStatus) Restoring() string {
 
 func (MirrorStatus) Paused() string {
 	return "paused"
+}
+
+func (MirrorStatus) Idle() string {
+	return "idle"
+}
+
+func (MirrorStatus) DriveMissing() string {
+	return "drive_missing"
+}
+
+func (MirrorStatus) NeedsApproval() string {
+	return "needs_approval"
+}
+
+func (MirrorStatus) Failed() string {
+	return "failed"
+}
+
+func (status MirrorStatus) In(state string, detail string) MirrorStatus {
+	status.State = state
+	status.Detail = detail
+	return status
+}
+
+func (status MirrorStatus) Finished(report passes.PassReport, now time.Time) MirrorStatus {
+	seconds := now.Unix()
+	return MirrorStatus{
+		State: status.Idle(), LastSyncedSeconds: &seconds, Problems: report.Failed, Clashes: report.Clashes,
+		Summary: MirrorSummary{Uploaded: report.Uploaded, Deleted: report.Trashed, Matched: report.Matched, Failed: uint64(len(report.Failed))},
+	}
 }
 
 func (status MirrorStatus) Shown(paused bool) MirrorStatus {

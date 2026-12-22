@@ -52,6 +52,11 @@
   "allow deletes" and "use this drive" for the sync worker, and streams the
   live list (G6d1). It writes the same `pairs.json` and drive marks as the
   Rust server. The copy work comes in G6d2.
+- The Go back end can copy a mirrored drive to its bucket, with the Rust
+  server's record file, delete guard and 30-day deleted area. It also keeps
+  the bucket's copies of a folder that it cannot read, and does not send a
+  file again when only its tag in the bucket changed. Nothing starts these
+  copies yet: that waits for a KYCKR schedule that can start a job.
 - A caller who is not signed in, and a person on an admin route, now get
   Wharf's own JSON message from the Go back end, as in Rust.
 - The Go back end shows and changes how items are shared, one item or many
