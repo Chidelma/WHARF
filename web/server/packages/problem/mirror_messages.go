@@ -1,5 +1,7 @@
 package problem
 
+import "fmt"
+
 type MirrorMessages struct{}
 
 func (MirrorMessages) UnknownMirror() error {
@@ -32,6 +34,14 @@ func (MirrorMessages) BucketClaimed(bucket string) error {
 
 func (MirrorMessages) ReadOnlyDrive(drive string) error {
 	return &BadRequest{Message: "Wharf cannot write to the drive " + drive + "; check that it is not read-only"}
+}
+
+func (MirrorMessages) DriveNotEmpty(drive string) error {
+	return &BadRequest{Message: "the drive " + drive + " is not empty; a backup can only be restored to an empty drive"}
+}
+
+func (MirrorMessages) RestoreIncomplete(count int, first string) error {
+	return &BadRequest{Message: fmt.Sprintf("%d files could not be restored, so the new drive is not used yet; Wharf tries again. The first one is %s", count, first)}
 }
 
 func (MirrorMessages) MissingProfile(profile string) error {

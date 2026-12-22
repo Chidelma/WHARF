@@ -67,6 +67,10 @@ func (board MirrorBoard) Ask(id string, wish string) error {
 	})
 }
 
+func (board MirrorBoard) Restore(id string, drive string) error {
+	return RestoreStart{book: board.book, catalog: board.catalog}.Ask(id, drive)
+}
+
 func (board MirrorBoard) wished(id string, wish string) error {
 	return board.book.saved(NewWishes(board.book.PairFolder(id)).Ask(wish))
 }
@@ -76,7 +80,9 @@ func (board MirrorBoard) cleared(id string) error {
 }
 
 func (board MirrorBoard) viewOf(pair Pair) MirrorView {
-	status := NewStatusFile(board.book.PairFolder(pair.Id)).Read().Shown(pair.Paused)
+	folder := board.book.PairFolder(pair.Id)
+	_, restoring := NewWishes(folder).Restore()
+	status := NewStatusFile(folder).Read().Shown(pair.Paused && !restoring)
 	bucketId, bucketName := board.bucketOf(pair)
 	return MirrorView{
 		Id: pair.Id, DriveId: board.catalog.IdOf(pair.Drive), DrivePath: pair.Drive, DriveName: board.catalog.NameOf(pair.Drive),

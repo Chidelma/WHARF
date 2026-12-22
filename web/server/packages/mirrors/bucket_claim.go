@@ -1,6 +1,7 @@
 package mirrors
 
 import (
+	"slices"
 	"strings"
 
 	"wharf/buckets"
@@ -40,6 +41,21 @@ func (claim BucketClaim) Check() error {
 		return claim.refused(err)
 	}
 	return claim.owned(owner)
+}
+
+func (claim BucketClaim) CheckRestore(next string) error {
+	owner, _, err := claim.store.Texts().Read(claim.key())
+	if err != nil {
+		return claim.refused(err)
+	}
+	if slices.Contains([]string{"", next}, strings.TrimSpace(owner)) {
+		return nil
+	}
+	return claim.owned(owner)
+}
+
+func (claim BucketClaim) MoveTo(next string) error {
+	return claim.refused(claim.store.Texts().Write(claim.key(), next+"\n"))
 }
 
 func (claim BucketClaim) free(owner string, claimed bool) error {

@@ -49,7 +49,7 @@ func (pair Pair) SameMirror(other Pair) bool {
 }
 
 func (pair Pair) Rules() passes.IgnoreRules {
-	names := []string{DriveMarker{}.FileName(), ".wharf-restore", ".wharf-trash", ".wharf"}
+	names := []string{DriveMarker{}.FileName(), RestoreMark{}.FileName(), ".wharf-trash", ".wharf"}
 	return passes.UsualRules().With(slices.Concat(names, pair.ExtraIgnored), []string{".wharf-upload"})
 }
 

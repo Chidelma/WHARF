@@ -53,6 +53,15 @@ func (MirrorStatus) Failed() string {
 func (status MirrorStatus) In(state string, detail string) MirrorStatus {
 	status.State = state
 	status.Detail = detail
+	status.Done = 0
+	status.Total = 0
+	return status
+}
+
+func (status MirrorStatus) RestoringAt(done uint64, total uint64) MirrorStatus {
+	status = status.In(status.Restoring(), "")
+	status.Done = done
+	status.Total = total
 	return status
 }
 

@@ -320,8 +320,22 @@ marks, except:
   read keeps its copies in the bucket. The drive's mark is checked again
   before every delete. When only the bucket's tag changed, the content is
   compared before anything is sent again.
-- A drive that lost its mark is shown as missing. The "use this drive" wish
-  comes with G6d3.
+- A drive that lost its mark is shown as missing. The Rust server can also
+  know a drive by its volume id and then offers "use this drive". Network
+  drives have no volume id, so this comes with the computer's own drives
+  (G2c2). Until then the wish only starts a turn.
+- `POST /{id}/restore` (G6d3) checks the new drive as Rust does (shared,
+  writable, empty, not part of another mirror) and leaves the wish
+  `wanted-restore.json`. The next turn copies the bucket to the drive and then
+  switches the mirror to it, also when the mirror is paused. The wish stays
+  until the switch, so a stopped restore goes on in the next turn.
+- The mirror switches only when every file came back. A file that failed would
+  otherwise look deleted, and the next pass would move its backup to
+  `.wharf-deleted/`. Go tries again in the next turn; Rust asks the admin to
+  start the restore again.
+- The file `.wharf-restore` marks the new drive. Go checks it before every
+  download, so an unmounted drive does not fill the disk below it. When the
+  mark is gone, the restore stops and the old drive goes on.
 - Nothing starts a turn yet: a mirror stays at "starting" until G6d2b. Do not
   switch production to Go before that.
 - Add answers 200 (Rust 201). The page reads only the body.
@@ -364,7 +378,7 @@ job today, so G6d2b waits for a schedule that starts a job (KYCKR request 10).
 | G6d1 Mirror list | The mirror list, its settings and the live list (`/api/mirrors`) | Done, with the notes under Mirrors |
 | G6d2a Mirror copy work | The plan, the uploads, the delete guard, the finder for a moved drive and one turn for one mirror | Done, with the notes under Mirrors |
 | G6d2b Mirror runner | What starts the turns without a person: after a start, every 5 minutes, on a wish, and when a drive comes back | Needs KYCKR (a schedule that starts a job) |
-| G6d3 Restore | `POST /api/mirrors/{id}/restore` | |
+| G6d3 Restore | `POST /api/mirrors/{id}/restore`, the download and the switch to the new drive | Done, with the notes under Mirrors; it runs when G6d2b starts the turns |
 | G7 Watch | Live folder changes (`GET /watch`) | Done, with the notes under Folder changes |
 | G8 Zip | Zip and archive downloads, after KYCKR streams bodies | Needs KYCKR |
 | G9 S3 | The S3 server, after KYCKR has a second port or a prefix | Needs KYCKR |

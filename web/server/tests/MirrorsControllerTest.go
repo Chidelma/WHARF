@@ -57,6 +57,12 @@ func (test *MirrorsControllerTest) TestAMirrorNeedsAKnownDrive() {
 	Assert.IsTrue(test.isMissing(err))
 }
 
+func (test *MirrorsControllerTest) TestARestoreNeedsASharedDrive() {
+	test.useTestFiles()
+	_, err := (&MirrorsController{}).PostRestore("pair-9", MirrorRestoreForm{Drive: "0123456789abcdef"})
+	Assert.IsTrue(test.isMissing(err))
+}
+
 func (test *MirrorsControllerTest) TestAnAdminWatchesTheMirrors() {
 	test.useTestFiles()
 	Assert.Equals("event: mirrors", test.firstNews([]string{"Admin"}))

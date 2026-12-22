@@ -9,6 +9,9 @@
   top of the drive, with "Replace", put everyone's vaults in the trash. The
   server now refuses it. (The trash of the drive keeps such a folder for 30
   days.)
+- A restore from a mirror switches to the new drive only when every file came
+  back. Before, a file that failed was missing on the new drive, and the next
+  copy moved its backup to `.wharf-deleted/` in the bucket (kept for 30 days).
 
 ### Go back end, first slice
 
@@ -95,6 +98,9 @@
 - Live folder changes in the Go back end: an open folder reloads within about a
   second, also when another computer changed the network drive or somebody
   shared an item.
+- Restoring a mirror to a new, empty drive in the Go back end. It goes on after
+  a stop, and it notices when the new drive is unplugged. Like the other mirror
+  work, it starts by itself only after slice G6d2b.
 
 ### Choose many items
 

@@ -2,6 +2,7 @@ package passes
 
 type PassReport struct {
 	Uploaded uint64
+	Restored uint64
 	Trashed  uint64
 	Purged   uint64
 	Matched  uint64
@@ -14,6 +15,8 @@ func (report *PassReport) add(result stepResult) {
 	switch result.kind {
 	case result.uploaded():
 		report.Uploaded++
+	case result.restored():
+		report.Restored++
 	case result.trashed():
 		report.Trashed++
 	case result.matched():

@@ -75,6 +75,16 @@ func (controller *MirrorsController) PostPause(
 	return controller.after(func(board mirrors.MirrorBoard) error { return board.Pause(id, request.Paused) })
 }
 
+// @PostRoute("/{id}/restore")
+// @Allow(Admin)
+func (controller *MirrorsController) PostRestore(
+	// @FromPath
+	id string,
+	// @FromBody
+	form MirrorRestoreForm) (MirrorList, error) {
+	return controller.after(func(board mirrors.MirrorBoard) error { return board.Restore(id, form.Drive) })
+}
+
 func (controller *MirrorsController) newsFor(visitor places.Visitor) func() (mirrors.MirrorList, error) {
 	if !visitor.IsAdmin() {
 		return func() (mirrors.MirrorList, error) { return mirrors.MirrorList{}, problem.Messages{}.AdminOnly() }

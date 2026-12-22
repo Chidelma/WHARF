@@ -548,6 +548,28 @@ fn an_unfinished_restore_can_start_again() {
 }
 
 #[test]
+fn a_file_that_cannot_be_restored_keeps_the_old_drive_and_the_backup() {
+    let fixture = Fixture::start();
+    fixture.write("a.txt", "one");
+    let service = fixture.open();
+    let id = fixture.add(&service);
+    wait_for("the upload", || fixture.remote_has("a.txt"));
+    let new_drive = TempDir::new().unwrap();
+    RestoreMark::new(new_drive.path(), &id).write().unwrap();
+    fs::create_dir_all(new_drive.path().join("a.txt/in the way")).unwrap();
+    service
+        .restore_pair(&id, &new_drive.path().display().to_string())
+        .unwrap();
+    wait_for(
+        "the failure",
+        || matches!(status(&service, &id).state, PairState::Failed(text) if text.contains("1 files could not be restored")),
+    );
+    assert_eq!(service.settings()[0].drive_id, fixture.drive_id());
+    assert!(RestoreMark::new(new_drive.path(), &id).present());
+    assert!(fixture.remote_has("a.txt"));
+}
+
+#[test]
 fn an_unknown_profile_is_refused() {
     let fixture = Fixture::start();
     let service = fixture.open();

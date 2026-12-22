@@ -33,15 +33,23 @@ func (MirrorBoard) known(pair Pair) error {
 
 func (turn MirrorTurn) Run(waiting context.Context) error {
 	return changes.LocalLock{}.For(turn.book.PairFolder(turn.pair.Id)).HoldIfFree(func() error {
-		allowed := turn.taken()
-		return turn.unlessPaused(waiting, allowed)
+		return turn.restoredOr(waiting, turn.taken())
 	})
 }
 
 func (turn MirrorTurn) taken() bool {
 	wishes := NewWishes(turn.book.PairFolder(turn.pair.Id))
 	wishes.Take(wishes.Sync())
+	wishes.Take(wishes.UseDrive())
 	return wishes.Take(wishes.AllowDeletes())
+}
+
+func (turn MirrorTurn) restoredOr(waiting context.Context, allowed bool) error {
+	wish, wanted := NewWishes(turn.book.PairFolder(turn.pair.Id)).Restore()
+	if wanted {
+		return MirrorRestore{turn: turn, wish: wish}.Run(waiting)
+	}
+	return turn.unlessPaused(waiting, allowed)
 }
 
 func (turn MirrorTurn) unlessPaused(waiting context.Context, allowed bool) error {

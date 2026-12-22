@@ -3,6 +3,8 @@ package mirrors
 import (
 	"os"
 	"path/filepath"
+
+	"wharf/accounts"
 )
 
 type Wishes struct {
@@ -19,6 +21,10 @@ func (Wishes) Sync() string {
 
 func (Wishes) AllowDeletes() string {
 	return "allow-deletes"
+}
+
+func (Wishes) restore() string {
+	return "restore.json"
 }
 
 func (Wishes) UseDrive() string {
@@ -39,4 +45,21 @@ func (wishes Wishes) Ask(wish string) error {
 
 func (wishes Wishes) Take(wish string) bool {
 	return os.Remove(wishes.path(wish)) == nil
+}
+
+func (wishes Wishes) AskRestore(wish RestoreWish) error {
+	return accounts.NewPrivateFile(wishes.path(wishes.restore())).Write(wish)
+}
+
+func (wishes Wishes) Restore() (RestoreWish, bool) {
+	wish := RestoreWish{}
+	err := accounts.NewPrivateFile(wishes.path(wishes.restore())).Read(&wish)
+	return wish, err == nil && wish.Drive != "" && wish.DriveId != ""
+}
+
+func (wishes Wishes) DropRestore(wish RestoreWish) {
+	now, _ := wishes.Restore()
+	if now == wish {
+		wishes.Take(wishes.restore())
+	}
 }

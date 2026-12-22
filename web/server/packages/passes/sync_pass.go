@@ -54,7 +54,7 @@ func (SyncPass) unsafeKeys(objects map[string]remote.StoredObject) []string {
 
 func (pass SyncPass) workOff(waiting context.Context, source planSource, plan passPlan, report PassReport) (PassReport, error) {
 	runner := stepRunner{root: pass.Root, files: pass.Files, bin: NewTrashBin(pass.Now), present: pass.Present}
-	desk := passDesk{runner: runner, record: pass.Record, files: source.record, report: &report}
+	desk := passDesk{work: runner.run, progress: func(int) {}, record: pass.Record, files: source.record, report: &report}
 	err := desk.workAll(waiting, plan.withTrash(false))
 	if err != nil {
 		return report, err
@@ -63,6 +63,14 @@ func (pass SyncPass) workOff(waiting context.Context, source planSource, plan pa
 	if err != nil {
 		return report, err
 	}
-	desk.purge(waiting, source.objects)
+	pass.purge(waiting, runner, source.objects, &report)
 	return report, waiting.Err()
+}
+
+func (SyncPass) purge(waiting context.Context, runner stepRunner, objects map[string]remote.StoredObject, report *PassReport) {
+	for path := range objects {
+		if waiting.Err() == nil && runner.bin.Expired(path) {
+			report.addPurge(path, runner.files.Delete(path))
+		}
+	}
 }

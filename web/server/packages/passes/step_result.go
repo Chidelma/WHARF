@@ -11,6 +11,10 @@ func (stepResult) uploaded() string {
 	return "uploaded"
 }
 
+func (stepResult) restored() string {
+	return "restored"
+}
+
 func (stepResult) trashed() string {
 	return "trashed"
 }
@@ -33,7 +37,7 @@ func (stepResult) failed() string {
 
 func (result stepResult) apply(record map[string]SyncedFile) {
 	switch result.kind {
-	case result.uploaded(), result.matched():
+	case result.uploaded(), result.restored(), result.matched():
 		record[result.path] = result.file
 	case result.trashed(), result.forgot():
 		delete(record, result.path)

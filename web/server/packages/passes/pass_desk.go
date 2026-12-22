@@ -3,15 +3,14 @@ package passes
 import (
 	"context"
 	"sync"
-
-	"wharf/remote"
 )
 
 type passDesk struct {
-	runner stepRunner
-	record RecordFile
-	files  map[string]SyncedFile
-	report *PassReport
+	work     func(passStep) stepResult
+	progress func(done int)
+	record   RecordFile
+	files    map[string]SyncedFile
+	report   *PassReport
 }
 
 func (passDesk) parallel() int {
@@ -32,6 +31,7 @@ func (desk passDesk) workAll(waiting context.Context, steps []passStep) error {
 		result.apply(desk.files)
 		desk.report.add(result)
 		finished++
+		desk.progress(finished)
 		broken = desk.savedNowAndThen(broken, finished)
 		desk.stopWhen(broken, stop)
 	}
@@ -64,7 +64,7 @@ func (desk passDesk) results(queue <-chan passStep) <-chan stepResult {
 
 func (desk passDesk) workOff(queue <-chan passStep, results chan<- stepResult) {
 	for step := range queue {
-		results <- desk.runner.run(step)
+		results <- desk.work(step)
 	}
 }
 
@@ -78,14 +78,6 @@ func (desk passDesk) savedNowAndThen(broken error, finished int) error {
 func (passDesk) stopWhen(broken error, stop context.CancelFunc) {
 	if broken != nil {
 		stop()
-	}
-}
-
-func (desk passDesk) purge(waiting context.Context, objects map[string]remote.StoredObject) {
-	for path := range objects {
-		if waiting.Err() == nil && desk.runner.bin.Expired(path) {
-			desk.report.addPurge(path, desk.runner.files.Delete(path))
-		}
 	}
 }
 

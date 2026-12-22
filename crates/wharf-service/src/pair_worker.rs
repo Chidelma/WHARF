@@ -70,8 +70,19 @@ impl PairWorker {
                 .set_state(&self.id, PairState::Restoring { done, total })
         })
         .await?;
+        Self::check_complete(&report)?;
         self.take_over(drive, drive_id).await?;
         Ok(report)
+    }
+
+    fn check_complete(report: &PassReport) -> Result<(), ServiceError> {
+        match report.failed.first() {
+            Some((path, problem)) => Err(ServiceError::RestoreIncomplete(
+                report.failed.len(),
+                format!("{path}: {problem}"),
+            )),
+            None => Ok(()),
+        }
     }
 
     async fn take_over(&mut self, drive: &Path, drive_id: &str) -> Result<(), ServiceError> {

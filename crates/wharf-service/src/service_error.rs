@@ -23,6 +23,10 @@ pub enum ServiceError {
     BucketClaimed(String),
     #[error("the drive {0} is not empty; a backup can only be restored to an empty drive")]
     DriveNotEmpty(String),
+    #[error(
+        "{0} files could not be restored, so the new drive is not used yet; start the restore again. The first one is {1}"
+    )]
+    RestoreIncomplete(usize, String),
     #[error("Wharf cannot write to the drive {0}; check that it is not read-only")]
     ReadOnlyDrive(String),
     #[error("the bucket settings are not valid: {0}")]
