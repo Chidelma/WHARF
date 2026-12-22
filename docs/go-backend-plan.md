@@ -84,7 +84,8 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
 | G2b1 People | Accounts, a vault on the first visit, My files and Shared places | Done |
 | G2b2 Sharing | The shared list, shared folders and share marks from `shares.json` | Done |
 | G2c1 Archives | Zip, tar, tar.gz and tar.bz2 files as read-only folders, Go standard library only | Done |
-| G2c2 The computer | Signing in on the computer and the computer's own drives | |
+| G2c2 The computer | Signing in on the computer and the computer's own drives | Needs KYCKR |
+| G2d Admin key | The command line's `admin.key` (a `wharf_` bearer key) | |
 | G3 Downloads | Files through `@FileAnswer` | |
 | G4 Uploads | Uploads through `@FromBodyFile` | |
 | G5 Changes | Write routes: new folder, rename, move, delete, share | |
@@ -96,3 +97,10 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
 
 The KYCKR features that G8, G9 and parts of G6 and G7 need are listed in the
 request sent to the KYCKR team on 2026-12-21.
+
+G2c2 waits for KYCKR (the owner's choice, 2026-12-21). The Rust server checks
+the computer's password through PAM, which Go reaches only through cgo, and
+`kyckr serve` refuses a Go handler that uses cgo (YC2004, tested with
+f7fe8dc4). The fourth KYCKR request asks for cgo or a built-in password
+check. Until then the Go back end answers `can_sign_in: false` and has no
+computer drives.
