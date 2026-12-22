@@ -177,3 +177,7 @@ func TestAMissingPrivateFileReadsAsNothing(t *testing.T) {
 	book := accounts.AccountBook{}
 	testkit.NewCheck(t).NoError(accounts.NewPrivateFile(filepath.Join(t.TempDir(), "none.json")).Read(&book))
 }
+
+func TestTheVaultsFolderIsOnTheDrive(t *testing.T) {
+	testkit.NewCheck(t).Equal(filepath.Join("/drive", "Vaults"), accounts.VaultFolder{}.OnDrive("/drive"))
+}

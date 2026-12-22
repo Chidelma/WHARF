@@ -68,7 +68,7 @@ func (items SharedItems) Spot(drivePath string, driveKey string, visitor string,
 }
 
 func (SharedItems) spotOf(drivePath string, owner string, share Share, rest string) containers.Spot {
-	return containers.Spot{Root: accounts.VaultFolder{}.Path(drivePath, owner), Base: share.Place.Path, Rest: rest}
+	return containers.Spot{Root: accounts.VaultFolder{}.Path(drivePath, owner), Base: share.Place.Path, Rest: rest, Label: share.Label}
 }
 
 func (items SharedItems) find(driveKey string, key string, label string) (Share, string, error) {
@@ -103,4 +103,21 @@ func (items SharedItems) Marks(driveKey string, visitor string, path string) map
 		marks[share.LastName()] = browse.ShareMark{Level: items.editLevel(), Everyone: share.ForEveryone()}
 	}
 	return marks
+}
+
+func (items SharedItems) WriteSpot(drivePath string, driveKey string, visitor string, path string) (containers.Spot, error) {
+	label, rest, _ := strings.Cut(path, "/")
+	key := accounts.AccountName{}.Key(visitor)
+	share, owner, err := items.find(driveKey, key, label)
+	if err != nil {
+		return containers.Spot{}, err
+	}
+	return items.spotOf(drivePath, owner, share, rest), items.editable(share, key)
+}
+
+func (items SharedItems) editable(share Share, key string) error {
+	if share.LevelFor(key) != items.editLevel() {
+		return problem.Messages{}.ViewOnly()
+	}
+	return nil
 }

@@ -60,7 +60,7 @@ func TestSignInFirstIsUnauthorized(t *testing.T) {
 }
 
 func TestVaultNotMadeNamesTheReason(t *testing.T) {
-	var broken *problem.NotSaved
+	var broken *problem.Unreadable
 	err := problem.Messages{}.VaultNotMade(errors.New("disk full"))
 	testkit.NewCheck(t).True(errors.As(err, &broken))
 	testkit.NewCheck(t).Equal("the accounts cannot be saved: the vault folder cannot be made: disk full", err.Error())

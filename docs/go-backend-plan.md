@@ -107,6 +107,33 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
   - A file inside an archive cannot be downloaded (404): that needs streamed
     answers (G8).
 
+## Changes
+
+G5a ports the Rust write routes `POST /folders`, `POST /rename`,
+`POST /trash`, `GET /trash`, `DELETE /trash` and `POST /restore` with the
+same rules: who may write where (read-only drives, view-only shares, the
+shared item itself, the trash of a shared item, the admin's whole-drive
+trash), the same messages and status codes, the trash format
+(`.wharf-trash/items.jsonl`, 30 days) and the same changes to `shares.json`
+when an item is renamed, deleted or restored. A live run of 32 steps against
+the Rust server on an NFS share gave the same answers, files and shares,
+except:
+
+- A rename that only changes letter case (`b.txt` to `B.txt`) works in Go.
+  The Rust server refuses it on NFS, because it compares resolved names;
+  Go compares the files themselves.
+- Emptying the trash answers 200 with `null` instead of 204, because a Go
+  route that returns only an error answers 200 (asked of KYCKR). The page
+  only checks for success.
+- Names are compared without Unicode normalization when shares make way
+  (Go has no normalization in its standard library), so a share whose name
+  differs only in composed and decomposed accents is kept.
+- Locks are files: the trash lock is in the local temp folder (network
+  drives here have no file locks) and the shares lock is next to
+  `shares.json`. The Rust server keeps both in memory.
+- `NotSaved` errors are now the 500 `Unreadable` type, so the error handler
+  stays under KYCKR's duplicate-code limit.
+
 ## Slices
 
 | Slice | What | Status |
@@ -120,7 +147,9 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
 | G2d Admin key | The command line's `admin.key` (a `wharf_` bearer key) | Done |
 | G3 Downloads | Text previews, and files through `@FileAnswer` | Done, with the limits under Downloads |
 | G4 Uploads | Uploads through `@FromBodyFile` | |
-| G5 Changes | Write routes: new folder, rename, move, delete, share | |
+| G5a Changes | New folder, rename, trash, trash list, restore and empty trash, with shares kept in step | Done, with the notes under Changes |
+| G5b Copy and move | Copy and move between folders and drives (a job) | |
+| G5c Share writes | Share, stop sharing and the sharing settings | |
 | G6 Jobs | Mirrors and long work through `@Job` and `@Schedule` | |
 | G7 Watch | Folder changes as streams that reconnect | |
 | G8 Zip | Zip and archive downloads, after KYCKR streams bodies | Needs KYCKR |

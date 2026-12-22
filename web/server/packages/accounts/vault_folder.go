@@ -35,3 +35,7 @@ func (folders VaultFolder) make(path string) error {
 	}
 	return err
 }
+
+func (folders VaultFolder) OnDrive(drive string) string {
+	return filepath.Join(drive, folders.vaultsName())
+}

@@ -1,5 +1,10 @@
 package problem
 
+import (
+	"errors"
+	"io/fs"
+)
+
 type Messages struct{}
 
 func (Messages) NotShared() error {
@@ -39,7 +44,7 @@ func (Messages) SignInFirst() error {
 }
 
 func (Messages) VaultNotMade(reason error) error {
-	return &NotSaved{Message: "the accounts cannot be saved: the vault folder cannot be made: " + OsError{}.Text(reason)}
+	return &Unreadable{Message: "the accounts cannot be saved: the vault folder cannot be made: " + OsError{}.Text(reason)}
 }
 
 func (Messages) NotAFile() error {
@@ -68,4 +73,47 @@ func (Messages) TooManyItems() error {
 
 func (Messages) Unopened(reason string) error {
 	return &Unopened{Message: "this file cannot be opened: " + reason}
+}
+
+func (Messages) InContainer() error {
+	return &Forbidden{Message: "the files in an archive or a disk image are read-only"}
+}
+
+func (Messages) ReadOnly() error {
+	return &Forbidden{Message: "this drive is shared for reading only"}
+}
+
+func (Messages) ViewOnly() error {
+	return &Forbidden{Message: "you can only view this. Ask the person who shared it for the right to edit"}
+}
+
+func (Messages) LeftInPlace() error {
+	return &Forbidden{Message: "Someone shared this with you, so you cannot rename, move or delete it. You can change what is inside, or make a copy"}
+}
+
+func (Messages) TheirTrash() error {
+	return &Forbidden{Message: "What you delete here goes to the trash of the person who shared it"}
+}
+
+func (Messages) WholeDrive() error {
+	return &Forbidden{Message: "Only the trash of My files can be emptied here"}
+}
+
+func (Messages) BadName() error {
+	return &BadRequest{Message: "this name is not allowed"}
+}
+
+func (Messages) Clash(names []string) error {
+	return &Conflict{Message: "an item with this name is already there", Clashes: names}
+}
+
+func (Messages) SharesNotSaved(reason error) error {
+	return &Unreadable{Message: "the accounts cannot be saved: " + OsError{}.Text(reason)}
+}
+
+func (messages Messages) FromOs(err error) error {
+	if errors.Is(err, fs.ErrNotExist) {
+		return messages.FolderMissing()
+	}
+	return messages.Unreadable(OsError{}.Text(err))
 }

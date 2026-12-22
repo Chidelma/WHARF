@@ -149,7 +149,7 @@ func TestMyFilesNeedAName(t *testing.T) {
 func TestAVaultThatCannotBeMadeIsReported(t *testing.T) {
 	found, id := setUp(t, "read-write")
 	_, err := found.Items(person("a/b"), "mine-"+id, "")
-	var broken *problem.NotSaved
+	var broken *problem.Unreadable
 	testkit.NewCheck(t).True(errors.As(err, &broken))
 }
 

@@ -25,10 +25,13 @@ func (test *WharfErrorHandlerTest) TestSignInKeepsTheMessage() {
 	Assert.Equals("sign in first", (&WharfErrorHandler{}).SignIn(&problem.Unauthorized{Message: "sign in first"}).Message)
 }
 
-func (test *WharfErrorHandlerTest) TestNotSavedKeepsTheMessage() {
-	Assert.Equals("full", (&WharfErrorHandler{}).NotSaved(&problem.NotSaved{Message: "full"}).Message)
-}
 
 func (test *WharfErrorHandlerTest) TestCannotOpenKeepsTheMessage() {
 	Assert.Equals("too many", (&WharfErrorHandler{}).CannotOpen(&problem.Unopened{Message: "too many"}).Message)
+}
+
+func (test *WharfErrorHandlerTest) TestClashedKeepsTheNames() {
+	answer := (&WharfErrorHandler{}).Clashed(&problem.Conflict{Message: "taken", Clashes: []string{"a.txt"}})
+	Assert.Equals("taken", answer.Message)
+	Assert.Equals("a.txt", answer.Clashes[0])
 }

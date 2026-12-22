@@ -1,0 +1,46 @@
+package problem_test
+
+import (
+	"errors"
+	"os"
+	"syscall"
+	"testing"
+
+	"wharf/problem"
+	"wharf/testkit"
+)
+
+func TestWriteRefusalsAreForbidden(t *testing.T) {
+	messages := problem.Messages{}
+	for _, err := range []error{messages.InContainer(), messages.ReadOnly(), messages.ViewOnly(), messages.LeftInPlace(), messages.TheirTrash(), messages.WholeDrive()} {
+		var refused *problem.Forbidden
+		testkit.NewCheck(t).True(errors.As(err, &refused))
+	}
+}
+
+func TestABadNameIsABadRequest(t *testing.T) {
+	var bad *problem.BadRequest
+	testkit.NewCheck(t).True(errors.As(problem.Messages{}.BadName(), &bad))
+}
+
+func TestAClashNamesTheItems(t *testing.T) {
+	var clash *problem.Conflict
+	err := problem.Messages{}.Clash([]string{"a.txt"})
+	testkit.NewCheck(t).True(errors.As(err, &clash))
+	testkit.NewCheck(t).Equal("an item with this name is already there", err.Error())
+	testkit.NewCheck(t).Equal("a.txt", clash.Clashes[0])
+}
+
+func TestUnsavedSharesAreNotSaved(t *testing.T) {
+	var unsaved *problem.Unreadable
+	err := problem.Messages{}.SharesNotSaved(errors.New("disk full"))
+	testkit.NewCheck(t).True(errors.As(err, &unsaved))
+	testkit.NewCheck(t).Equal("the accounts cannot be saved: disk full", err.Error())
+}
+
+func TestOsErrorsBecomeMessages(t *testing.T) {
+	missing := problem.Messages{}.FromOs(os.ErrNotExist)
+	denied := problem.Messages{}.FromOs(&os.PathError{Op: "open", Path: "x", Err: syscall.EACCES})
+	testkit.NewCheck(t).Equal("this folder does not exist", missing.Error())
+	testkit.NewCheck(t).Equal("the folder cannot be read: Permission denied (os error 13)", denied.Error())
+}

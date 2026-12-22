@@ -39,6 +39,9 @@
   only Go's standard library, so 7z, tar.xz and tar.zst files and disk images
   do not open as folders there: their `opens` flag is false and they show as
   plain files.
+- The Go back end makes folders, renames, moves items to the trash, lists,
+  restores and empties the trash, and keeps shares in step, as the Rust
+  server does (G5a). Copy, move and share writes come in G5b and G5c.
 - The Go back end accepts the command line's admin key (`Authorization:
   Bearer wharf_...`, checked against `admin.key` next to `server.json`) with
   the same rules as the Rust server, and makes `admin.key` on the first visit
