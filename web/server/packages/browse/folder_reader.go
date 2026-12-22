@@ -104,6 +104,10 @@ func (reader FolderReader) itemOf(folder string, name string) []ItemView {
 	return reader.statItem(full, name)
 }
 
+func (reader FolderReader) Item(name string, full string) []ItemView {
+	return reader.statItem(full, name)
+}
+
 func (reader FolderReader) statItem(full string, name string) []ItemView {
 	info, err := os.Stat(full)
 	if err != nil {
@@ -138,6 +142,10 @@ func (reader FolderReader) itemView(name string, kind string, info fs.FileInfo) 
 		Name: name, Kind: kind, SizeBytes: uint64(info.Size()), ModifiedSeconds: &modified,
 		Hidden: names.Hidden(name), Opens: kind == reader.fileKind() && names.Opens(name),
 	}
+}
+
+func (reader FolderReader) Sorted(items []ItemView) []ItemView {
+	return reader.sorted(items)
 }
 
 func (reader FolderReader) sorted(items []ItemView) []ItemView {

@@ -29,8 +29,10 @@
 - People in the Go back end: the VPN name is checked like in the Rust server,
   a person's vault folder is made on the first visit, and `accounts.json` is
   written in the same format. A person sees "My files" and "Shared"; My files
-  list like the Rust server. Items shared by other people come in the next
-  slice. `accounts.lock` next to `accounts.json` keeps two first visits at
+  list like the Rust server, with the marks of the items the person shared.
+  "Shared" lists what other people shared with the person, with the owner
+  and the right, and shared folders open without a way out through links.
+  `accounts.lock` next to `accounts.json` keeps two first visits at
   once from making two accounts.
 
 ### Choose many items

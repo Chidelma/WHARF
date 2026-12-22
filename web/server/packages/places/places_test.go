@@ -176,3 +176,78 @@ func TestTheSharedListNeedsADriveForPeople(t *testing.T) {
 	_, err := found.Items(person("ada"), "shared-0000000000000000", "")
 	testkit.NewCheck(t).Equal("this drive is not shared", err.Error())
 }
+
+func tripShare(key string) string {
+	return `{"shares":[{"id":"1","label":"Trip","place":{"owner":"ada","drive":"` + key + `","path":"Docs/Trip"},"people":{"bea":"edit"}}]}`
+}
+
+func sharedSetUp(t *testing.T, access string) (places.Places, string) {
+	root := t.TempDir()
+	key := drives.DriveKey{}.Of(root)
+	found, _ := sharingSetUpAt(t, root, access, tripShare(key))
+	return found, key
+}
+
+func sharingSetUpAt(t *testing.T, root string, access string, shares string) (places.Places, string) {
+	folder := t.TempDir()
+	os.MkdirAll(filepath.Join(root, "Vaults", "ada", "Docs", "Trip"), 0o755)
+	os.WriteFile(filepath.Join(folder, "accounts.json"), []byte(`{"accounts":[{"name":"ada"},{"name":"Bea"}]}`), 0o600)
+	os.WriteFile(filepath.Join(folder, "shares.json"), []byte(shares), 0o600)
+	found := settings.ServerSettings{
+		SharedDrives: []settings.SharedDrive{{Path: root, Access: access}},
+		People:       settings.PeopleSetup{Drives: []string{root}},
+		Folder:       folder,
+	}
+	list := volumes.NewVolumeList(fixedMounts{paths: []string{root}}, noSpace{}, time.Second)
+	return places.New(found, list), drives.DriveKey{}.Of(root)
+}
+
+func TestAPersonSeesWhatWasSharedWithThem(t *testing.T) {
+	found, key := sharedSetUp(t, "read-write")
+	view, err := found.Items(person("Bea"), "shared-"+key, "")
+	testkit.NewCheck(t).NoError(err)
+	testkit.NewCheck(t).Equal("Trip", view.Items[0].Name)
+	testkit.NewCheck(t).Equal("ada", view.Shares["Trip"].Owner)
+}
+
+func TestASharedFolderWithEditOpensWritable(t *testing.T) {
+	found, key := sharedSetUp(t, "read-write")
+	view, err := found.Items(person("Bea"), "shared-"+key, "Trip")
+	testkit.NewCheck(t).NoError(err)
+	testkit.NewCheck(t).True(!view.ReadOnly)
+}
+
+func TestASharedFolderOnAReadOnlyDriveIsReadOnly(t *testing.T) {
+	found, key := sharedSetUp(t, "read-only")
+	view, _ := found.Items(person("Bea"), "shared-"+key, "Trip")
+	testkit.NewCheck(t).True(view.ReadOnly)
+}
+
+func TestTheOwnerSeesTheMarkInMyFiles(t *testing.T) {
+	found, key := sharedSetUp(t, "read-write")
+	view, err := found.Items(person("ada"), "mine-"+key, "Docs")
+	testkit.NewCheck(t).NoError(err)
+	testkit.NewCheck(t).Equal("edit", view.Shares["Trip"].Level)
+}
+
+func TestMyFilesOnAReadOnlyDriveHaveNoMarks(t *testing.T) {
+	found, key := sharedSetUp(t, "read-only")
+	view, _ := found.Items(person("ada"), "mine-"+key, "Docs")
+	testkit.NewCheck(t).True(len(view.Shares) == 0)
+}
+
+func TestABrokenSharesFileIsReported(t *testing.T) {
+	root := t.TempDir()
+	found, key := sharingSetUpAt(t, root, "read-write", "{")
+	_, err := found.Items(person("ada"), "mine-"+key, "")
+	var broken *problem.Unreadable
+	testkit.NewCheck(t).True(errors.As(err, &broken))
+	_, err = found.Items(person("Bea"), "shared-"+key, "")
+	testkit.NewCheck(t).True(errors.As(err, &broken))
+}
+
+func TestAMissingFolderInMyFilesIsNotFound(t *testing.T) {
+	found, key := sharedSetUp(t, "read-write")
+	_, err := found.Items(person("ada"), "mine-"+key, "nothing")
+	testkit.NewCheck(t).Equal("this folder does not exist", err.Error())
+}

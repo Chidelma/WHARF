@@ -1,6 +1,7 @@
 package places
 
 import (
+	"errors"
 	"strings"
 
 	"wharf/accounts"
@@ -8,12 +9,14 @@ import (
 	"wharf/drives"
 	"wharf/problem"
 	"wharf/settings"
+	"wharf/sharing"
 	"wharf/volumes"
 )
 
 type Places struct {
 	catalog drives.Catalog
 	volumes volumes.VolumeList
+	folder  string
 }
 
 func (Places) minePrefix() string {
@@ -26,7 +29,7 @@ func (Places) sharedPrefix() string {
 
 func New(found settings.ServerSettings, list volumes.VolumeList) Places {
 	catalog := drives.NewCatalog(found, drives.NewMountCheck(list.MountPaths()))
-	return Places{catalog: catalog, volumes: list}
+	return Places{catalog: catalog, volumes: list, folder: found.Folder}
 }
 
 func FromEnvironment() (Places, error) {
@@ -102,7 +105,38 @@ func (places Places) mine(visitor Visitor, key string, path string) (browse.Fold
 		return browse.FolderView{}, err
 	}
 	root := accounts.VaultFolder{}.Path(drive.Path, visitor.Name)
-	return places.read(drive, root, path, browse.NewPrivateFolders(nil))
+	view, err := places.read(drive, root, path, browse.NewPrivateFolders(nil))
+	if err != nil {
+		return view, err
+	}
+	return places.withMarks(view, drive, visitor.Name, path)
+}
+
+func (places Places) withMarks(view browse.FolderView, drive settings.SharedDrive, name string, path string) (browse.FolderView, error) {
+	marks, err := places.marks(drive, name, path)
+	view.Shares = marks
+	return view, places.unreadable(err)
+}
+
+func (Places) unreadable(err error) error {
+	if err != nil {
+		return problem.Messages{}.Unreadable(err.Error())
+	}
+	return nil
+}
+
+func (places Places) marks(drive settings.SharedDrive, name string, path string) (map[string]browse.ShareMark, error) {
+	if !drive.Writable() {
+		return nil, nil
+	}
+	shared, err := places.sharedItems()
+	return shared.Marks(drives.DriveKey{}.Of(drive.Path), name, path), err
+}
+
+func (places Places) sharedItems() (sharing.SharedItems, error) {
+	shares, err := sharing.ShareBook{}.Load(places.folder)
+	people, otherErr := accounts.NewAccountStore(places.folder).Book()
+	return sharing.NewSharedItems(shares, people), errors.Join(err, otherErr)
 }
 
 func (places Places) openVault(drive string, name string) error {
@@ -117,17 +151,29 @@ func (Places) madeVault(err error) error {
 }
 
 func (places Places) shared(visitor Visitor, key string, path string) (browse.FolderView, error) {
-	if _, err := places.personDrive(visitor, key); err != nil {
+	drive, err := places.personDrive(visitor, key)
+	if err != nil {
 		return browse.FolderView{}, err
 	}
-	return places.sharedList(path)
+	shared, err := places.sharedItems()
+	if err != nil {
+		return browse.FolderView{}, places.unreadable(err)
+	}
+	return places.sharedView(shared, drive, visitor.Name, path)
 }
 
-func (Places) sharedList(path string) (browse.FolderView, error) {
-	if path != "" {
-		return browse.FolderView{}, problem.Messages{}.FolderMissing()
+func (places Places) sharedView(shared sharing.SharedItems, drive settings.SharedDrive, name string, path string) (browse.FolderView, error) {
+	key := drives.DriveKey{}.Of(drive.Path)
+	if path == "" {
+		return shared.List(drive.Path, key, name), nil
 	}
-	return browse.FolderView{Items: []browse.ItemView{}, ReadOnly: true}, nil
+	view, err := shared.Folder(drive.Path, key, name, path)
+	return places.limitedByDrive(view, drive), err
+}
+
+func (Places) limitedByDrive(view browse.FolderView, drive settings.SharedDrive) browse.FolderView {
+	view.ReadOnly = view.ReadOnly || !drive.Writable()
+	return view
 }
 
 func (places Places) personDrive(visitor Visitor, key string) (settings.SharedDrive, error) {

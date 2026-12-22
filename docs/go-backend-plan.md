@@ -69,7 +69,7 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
 | G1 Shell | Project shell, health, session view, identity provider, the address and settings rules | Done |
 | G2a Drives for the admin | `GET /api/drives` (network drives) and `GET /api/drives/{id}/items` (folders of a shared drive, Vaults hidden), same JSON as Rust | Done |
 | G2b1 People | Accounts, a vault on the first visit, My files and Shared places | Done |
-| G2b2 Sharing | The shared list, shared folders and share marks from `shares.json` | |
+| G2b2 Sharing | The shared list, shared folders and share marks from `shares.json` | Done |
 | G2c Containers and the computer | Zip files and disk images as folders, the computer's own drives | |
 | G3 Downloads | Files through `@FileAnswer` | |
 | G4 Uploads | Uploads through `@FromBodyFile` | |

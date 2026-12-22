@@ -167,3 +167,15 @@ func TestAFolderAnswerHasTheFieldsOfTheRustServer(t *testing.T) {
 	testkit.NewCheck(t).True(json.Valid(text))
 	testkit.NewCheck(t).Equal(`"truncated":false,"read_only":false,"archive":false}`, string(text)[len(text)-52:])
 }
+
+func TestOneItemIsReadUnderAnotherName(t *testing.T) {
+	root := driveFolder(t)
+	found := browse.FolderReader{}.Item("Label", filepath.Join(root, "zeta.txt"))
+	testkit.NewCheck(t).Equal("Label", found[0].Name)
+	testkit.NewCheck(t).True(len(browse.FolderReader{}.Item("x", filepath.Join(root, "broken"))) == 0)
+}
+
+func TestItemsAreSortedFoldersFirst(t *testing.T) {
+	sorted := browse.FolderReader{}.Sorted([]browse.ItemView{{Name: "b", Kind: "file"}, {Name: "A", Kind: "folder"}})
+	testkit.NewCheck(t).Equal("A", sorted[0].Name)
+}
