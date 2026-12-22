@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Go back end, first slice
+
+- `api/server/` starts the Go back end that will replace the Rust server one
+  slice at a time. It is a KYCKR project with its own root, `api/`, next to
+  the KWYCKR page in `web/`. The Rust server stays the production server until the Go
+  back end does everything it does.
+- `GET /api/health` and `GET /api/session` answer from Go with the same JSON
+  as the Rust server. Signing in with a machine account is not in Go yet, so
+  `can_sign_in` is always false there.
+- The Go back end reads the same `server.json` as the Rust server, from
+  `WHARF_CONFIG`. It finds the admin by address (`admin_from`, direct
+  connections only) and people by the VPN header (`people_from`), with the
+  same rules and the same error messages.
+- `api/server/packages/` holds Wharf's own Go code (addresses, settings, who
+  is calling), with plain Go tests at 100% coverage.
+
 ### Choose many items
 
 - Shift-click chooses every item between the last click and this one.

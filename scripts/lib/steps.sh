@@ -23,3 +23,21 @@ release_version() {
 kwyckr_bin() {
   echo "${KWYCKR_BIN:-$HOME/Developer/AnvilTargets/kwyckr-builds/1915353e003d0505c35222a37246be66de12de0b/macos-arm64/kwyckr}"
 }
+
+kyckr_bin() {
+  echo "${KYCKR_BIN:-$HOME/Developer/AnvilTargets/kyckr-builds/f7fe8dc415d03a97e15c9168815df01715801144/macos-arm64/kyckr}"
+}
+
+go_format_check() {
+  local unformatted
+  unformatted="$(gofmt -l .)"
+  echo "${unformatted}"
+  test -z "${unformatted}"
+}
+
+go_full_coverage() {
+  local profile
+  profile="$(mktemp)"
+  go test -coverprofile="${profile}" $(go list ./... | grep -v /testkit) || return 1
+  go tool cover -func="${profile}" | tee /dev/stderr | tail -n 1 | grep -q '100.0%'
+}
