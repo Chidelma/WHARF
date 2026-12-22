@@ -38,3 +38,9 @@ func (handler *WharfErrorHandler) SignIn(failure *problem.Unauthorized) ErrorMes
 func (handler *WharfErrorHandler) NotSaved(failure *problem.NotSaved) ErrorMessage {
 	return ErrorMessage{Message: failure.Message}
 }
+
+// @HandlesError
+// @ResponseStatus(422)
+func (handler *WharfErrorHandler) CannotOpen(failure *problem.Unopened) ErrorMessage {
+	return ErrorMessage{Message: failure.Message}
+}

@@ -44,15 +44,23 @@ func (reader FolderReader) Read(root string, path string) (FolderView, error) {
 }
 
 func (reader FolderReader) realFolder(root string, path string) (string, error) {
+	folder, err := reader.RealItem(root, path)
+	if err != nil {
+		return "", err
+	}
+	return folder, reader.checkIsFolder(folder)
+}
+
+func (reader FolderReader) RealItem(root string, path string) (string, error) {
 	realRoot, err := reader.resolved(root)
 	if err != nil {
 		return "", err
 	}
-	folder, err := reader.resolved(filepath.Join(root, path))
+	item, err := reader.resolved(filepath.Join(root, path))
 	if err != nil {
 		return "", err
 	}
-	return folder, reader.checkFolder(realRoot, folder)
+	return item, reader.checkInside(realRoot, item)
 }
 
 func (reader FolderReader) resolved(path string) (string, error) {
@@ -66,11 +74,11 @@ func (reader FolderReader) resolved(path string) (string, error) {
 	return real, nil
 }
 
-func (reader FolderReader) checkFolder(realRoot string, folder string) error {
-	if !(PathRule{}).Inside(realRoot, folder) {
+func (reader FolderReader) checkInside(realRoot string, item string) error {
+	if !(PathRule{}).Inside(realRoot, item) {
 		return problem.Messages{}.Outside()
 	}
-	return reader.checkIsFolder(folder)
+	return nil
 }
 
 func (reader FolderReader) checkIsFolder(folder string) error {
@@ -142,6 +150,10 @@ func (reader FolderReader) itemView(name string, kind string, info fs.FileInfo) 
 		Name: name, Kind: kind, SizeBytes: uint64(info.Size()), ModifiedSeconds: &modified,
 		Hidden: names.Hidden(name), Opens: kind == reader.fileKind() && names.Opens(name),
 	}
+}
+
+func (reader FolderReader) View(path string, items []ItemView) FolderView {
+	return reader.viewOf(path, reader.sorted(items))
 }
 
 func (reader FolderReader) Sorted(items []ItemView) []ItemView {

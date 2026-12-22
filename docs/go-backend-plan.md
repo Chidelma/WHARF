@@ -62,6 +62,19 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
   shapes for `NotSignedIn` and `RoleMissing`, but `kyckr test` (f7fe8dc4)
   does not know those types yet. The handler comes back when it does.
 
+## Archives
+
+- The owner chose Go's standard library only (2026-12-21). The Go back end
+  opens zip (stored and deflate), tar, tar.gz and tar.bz2 files as folders.
+  7z, tar.xz and tar.zst files and every disk image stay plain files after
+  the switch: `opens` is false, and asking for one as a folder answers 400
+  "this is not a folder" where the Rust server answers 422.
+- A broken archive answers 422 in both servers, but the text after "this file
+  cannot be opened:" comes from each library, so it differs.
+- The Rust server keeps the last 8 archive indexes in memory. Go handlers may
+  run in several short-lived processes, so the Go back end reads the archive
+  again for every listing. A large tar.gz is slower to browse there.
+
 ## Slices
 
 | Slice | What | Status |
@@ -70,7 +83,8 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
 | G2a Drives for the admin | `GET /api/drives` (network drives) and `GET /api/drives/{id}/items` (folders of a shared drive, Vaults hidden), same JSON as Rust | Done |
 | G2b1 People | Accounts, a vault on the first visit, My files and Shared places | Done |
 | G2b2 Sharing | The shared list, shared folders and share marks from `shares.json` | Done |
-| G2c Containers and the computer | Zip files and disk images as folders, the computer's own drives | |
+| G2c1 Archives | Zip, tar, tar.gz and tar.bz2 files as read-only folders, Go standard library only | Done |
+| G2c2 The computer | Signing in on the computer and the computer's own drives | |
 | G3 Downloads | Files through `@FileAnswer` | |
 | G4 Uploads | Uploads through `@FromBodyFile` | |
 | G5 Changes | Write routes: new folder, rename, move, delete, share | |

@@ -154,9 +154,17 @@ func TestWharfNamesAreKnown(t *testing.T) {
 	testkit.NewCheck(t).True(!browse.ItemNames{}.IsWharfs("wharf"))
 }
 
-func TestDiskImagesOpen(t *testing.T) {
-	testkit.NewCheck(t).True(browse.ItemNames{}.Opens("Disk.Qcow2"))
+func TestOnlyArchivesThatGoReadsOpen(t *testing.T) {
+	testkit.NewCheck(t).True(browse.ItemNames{}.Opens("Photos.TGZ"))
+	testkit.NewCheck(t).True(!browse.ItemNames{}.Opens("Disk.Qcow2"))
+	testkit.NewCheck(t).True(!browse.ItemNames{}.Opens("Old.7z"))
 	testkit.NewCheck(t).True(!browse.ItemNames{}.Opens("notes.txt"))
+}
+
+func TestAViewIsSortedAndLimited(t *testing.T) {
+	view := browse.NewFolderReader(browse.NewPrivateFolders(nil)).View("in", []browse.ItemView{{Name: "b", Kind: "file"}, {Name: "a", Kind: "folder"}})
+	testkit.NewCheck(t).Equal("a", view.Items[0].Name)
+	testkit.NewCheck(t).Equal("in", view.Path)
 }
 
 func TestAFolderAnswerHasTheFieldsOfTheRustServer(t *testing.T) {

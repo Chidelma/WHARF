@@ -1,6 +1,7 @@
 package places_test
 
 import (
+	"archive/zip"
 	"errors"
 	"os"
 	"path/filepath"
@@ -250,4 +251,45 @@ func TestAMissingFolderInMyFilesIsNotFound(t *testing.T) {
 	found, key := sharedSetUp(t, "read-write")
 	_, err := found.Items(person("ada"), "mine-"+key, "nothing")
 	testkit.NewCheck(t).Equal("this folder does not exist", err.Error())
+}
+
+func addZip(path string) {
+	file, _ := os.Create(path)
+	writer := zip.NewWriter(file)
+	writer.Create("day1/a.jpg")
+	writer.Close()
+	file.Close()
+}
+
+func TestTheAdminOpensAZipReadOnly(t *testing.T) {
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, "Photos"), 0o755)
+	found, key := sharingSetUpAt(t, root, "read-write", `{"shares":[]}`)
+	addZip(filepath.Join(root, "Photos", "trip.zip"))
+	view, err := found.Items(admin(), key, "Photos/trip.zip")
+	testkit.NewCheck(t).NoError(err)
+	testkit.NewCheck(t).Equal("day1", view.Items[0].Name)
+	testkit.NewCheck(t).True(view.Archive && view.ReadOnly)
+}
+
+func TestAPersonOpensAZipInMyFiles(t *testing.T) {
+	root := t.TempDir()
+	found, key := sharingSetUpAt(t, root, "read-write", `{"shares":[]}`)
+	addZip(filepath.Join(root, "Vaults", "ada", "trip.zip"))
+	view, err := found.Items(person("ada"), "mine-"+key, "trip.zip/day1")
+	testkit.NewCheck(t).NoError(err)
+	testkit.NewCheck(t).Equal("a.jpg", view.Items[0].Name)
+	testkit.NewCheck(t).True(view.ReadOnly && len(view.Shares) == 0)
+}
+
+func TestASharedZipIsReadOnlyEvenWithEdit(t *testing.T) {
+	root := t.TempDir()
+	key := drives.DriveKey{}.Of(root)
+	shares := `{"shares":[{"id":"1","label":"Trip","place":{"owner":"ada","drive":"` + key + `","path":"trip.zip"},"people":{"bea":"edit"}}]}`
+	found, _ := sharingSetUpAt(t, root, "read-write", shares)
+	addZip(filepath.Join(root, "Vaults", "ada", "trip.zip"))
+	view, err := found.Items(person("Bea"), "shared-"+key, "Trip/day1")
+	testkit.NewCheck(t).NoError(err)
+	testkit.NewCheck(t).Equal("Trip/day1", view.Path)
+	testkit.NewCheck(t).True(view.ReadOnly && view.Archive)
 }

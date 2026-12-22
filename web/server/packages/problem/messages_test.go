@@ -65,3 +65,14 @@ func TestVaultNotMadeNamesTheReason(t *testing.T) {
 	testkit.NewCheck(t).True(errors.As(err, &broken))
 	testkit.NewCheck(t).Equal("the accounts cannot be saved: the vault folder cannot be made: disk full", err.Error())
 }
+
+func TestTooManyItemsCannotBeOpened(t *testing.T) {
+	var unopened *problem.Unopened
+	err := problem.Messages{}.TooManyItems()
+	testkit.NewCheck(t).True(errors.As(err, &unopened))
+	testkit.NewCheck(t).Equal("there are too many items to show", err.Error())
+}
+
+func TestAnUnopenedFileGivesItsReason(t *testing.T) {
+	testkit.NewCheck(t).Equal("this file cannot be opened: broken", problem.Messages{}.Unopened("broken").Error())
+}

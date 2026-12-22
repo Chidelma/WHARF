@@ -3,6 +3,8 @@ package browse
 import (
 	"slices"
 	"strings"
+
+	"wharf/archives"
 )
 
 type ItemNames struct{}
@@ -15,13 +17,6 @@ func (ItemNames) ownEndings() []string {
 	return []string{".wharf-part", ".wharf-upload"}
 }
 
-func (ItemNames) openingEndings() []string {
-	return []string{
-		".zip", ".7z", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz", ".tar.zst", ".tzst",
-		".dmg", ".iso", ".img", ".raw", ".cdr", ".sparseimage", ".sparsebundle", ".qcow2", ".vmdk", ".vdi", ".vhd", ".vhdx",
-	}
-}
-
 func (ItemNames) hiddenMark() string {
 	return "."
 }
@@ -31,7 +26,7 @@ func (names ItemNames) IsWharfs(name string) bool {
 }
 
 func (names ItemNames) Opens(name string) bool {
-	return names.endsWithAny(strings.ToLower(name), names.openingEndings())
+	return archives.ArchiveKind{}.Opens(name)
 }
 
 func (names ItemNames) Hidden(name string) bool {

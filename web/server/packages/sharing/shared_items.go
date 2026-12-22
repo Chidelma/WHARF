@@ -7,6 +7,7 @@ import (
 
 	"wharf/accounts"
 	"wharf/browse"
+	"wharf/containers"
 	"wharf/problem"
 )
 
@@ -53,9 +54,10 @@ func (items SharedItems) Folder(drivePath string, driveKey string, visitor strin
 	if err != nil {
 		return browse.FolderView{}, err
 	}
-	view, err := browse.NewFolderReader(browse.NewPrivateFolders(nil)).Read(items.target(drivePath, owner, share), rest)
+	vault := accounts.VaultFolder{}.Path(drivePath, owner)
+	view, err := containers.NewFolders(browse.NewPrivateFolders(nil)).ReadBelow(vault, share.Place.Path, rest)
 	view.Path = path
-	view.ReadOnly = share.LevelFor(accounts.AccountName{}.Key(visitor)) != items.editLevel()
+	view.ReadOnly = view.ReadOnly || share.LevelFor(accounts.AccountName{}.Key(visitor)) != items.editLevel()
 	return view, err
 }
 

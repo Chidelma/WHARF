@@ -32,6 +32,13 @@
   list like the Rust server, with the marks of the items the person shared.
   "Shared" lists what other people shared with the person, with the owner
   and the right, and shared folders open without a way out through links.
+- Archives in the Go back end: zip, tar, tar.gz (`.tgz`) and tar.bz2
+  (`.tbz2`) files open as read-only folders, for the admin, in My files and in
+  Shared, with the same JSON as the Rust server (names, sizes, times, links
+  and `..` names left out, at most 500,000 entries). The Go back end uses
+  only Go's standard library, so 7z, tar.xz and tar.zst files and disk images
+  do not open as folders there: their `opens` flag is false and they show as
+  plain files.
   `accounts.lock` next to `accounts.json` keeps two first visits at
   once from making two accounts.
 

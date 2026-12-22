@@ -41,3 +41,11 @@ func (Messages) SignInFirst() error {
 func (Messages) VaultNotMade(reason error) error {
 	return &NotSaved{Message: "the accounts cannot be saved: the vault folder cannot be made: " + OsError{}.Text(reason)}
 }
+
+func (Messages) TooManyItems() error {
+	return &Unopened{Message: "there are too many items to show"}
+}
+
+func (Messages) Unopened(reason string) error {
+	return &Unopened{Message: "this file cannot be opened: " + reason}
+}

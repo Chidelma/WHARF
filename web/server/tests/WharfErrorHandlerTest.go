@@ -28,3 +28,7 @@ func (test *WharfErrorHandlerTest) TestSignInKeepsTheMessage() {
 func (test *WharfErrorHandlerTest) TestNotSavedKeepsTheMessage() {
 	Assert.Equals("full", (&WharfErrorHandler{}).NotSaved(&problem.NotSaved{Message: "full"}).Message)
 }
+
+func (test *WharfErrorHandlerTest) TestCannotOpenKeepsTheMessage() {
+	Assert.Equals("too many", (&WharfErrorHandler{}).CannotOpen(&problem.Unopened{Message: "too many"}).Message)
+}

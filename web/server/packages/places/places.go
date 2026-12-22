@@ -6,6 +6,7 @@ import (
 
 	"wharf/accounts"
 	"wharf/browse"
+	"wharf/containers"
 	"wharf/drives"
 	"wharf/problem"
 	"wharf/settings"
@@ -183,8 +184,7 @@ func (places Places) personDrive(visitor Visitor, key string) (settings.SharedDr
 	return places.catalog.PeopleDrive(key)
 }
 
-func (Places) read(drive settings.SharedDrive, root string, path string, private browse.PrivateFolders) (browse.FolderView, error) {
-	view, err := browse.NewFolderReader(private).Read(root, path)
-	view.ReadOnly = !drive.Writable()
-	return view, err
+func (places Places) read(drive settings.SharedDrive, root string, path string, private browse.PrivateFolders) (browse.FolderView, error) {
+	view, err := containers.NewFolders(private).Read(root, path)
+	return places.limitedByDrive(view, drive), err
 }
