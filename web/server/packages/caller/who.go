@@ -23,7 +23,7 @@ func (who Who) Known() bool {
 }
 
 func (who Who) User() string {
-	if who.Admin {
+	if who.Name == "" {
 		return who.adminUser()
 	}
 	return who.Name

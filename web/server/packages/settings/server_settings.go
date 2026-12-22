@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"wharf/network"
 )
@@ -14,6 +15,7 @@ type ServerSettings struct {
 	PeopleFrom   *PeopleSource       `json:"people_from"`
 	SharedDrives []SharedDrive       `json:"shared_drives"`
 	People       PeopleSetup         `json:"people"`
+	Folder       string              `json:"-"`
 }
 
 func (ServerSettings) settingsName() string {
@@ -45,6 +47,7 @@ func (ServerSettings) parse(path string, data []byte) (ServerSettings, error) {
 	if err := json.Unmarshal(data, &found); err != nil {
 		return ServerSettings{}, fmt.Errorf("the settings file %s is not valid: %w", path, err)
 	}
+	found.Folder = filepath.Dir(path)
 	return found, found.check()
 }
 

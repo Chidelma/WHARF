@@ -25,14 +25,6 @@ func (Finder) hopSeparator() string {
 	return ","
 }
 
-func FromRequest(request *http.Request) Who {
-	found, err := settings.FromEnvironment()
-	if err != nil {
-		return Who{Problem: err.Error()}
-	}
-	return NewFinder(found).Find(request)
-}
-
 func NewFinder(found settings.ServerSettings) Finder {
 	return Finder{settings: found}
 }

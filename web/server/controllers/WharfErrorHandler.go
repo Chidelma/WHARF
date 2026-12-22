@@ -26,3 +26,15 @@ func (handler *WharfErrorHandler) NotAllowed(failure *problem.BadRequest) ErrorM
 func (handler *WharfErrorHandler) CannotRead(failure *problem.Unreadable) ErrorMessage {
 	return ErrorMessage{Message: failure.Message}
 }
+
+// @HandlesError
+// @ResponseStatus(401)
+func (handler *WharfErrorHandler) SignIn(failure *problem.Unauthorized) ErrorMessage {
+	return ErrorMessage{Message: failure.Message}
+}
+
+// @HandlesError
+// @ResponseStatus(500)
+func (handler *WharfErrorHandler) NotSaved(failure *problem.NotSaved) ErrorMessage {
+	return ErrorMessage{Message: failure.Message}
+}

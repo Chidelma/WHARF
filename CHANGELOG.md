@@ -24,8 +24,14 @@
   admin, with the same JSON, status codes and error messages as the Rust
   server: the network drives with their space, and the folders of a shared
   drive in the same order, without Wharf's own files and without the private
-  Vaults folder. People, zip files and the computer's own drives come in the
-  next slices.
+  Vaults folder. Zip files and the computer's own drives come in a later
+  slice.
+- People in the Go back end: the VPN name is checked like in the Rust server,
+  a person's vault folder is made on the first visit, and `accounts.json` is
+  written in the same format. A person sees "My files" and "Shared"; My files
+  list like the Rust server. Items shared by other people come in the next
+  slice. `accounts.lock` next to `accounts.json` keeps two first visits at
+  once from making two accounts.
 
 ### Choose many items
 

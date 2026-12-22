@@ -51,3 +51,17 @@ func TestUnreadableNamesTheReason(t *testing.T) {
 	testkit.NewCheck(t).True(errors.As(err, &broken))
 	testkit.NewCheck(t).Equal("the folder cannot be read: permission denied", err.Error())
 }
+
+func TestSignInFirstIsUnauthorized(t *testing.T) {
+	var refused *problem.Unauthorized
+	err := problem.Messages{}.SignInFirst()
+	testkit.NewCheck(t).True(errors.As(err, &refused))
+	testkit.NewCheck(t).Equal("sign in first", err.Error())
+}
+
+func TestVaultNotMadeNamesTheReason(t *testing.T) {
+	var broken *problem.NotSaved
+	err := problem.Messages{}.VaultNotMade(errors.New("disk full"))
+	testkit.NewCheck(t).True(errors.As(err, &broken))
+	testkit.NewCheck(t).Equal("the accounts cannot be saved: the vault folder cannot be made: disk full", err.Error())
+}

@@ -33,13 +33,20 @@ func setUp(t *testing.T, access string) (places.Places, string) {
 	root := t.TempDir()
 	os.MkdirAll(filepath.Join(root, "Vaults", "ada"), 0o755)
 	os.MkdirAll(filepath.Join(root, "Photos"), 0o755)
-	found := settings.ServerSettings{SharedDrives: []settings.SharedDrive{{Path: root, Access: access}}}
+	found := settings.ServerSettings{
+		SharedDrives: []settings.SharedDrive{{Path: root, Access: access}},
+		People:       settings.PeopleSetup{Drives: []string{root}},
+	}
 	list := volumes.NewVolumeList(fixedMounts{paths: []string{root}}, noSpace{}, time.Second)
 	return places.New(found, list), drives.DriveKey{}.Of(root)
 }
 
-func admin() []string {
-	return []string{"Admin"}
+func admin() places.Visitor {
+	return places.Visitor{Roles: []string{"Admin"}}
+}
+
+func person(name string) places.Visitor {
+	return places.Visitor{Name: name, Roles: []string{"Person"}}
 }
 
 func TestTheAdminSeesTheDrives(t *testing.T) {
@@ -51,7 +58,7 @@ func TestTheAdminSeesTheDrives(t *testing.T) {
 
 func TestAPersonSeesNoAdminDrives(t *testing.T) {
 	found, _ := setUp(t, "read-write")
-	testkit.NewCheck(t).True(len(found.Drives([]string{"Person"})) == 0)
+	testkit.NewCheck(t).True(len(found.Drives(places.Visitor{Roles: []string{"Person"}})) == 0)
 }
 
 func TestTheAdminOpensASharedDrive(t *testing.T) {
@@ -77,14 +84,14 @@ func TestTheAdminCannotOpenTheVaultsFolder(t *testing.T) {
 
 func TestAPersonCannotOpenADrive(t *testing.T) {
 	found, id := setUp(t, "read-write")
-	_, err := found.Items([]string{"Person"}, id, "")
+	_, err := found.Items(places.Visitor{Roles: []string{"Person"}}, id, "")
 	var refused *problem.Forbidden
 	testkit.NewCheck(t).True(errors.As(err, &refused))
 }
 
 func TestABadPathIsRefusedFirst(t *testing.T) {
 	found, id := setUp(t, "read-write")
-	_, err := found.Items([]string{"Person"}, id, "../x")
+	_, err := found.Items(person("ada"), id, "../x")
 	testkit.NewCheck(t).Equal("this path is not allowed", err.Error())
 }
 
@@ -98,4 +105,74 @@ func TestWithoutSettingsTheSetupFails(t *testing.T) {
 	os.Unsetenv("WHARF_CONFIG")
 	_, err := places.FromEnvironment()
 	testkit.NewCheck(t).True(err != nil)
+}
+
+func TestAPersonSeesMyFilesAndShared(t *testing.T) {
+	found, id := setUp(t, "read-write")
+	views := found.Drives(person("ada"))
+	testkit.NewCheck(t).True(len(views) == 2)
+	testkit.NewCheck(t).Equal("mine-"+id, views[0].Id)
+	testkit.NewCheck(t).Equal("Shared", views[1].Name)
+	testkit.NewCheck(t).True(views[0].Vault && views[0].Writable)
+}
+
+func TestANamedAdminSeesMyFilesThenTheDrives(t *testing.T) {
+	found, _ := setUp(t, "read-write")
+	views := found.Drives(places.Visitor{Name: "ada", Roles: []string{"Admin"}})
+	testkit.NewCheck(t).True(len(views) == 3)
+	testkit.NewCheck(t).True(!views[0].Vault)
+	testkit.NewCheck(t).Equal("mine", views[0].Place)
+}
+
+func TestAPersonOpensTheirVault(t *testing.T) {
+	found, id := setUp(t, "read-write")
+	view, err := found.Items(person("bea"), "mine-"+id, "")
+	testkit.NewCheck(t).NoError(err)
+	testkit.NewCheck(t).True(len(view.Items) == 0)
+	testkit.NewCheck(t).True(!view.ReadOnly)
+}
+
+func TestMyFilesOnAReadOnlyDriveAreReadOnly(t *testing.T) {
+	found, id := setUp(t, "read-only")
+	view, _ := found.Items(person("ada"), "mine-"+id, "")
+	testkit.NewCheck(t).True(view.ReadOnly)
+}
+
+func TestMyFilesNeedAName(t *testing.T) {
+	found, id := setUp(t, "read-write")
+	_, err := found.Items(places.Visitor{Roles: []string{"Admin"}}, "mine-"+id, "")
+	var refused *problem.Unauthorized
+	testkit.NewCheck(t).True(errors.As(err, &refused))
+}
+
+func TestAVaultThatCannotBeMadeIsReported(t *testing.T) {
+	found, id := setUp(t, "read-write")
+	_, err := found.Items(person("a/b"), "mine-"+id, "")
+	var broken *problem.NotSaved
+	testkit.NewCheck(t).True(errors.As(err, &broken))
+}
+
+func TestMyFilesOnAnUnknownDriveAreNotShared(t *testing.T) {
+	found, _ := setUp(t, "read-write")
+	_, err := found.Items(person("ada"), "mine-0000000000000000", "")
+	testkit.NewCheck(t).Equal("this drive is not shared", err.Error())
+}
+
+func TestTheSharedListIsEmptyWithoutShares(t *testing.T) {
+	found, id := setUp(t, "read-write")
+	view, err := found.Items(person("ada"), "shared-"+id, "")
+	testkit.NewCheck(t).NoError(err)
+	testkit.NewCheck(t).True(view.ReadOnly && len(view.Items) == 0)
+}
+
+func TestASharedFolderWithoutSharesDoesNotExist(t *testing.T) {
+	found, id := setUp(t, "read-write")
+	_, err := found.Items(person("ada"), "shared-"+id, "Trip")
+	testkit.NewCheck(t).Equal("this folder does not exist", err.Error())
+}
+
+func TestTheSharedListNeedsADriveForPeople(t *testing.T) {
+	found, _ := setUp(t, "read-write")
+	_, err := found.Items(person("ada"), "shared-0000000000000000", "")
+	testkit.NewCheck(t).Equal("this drive is not shared", err.Error())
 }

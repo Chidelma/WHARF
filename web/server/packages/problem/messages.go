@@ -33,3 +33,11 @@ func (Messages) AdminOnly() error {
 func (Messages) Unreadable(reason string) error {
 	return &Unreadable{Message: "the folder cannot be read: " + reason}
 }
+
+func (Messages) SignInFirst() error {
+	return &Unauthorized{Message: "sign in first"}
+}
+
+func (Messages) VaultNotMade(reason error) error {
+	return &NotSaved{Message: "the accounts cannot be saved: the vault folder cannot be made: " + OsError{}.Text(reason)}
+}

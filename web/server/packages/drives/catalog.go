@@ -98,3 +98,48 @@ func (Catalog) spaceOf(space *volumes.Space) (*uint64, *uint64) {
 	}
 	return &space.TotalBytes, &space.FreeBytes
 }
+
+func (catalog Catalog) PeopleDrives() []string {
+	found := []string{}
+	for _, drive := range catalog.PeopleSharedDrives() {
+		found = append(found, drive.Path)
+	}
+	return found
+}
+
+func (catalog Catalog) PeopleSharedDrives() []settings.SharedDrive {
+	found := []settings.SharedDrive{}
+	for _, drive := range catalog.Connected() {
+		found = append(found, catalog.openDrive(drive)...)
+	}
+	return found
+}
+
+func (catalog Catalog) openDrive(drive settings.SharedDrive) []settings.SharedDrive {
+	if len(catalog.ifOpen(drive.Path)) == 0 {
+		return []settings.SharedDrive{}
+	}
+	return []settings.SharedDrive{drive}
+}
+
+func (catalog Catalog) ifOpen(path string) []string {
+	if !slices.Contains(catalog.settings.People.Drives, path) {
+		return []string{}
+	}
+	return []string{path}
+}
+
+func (catalog Catalog) PeopleDrive(key string) (settings.SharedDrive, error) {
+	drive, err := catalog.SharedDrive(key)
+	if err != nil {
+		return drive, err
+	}
+	return drive, catalog.openCheck(drive.Path)
+}
+
+func (catalog Catalog) openCheck(path string) error {
+	if len(catalog.ifOpen(path)) == 0 {
+		return problem.Messages{}.NotShared()
+	}
+	return nil
+}

@@ -20,3 +20,11 @@ func (test *WharfErrorHandlerTest) TestNotAllowedKeepsTheMessage() {
 func (test *WharfErrorHandlerTest) TestCannotReadKeepsTheMessage() {
 	Assert.Equals("broken", (&WharfErrorHandler{}).CannotRead(&problem.Unreadable{Message: "broken"}).Message)
 }
+
+func (test *WharfErrorHandlerTest) TestSignInKeepsTheMessage() {
+	Assert.Equals("sign in first", (&WharfErrorHandler{}).SignIn(&problem.Unauthorized{Message: "sign in first"}).Message)
+}
+
+func (test *WharfErrorHandlerTest) TestNotSavedKeepsTheMessage() {
+	Assert.Equals("full", (&WharfErrorHandler{}).NotSaved(&problem.NotSaved{Message: "full"}).Message)
+}

@@ -12,7 +12,7 @@ func (controller *DrivesController) GetDrives(
 	// @FromIdentity
 	identity Identity) ([]DriveView, error) {
 	found, err := places.FromEnvironment()
-	return controller.views(found.Drives(identity.Roles)), err
+	return controller.views(found.Drives(controller.visitorOf(identity))), err
 }
 
 // @GetRoute("/{id}/items")
@@ -27,7 +27,7 @@ func (controller *DrivesController) GetItems(
 	if err != nil {
 		return FolderView{}, err
 	}
-	view, err := found.Items(identity.Roles, id, controller.pathOf(path))
+	view, err := found.Items(controller.visitorOf(identity), id, controller.pathOf(path))
 	return FolderView{FolderView: view}, err
 }
 
@@ -37,6 +37,10 @@ func (controller *DrivesController) views(found []drives.DriveView) []DriveView 
 		views = append(views, DriveView{DriveView: view})
 	}
 	return views
+}
+
+func (controller *DrivesController) visitorOf(identity Identity) places.Visitor {
+	return places.Visitor{Name: identity.Name, Roles: identity.Roles}
 }
 
 func (controller *DrivesController) pathOf(path *string) string {

@@ -98,3 +98,41 @@ func TestADriveForPeopleIsOpen(t *testing.T) {
 	views := adminViews()
 	testkit.NewCheck(t).True(views[2].Open && !views[1].Open)
 }
+
+func TestOnlyMountedDrivesForPeopleAreListed(t *testing.T) {
+	found := catalog().PeopleDrives()
+	testkit.NewCheck(t).True(len(found) == 1)
+	testkit.NewCheck(t).Equal("/Volumes/HAVEN", found[0])
+}
+
+func TestADriveForPeopleIsFound(t *testing.T) {
+	drive, err := catalog().PeopleDrive(drives.DriveKey{}.Of("/Volumes/HAVEN"))
+	testkit.NewCheck(t).NoError(err)
+	testkit.NewCheck(t).Equal("/Volumes/HAVEN", drive.Path)
+}
+
+func TestADriveClosedForPeopleIsNotShared(t *testing.T) {
+	_, err := catalog().PeopleDrive(drives.DriveKey{}.Of("/Volumes/ATLAS"))
+	testkit.NewCheck(t).Equal("this drive is not shared", err.Error())
+}
+
+func TestAnUnknownDriveIsNotSharedWithPeople(t *testing.T) {
+	_, err := catalog().PeopleDrive("0000000000000000")
+	testkit.NewCheck(t).Equal("this drive is not shared", err.Error())
+}
+
+func TestHomePlacesComeInPairs(t *testing.T) {
+	space := &volumes.Space{TotalBytes: 1000, FreeBytes: 400}
+	views := drives.NewHomePlaces(catalog(), []volumes.Volume{volumes.VolumeAt("/Volumes/HAVEN", space)}).Views(true)
+	testkit.NewCheck(t).True(len(views) == 2)
+	testkit.NewCheck(t).Equal("mine-c546be5efa73b26b", views[0].Id)
+	testkit.NewCheck(t).Equal("shared-c546be5efa73b26b", views[1].Id)
+	testkit.NewCheck(t).Equal("HAVEN", views[0].DriveName)
+	testkit.NewCheck(t).True(*views[0].FreeBytes == 400 && views[0].Vault && views[0].Shared)
+}
+
+func TestAHomePlaceWithoutAVolumeHasNoSpace(t *testing.T) {
+	views := drives.NewHomePlaces(catalog(), nil).Views(false)
+	testkit.NewCheck(t).Equal("HAVEN", views[0].DriveName)
+	testkit.NewCheck(t).True(views[0].TotalBytes == nil && !views[0].Vault)
+}

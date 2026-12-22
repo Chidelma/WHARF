@@ -3,8 +3,6 @@ package caller_test
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"wharf/caller"
@@ -96,17 +94,6 @@ func TestAnUnreadablePeerIsNobody(t *testing.T) {
 	testkit.NewCheck(t).True(!who.Known())
 }
 
-func TestMissingSettingsGiveAProblem(t *testing.T) {
-	t.Setenv("WHARF_CONFIG", "")
-	who := caller.FromRequest(requestFrom("127.0.0.1", "127.0.0.1"))
-	testkit.NewCheck(t).Equal("WHARF_CONFIG does not name the settings file (server.json)", who.Problem)
-	testkit.NewCheck(t).True(!who.Known())
-}
-
-func TestSettingsFromTheFileFindTheAdmin(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "server.json")
-	testkit.NewCheck(t).NoError(os.WriteFile(path, []byte(`{"admin_from":["127.0.0.1"]}`), 0o600))
-	t.Setenv("WHARF_CONFIG", path)
-	who := caller.FromRequest(requestFrom("127.0.0.1", "127.0.0.1"))
-	testkit.NewCheck(t).True(who.Admin)
+func TestANamedAdminIsCalledByName(t *testing.T) {
+	testkit.NewCheck(t).Equal("Ada", caller.Who{Name: "Ada", Admin: true}.User())
 }
