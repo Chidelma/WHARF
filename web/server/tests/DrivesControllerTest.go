@@ -1,0 +1,50 @@
+import (
+	"errors"
+	"os"
+	"path/filepath"
+
+	"wharf/problem"
+)
+
+// @Test(WharfTestSetup, {"partition":"tests"})
+type DrivesControllerTest struct {
+	behaviors *BehaviorContext
+}
+
+func (test *DrivesControllerTest) settingsFile() string {
+	folder, _ := os.MkdirTemp("", "wharf-drives-test")
+	file := filepath.Join(folder, "server.json")
+	_ = os.WriteFile(file, []byte(`{"shared_drives":[]}`), 0o600)
+	return file
+}
+
+func (test *DrivesControllerTest) TestAPersonSeesNoAdminDrives() {
+	os.Setenv("WHARF_CONFIG", test.settingsFile())
+	views, err := (&DrivesController{}).GetDrives(Identity{User: "ada", Roles: []string{"Person"}})
+	os.Unsetenv("WHARF_CONFIG")
+	Assert.IsTrue(err == nil)
+	Assert.Equals(0, len(views))
+}
+
+func (test *DrivesControllerTest) TestAnUnknownDriveIsNotShared() {
+	os.Setenv("WHARF_CONFIG", test.settingsFile())
+	_, err := (&DrivesController{}).GetItems(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", nil)
+	os.Unsetenv("WHARF_CONFIG")
+	var missing *problem.NotFound
+	Assert.IsTrue(errors.As(err, &missing))
+	Assert.Equals("this drive is not shared", missing.Message)
+}
+
+func (test *DrivesControllerTest) TestAPathWithParentStepsIsRefused() {
+	os.Setenv("WHARF_CONFIG", test.settingsFile())
+	path := "a/../b"
+	_, err := (&DrivesController{}).GetItems(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", &path)
+	os.Unsetenv("WHARF_CONFIG")
+	var bad *problem.BadRequest
+	Assert.IsTrue(errors.As(err, &bad))
+}
+
+func (test *DrivesControllerTest) TestItemsWithoutSettingsFail() {
+	_, err := (&DrivesController{}).GetItems(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", nil)
+	Assert.IsTrue(err != nil)
+}

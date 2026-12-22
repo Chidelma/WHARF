@@ -1,0 +1,22 @@
+import "wharf/problem"
+
+// @Test(WharfTestSetup, {"partition":"tests"})
+type WharfErrorHandlerTest struct {
+	behaviors *BehaviorContext
+}
+
+func (test *WharfErrorHandlerTest) TestMissingKeepsTheMessage() {
+	Assert.Equals("gone", (&WharfErrorHandler{}).Missing(&problem.NotFound{Message: "gone"}).Message)
+}
+
+func (test *WharfErrorHandlerTest) TestRefusedKeepsTheMessage() {
+	Assert.Equals("no", (&WharfErrorHandler{}).Refused(&problem.Forbidden{Message: "no"}).Message)
+}
+
+func (test *WharfErrorHandlerTest) TestNotAllowedKeepsTheMessage() {
+	Assert.Equals("bad", (&WharfErrorHandler{}).NotAllowed(&problem.BadRequest{Message: "bad"}).Message)
+}
+
+func (test *WharfErrorHandlerTest) TestCannotReadKeepsTheMessage() {
+	Assert.Equals("broken", (&WharfErrorHandler{}).CannotRead(&problem.Unreadable{Message: "broken"}).Message)
+}

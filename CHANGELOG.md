@@ -20,6 +20,12 @@
 - `scripts/gates-go.sh` checks the Go side: gofmt, go vet, go test at full
   coverage and `kyckr test --coverage`. The KWYCKR pin moves to KWYCKR
   develop 4280953, which links to today's `kyckr`.
+- `GET /api/drives` and `GET /api/drives/{id}/items` answer from Go for the
+  admin, with the same JSON, status codes and error messages as the Rust
+  server: the network drives with their space, and the folders of a shared
+  drive in the same order, without Wharf's own files and without the private
+  Vaults folder. People, zip files and the computer's own drives come in the
+  next slices.
 
 ### Choose many items
 

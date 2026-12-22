@@ -10,8 +10,10 @@ import (
 )
 
 type ServerSettings struct {
-	AdminFrom  network.AddressList `json:"admin_from"`
-	PeopleFrom *PeopleSource       `json:"people_from"`
+	AdminFrom    network.AddressList `json:"admin_from"`
+	PeopleFrom   *PeopleSource       `json:"people_from"`
+	SharedDrives []SharedDrive       `json:"shared_drives"`
+	People       PeopleSetup         `json:"people"`
 }
 
 func (ServerSettings) settingsName() string {

@@ -1,0 +1,28 @@
+import "wharf/problem"
+
+// @ErrorHandler
+type WharfErrorHandler struct{}
+
+// @HandlesError
+// @ResponseStatus(404)
+func (handler *WharfErrorHandler) Missing(failure *problem.NotFound) ErrorMessage {
+	return ErrorMessage{Message: failure.Message}
+}
+
+// @HandlesError
+// @ResponseStatus(403)
+func (handler *WharfErrorHandler) Refused(failure *problem.Forbidden) ErrorMessage {
+	return ErrorMessage{Message: failure.Message}
+}
+
+// @HandlesError
+// @ResponseStatus(400)
+func (handler *WharfErrorHandler) NotAllowed(failure *problem.BadRequest) ErrorMessage {
+	return ErrorMessage{Message: failure.Message}
+}
+
+// @HandlesError
+// @ResponseStatus(500)
+func (handler *WharfErrorHandler) CannotRead(failure *problem.Unreadable) ErrorMessage {
+	return ErrorMessage{Message: failure.Message}
+}

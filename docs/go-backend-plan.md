@@ -45,16 +45,22 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
   admin (role `Admin`);
 - the last hop is the proxy; when it is in `people_from.proxies`, the one
   value of the VPN header names the person (role `Person`).
-- G1 does not yet check the name against the people setup (who has a
-  vault, who is refused). That check comes with G2, before any route uses
-  the name.
+- G1 and G2a do not yet check the name against the people setup (who has a
+  vault, who is refused). That check comes with G2b, before any route uses
+  the name. Until then a person sees no drives in Go.
+- A caller who is not signed in gets 401 from Go, but with KYCKR's own text
+  body, not Wharf's `{"message":"sign in first"}`. KYCKR documents error
+  shapes for `NotSignedIn` and `RoleMissing`, but `kyckr test` (f7fe8dc4)
+  does not know those types yet. The handler comes back when it does.
 
 ## Slices
 
 | Slice | What | Status |
 | --- | --- | --- |
 | G1 Shell | Project shell, health, session view, identity provider, the address and settings rules | Done |
-| G2 Drives | Read-only JSON routes: drives, folders, details | |
+| G2a Drives for the admin | `GET /api/drives` (network drives) and `GET /api/drives/{id}/items` (folders of a shared drive, Vaults hidden), same JSON as Rust | Done |
+| G2b People | Accounts, a vault on the first visit, My files and Shared places, share marks | |
+| G2c Containers and the computer | Zip files and disk images as folders, the computer's own drives | |
 | G3 Downloads | Files through `@FileAnswer` | |
 | G4 Uploads | Uploads through `@FromBodyFile` | |
 | G5 Changes | Write routes: new folder, rename, move, delete, share | |

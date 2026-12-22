@@ -1,0 +1,35 @@
+package problem
+
+type Messages struct{}
+
+func (Messages) NotShared() error {
+	return &NotFound{Message: "this drive is not shared"}
+}
+
+func (Messages) NoSuchDrive() error {
+	return &NotFound{Message: "the server is not connected to this network drive now"}
+}
+
+func (Messages) FolderMissing() error {
+	return &NotFound{Message: "this folder does not exist"}
+}
+
+func (Messages) BadPath() error {
+	return &BadRequest{Message: "this path is not allowed"}
+}
+
+func (Messages) NotAFolder() error {
+	return &BadRequest{Message: "this is not a folder"}
+}
+
+func (Messages) Outside() error {
+	return &Forbidden{Message: "this folder leads outside its drive"}
+}
+
+func (Messages) AdminOnly() error {
+	return &Forbidden{Message: "only an admin can do this"}
+}
+
+func (Messages) Unreadable(reason string) error {
+	return &Unreadable{Message: "the folder cannot be read: " + reason}
+}
