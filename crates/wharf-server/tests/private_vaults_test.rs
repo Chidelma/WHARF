@@ -257,6 +257,21 @@ async fn the_admin_cannot_zip_a_vault() {
 }
 
 #[tokio::test]
+async fn the_admin_cannot_zip_a_vault_among_other_items() {
+    let fixture = Fixture::new();
+    let address = format!("/api/drives/{}/zip", fixture.id());
+    let mut request = Request::post(address)
+        .header("host", "localhost:8080")
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(Body::from("path=&names=Docs%2FVaults"))
+        .unwrap();
+    let peer: SocketAddr = ADMIN.parse().unwrap();
+    request.extensions_mut().insert(ConnectInfo(peer));
+    let answer = fixture.web.clone().oneshot(request).await.unwrap();
+    assert_eq!(answer.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn a_zip_of_the_whole_drive_leaves_the_vaults_out() {
     let fixture = Fixture::new();
     let address = format!("/api/drives/{}/zip?path=", fixture.id());

@@ -7,7 +7,7 @@ use wharf_files::ItemName;
 use zip::write::{SimpleFileOptions, StreamWriter};
 use zip::{CompressionMethod, ZipWriter};
 
-use crate::{BrowseError, PrivateFolders, ZipTime};
+use crate::{BrowseError, PrivateFolders, ZipItem, ZipTime};
 
 pub struct ZipFolder<'a> {
     private: &'a PrivateFolders,
@@ -27,6 +27,22 @@ impl ZipFolder<'_> {
         ZipFolder { private }.add_folder(&mut archive, folder, "")?;
         archive.finish().map_err(Self::failed)?;
         Ok(())
+    }
+
+    pub fn write_items<W: Write>(items: &[ZipItem], out: W) -> Result<(), BrowseError> {
+        let mut archive = ZipWriter::new_stream(out);
+        Self::add_items(&mut archive, items)?;
+        archive.finish().map_err(Self::failed)?;
+        Ok(())
+    }
+
+    fn add_items<W: Write>(archive: &mut Archive<W>, items: &[ZipItem]) -> Result<(), BrowseError> {
+        items.iter().try_for_each(|item| {
+            ZipFolder {
+                private: &item.private,
+            }
+            .add_named(archive, &item.path, &item.name, "")
+        })
     }
 
     fn add_folder<W: Write>(
@@ -52,7 +68,17 @@ impl ZipFolder<'_> {
         prefix: &str,
     ) -> Result<(), BrowseError> {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
-        match self.is_left_out(path, &name) {
+        self.add_named(archive, path, &name, prefix)
+    }
+
+    fn add_named<W: Write>(
+        &self,
+        archive: &mut Archive<W>,
+        path: &Path,
+        name: &str,
+        prefix: &str,
+    ) -> Result<(), BrowseError> {
+        match self.is_left_out(path, name) {
             true => Ok(()),
             false => self.add_item(archive, path, &format!("{prefix}{name}")),
         }

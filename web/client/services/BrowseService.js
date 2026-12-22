@@ -15,6 +15,7 @@ export default class BrowseService {
   static _CANNOT_OPEN = 'This folder cannot be opened. It may have been moved or deleted, or its drive is no longer shared.'
   static _COLUMNS = 'columns'
   static _CHOSEN = '.finder-browser [aria-selected="true"]'
+  static _NAME_SEPARATOR = '/'
 
   /** @type {ServerClient} */
   @Needs
@@ -49,6 +50,7 @@ export default class BrowseService {
   hasSelection = false
   manySelected = false
   selectionTitle = ''
+  shareName = ''
   selectionParts = ''
   selectionSize = ''
   _anchor = ''
@@ -61,6 +63,10 @@ export default class BrowseService {
   path = ''
   dropZone = ''
   zipUrl = ''
+  zipManyAddress = ''
+  chosenNamesText = ''
+  canZipMany = false
+  _inArchive = false
   /** @type {string[]} */
   _selectedNames = []
   message = ''
@@ -267,8 +273,11 @@ export default class BrowseService {
     this.rows = ItemUtils.marked(this.rows, names)
     this.countText = this._statusText(names.length, this.rows.length, this._plainCount)
     this.selectionTitle = this._titleOf(names.length)
+    this.shareName = this._shareNameOf(names)
     this.selectionParts = this._partsText(this.rows, names)
     this.selectionSize = this._sizeTextOf(this.rows, names)
+    this.chosenNamesText = names.join(BrowseService._NAME_SEPARATOR)
+    this.canZipMany = this._zipsMany()
     this.groups = GroupUtils.groupsOf(this.rows, this._choice.groupKey, Date.now() / 1000)
     this.columns = ColumnUtils.withCurrent(this._ancestors, this.path, this._columnTitle(), this.rows)
   }
@@ -361,6 +370,7 @@ export default class BrowseService {
     this.path = target.path
     this.dropZone = UploadUtils.zoneOf(target.drive, target.path)
     this.zipUrl = PreviewUtils.zipUrl(target.drive, target.path)
+    this.zipManyAddress = this._zipAddressOf(target.drive)
     this._choose([])
     await this._load()
     /** @type {FolderWatch} */
@@ -377,6 +387,7 @@ export default class BrowseService {
     this._folder = await this._folderAt(place.drive, place.path)
     this.message = this._messageOf(this._folder)
     this.writable = this._canWrite(place.drive, this._folder)
+    this._inArchive = this._isArchive(this._folder)
     this.rightText = ShareUtils.rightText(place, this.writable)
     this._arrange()
     await this._loadColumns()
@@ -536,6 +547,15 @@ export default class BrowseService {
    */
   _titleOf(count) {
     return `${count} items selected`
+  }
+
+  /**
+   * @param {string[]} names
+   * @returns {string}
+   */
+  _shareNameOf(names) {
+    const choices = [names.slice(0, 1).join(''), `${names.length} items`]
+    return choices[Number(names.length > 1)]
   }
 
   /**
@@ -815,5 +835,26 @@ export default class BrowseService {
    */
   _wordOf(part) {
     return part.count === 1 ? `1 ${part.one}` : `${part.count} ${part.many}`
+  }
+
+  /**
+   * @param {string} drive
+   * @returns {string}
+   */
+  _zipAddressOf(drive) {
+    return `/api/drives/${encodeURIComponent(drive)}/zip`
+  }
+
+  /**
+   * @param {FolderView | void} folder
+   * @returns {boolean}
+   */
+  _isArchive(folder) {
+    return folder?.archive === true
+  }
+
+  /** @returns {boolean} */
+  _zipsMany() {
+    return [this.manySelected, !this.isBucket, !this._inArchive].every(Boolean)
   }
 }

@@ -12,9 +12,15 @@
         <dd>{browse.selectionSize}</dd>
       </logic>
     </dl>
-    <div class="finder-details-buttons">
+    <form class="finder-details-buttons finder-details-buttons-stacked" method="post" :action="browse.zipManyAddress" target="finder-download">
+      <input type="hidden" name="path" :value="browse.path" />
+      <input type="hidden" name="names" :value="browse.chosenNamesText" />
+      <button type="submit" class="finder-details-button" :disabled="!browse.canZipMany">Download as zip</button>
       <button type="button" class="finder-details-button" on:click="browse.clearSelection()">Clear selection</button>
-    </div>
+    </form>
+    <logic :if="!browse.canZipMany">
+      <p class="finder-details-note">Items in an archive or a bucket download one at a time.</p>
+    </logic>
   </aside>
 </logic>
 <logic :if="view.showPane && browse.selected !== null && !browse.manySelected">

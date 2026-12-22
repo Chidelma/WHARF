@@ -160,3 +160,5 @@ tr[data-tac-drag-over] { background: color-mix(in srgb, var(--w-primary) 18%, tr
 @media (hover: none) { .finder-check { opacity: 1; } }
 @media (pointer: coarse) { .finder-check { width: 1.375rem; height: 1.375rem; } .finder-check::before { inset: -0.625rem; } }
 @media (prefers-reduced-motion: reduce) { .finder-check { transition: none; } }
+.finder-context-form { display: contents; }
+.finder-download { display: none; }

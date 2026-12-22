@@ -95,6 +95,7 @@ impl BucketRoutes {
             items: shown.map(Self::item_of).collect(),
             truncated: folder.truncated,
             read_only: false,
+            archive: false,
             shares: BTreeMap::new(),
         }))
     }

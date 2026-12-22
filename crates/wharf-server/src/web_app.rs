@@ -49,6 +49,11 @@ impl WebApp {
                 "/api/drives/{id}/sharing",
                 get(SharingRoutes::view).post(SharingRoutes::save),
             )
+            .route("/api/drives/{id}/sharing/look", post(SharingRoutes::look))
+            .route(
+                "/api/drives/{id}/sharing/many",
+                post(SharingRoutes::save_many),
+            )
             .route("/api/drives/{id}/items", get(ServerState::items))
             .route("/api/drives/{id}/watch", get(ServerState::watch))
             .route("/api/drives/{id}/file", get(PreviewRoutes::file))
@@ -68,7 +73,10 @@ impl WebApp {
                 put(UploadRoutes::send).layer(DefaultBodyLimit::disable()),
             )
             .route("/api/drives/{id}/uploads/check", post(UploadRoutes::check))
-            .route("/api/drives/{id}/zip", get(ZipRoutes::folder))
+            .route(
+                "/api/drives/{id}/zip",
+                get(ZipRoutes::folder).post(ZipRoutes::many),
+            )
             .route("/api/drives/{id}/search", get(SearchRoutes::search))
             .route(
                 "/api/buckets",
