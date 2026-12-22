@@ -136,3 +136,9 @@ func TestAHomePlaceWithoutAVolumeHasNoSpace(t *testing.T) {
 	testkit.NewCheck(t).Equal("HAVEN", views[0].DriveName)
 	testkit.NewCheck(t).True(views[0].TotalBytes == nil && !views[0].Vault)
 }
+
+func TestAPathHasAnIdAndAName(t *testing.T) {
+	testkit.NewCheck(t).Equal(drives.DriveKey{}.Of("/Volumes/HAVEN"), catalog().IdOf("/Volumes/HAVEN"))
+	testkit.NewCheck(t).Equal("HAVEN", catalog().NameOf("/Volumes/HAVEN"))
+	testkit.NewCheck(t).Equal("/far/drive", catalog().NameOf("/far/drive"))
+}

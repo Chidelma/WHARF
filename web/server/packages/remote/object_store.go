@@ -55,6 +55,15 @@ func (objects ObjectStore) allPages(prefix string, most int) (ObjectFolder, erro
 func (objects ObjectStore) page(prefix string, next string) (objectPage, error) {
 	query := url.Values{"list-type": {"2"}, "delimiter": {"/"}, "prefix": {prefix}}
 	objects.store.addToken(query, next)
+	return objects.asked(query)
+}
+
+func (objects ObjectStore) Empty() (bool, error) {
+	page, err := objects.asked(url.Values{"list-type": {"2"}, "max-keys": {"1"}})
+	return len(page.Objects) == 0, err
+}
+
+func (objects ObjectStore) asked(query url.Values) (objectPage, error) {
 	reply, err := objects.store.send(http.MethodGet, objects.store.bucketPath(), query, nil, objects.listing())
 	if err != nil {
 		return objectPage{}, err

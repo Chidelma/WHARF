@@ -197,3 +197,14 @@ func TestARefreshThatCannotSaveStillAnswersTheHosts(t *testing.T) {
 	os.MkdirAll(filepath.Join(filepath.Dir(setup.file), "server-buckets", "account.json"), 0o700)
 	testkit.NewCheck(t).Equal("127.0.0.1", hostsText(setup.board.Refresh()))
 }
+
+func TestTheBoardFindsABucketByPlaceOrAddress(t *testing.T) {
+	setup := newBoard(t, `[{"id":"abc","name":"Photos","endpoint":"SERVER/","region":"eu-west-1","bucket":"photos","profile":"lab","path_style":true}]`)
+	bucket, err := setup.board.Bucket("bucket-abc")
+	testkit.NewCheck(t).NoError(err)
+	testkit.NewCheck(t).Equal("photos", bucket.Bucket)
+	view, found := setup.board.Matching(setup.server.URL, "photos")
+	testkit.NewCheck(t).True(found && view.Id == "bucket-abc")
+	_, found = setup.board.Matching(setup.server.URL, "films")
+	testkit.NewCheck(t).True(!found && setup.board.HasProfile("lab") && !setup.board.HasProfile("none"))
+}

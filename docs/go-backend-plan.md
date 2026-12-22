@@ -57,10 +57,10 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
   forwarding hop keeps such a caller from the admin rule, but the edge must
   refuse or keep such headers before Go replaces the Rust server. Reported
   to the KYCKR team on 2026-12-21.
-- A caller who is not signed in gets 401 from Go, but with KYCKR's own text
-  body, not Wharf's `{"message":"sign in first"}`. KYCKR documents error
-  shapes for `NotSignedIn` and `RoleMissing`, but `kyckr test` (f7fe8dc4)
-  does not know those types yet. The handler comes back when it does.
+- A caller who is not signed in gets 401 with `{"message":"sign in first"}`,
+  and a person on an admin route gets 403 with `{"message":"only an admin can
+  do this"}`, as in Rust. `WharfErrorHandler` shapes KYCKR's `NotSignedIn`
+  and `RoleMissing` for every route since G6d1.
 - G2d: a `Bearer wharf_...` key in `Authorization` is checked against
   `admin.key` next to `server.json` before any address rule, as in the Rust
   server: the right key is the admin from any address, a wrong one is nobody
@@ -120,9 +120,6 @@ except:
 - A rename that only changes letter case (`b.txt` to `B.txt`) works in Go.
   The Rust server refuses it on NFS, because it compares resolved names;
   Go compares the files themselves.
-- Emptying the trash answers 200 with `null` instead of 204, because a Go
-  route that returns only an error answers 200 (asked of KYCKR). The page
-  only checks for success.
 - Names are compared without Unicode normalization when shares make way
   (Go has no normalization in its standard library), so a share whose name
   differs only in composed and decomposed accents is kept.
@@ -173,14 +170,10 @@ default limits are left). Every other field of `server.json` is kept. A
 live run against the Rust server on an NFS drive gave the same answers and
 the same `server.json`, except:
 
-- Both routes answer 200 with `null` instead of 204 (KYCKR request 6).
 - An access other than the two above answers 422 with a JSON message; the
   Rust server answers 422 with a plain-text parse error.
 - `server.json` is written with mode 0600 and the keys in sorted order.
   The Rust server writes mode 0644 in its own field order.
-- A caller who is not signed in gets KYCKR's plain-text 401 "Sign in to
-  call this route." on every `@SignedIn` route; the Rust server answers
-  `{"message":"sign in first"}` (KYCKR request 7).
 
 ## Buckets
 
@@ -221,10 +214,6 @@ and the same `connected_buckets`. The differences:
   refuses a host list that names it.
 - Add answers 200 with the bucket (Rust 201), and "Check again" answers the host list instead of the
   buckets. The page reads none of these bodies.
-- A person gets KYCKR's 403 on add, remove and "Check again", and a caller
-  who is not signed in gets KYCKR's plain-text 401. Error handlers for
-  `NotSignedIn` and `RoleMissing` work under `kyckr serve`, but `kyckr test`
-  cannot compile them yet (KYCKR request 8).
 
 G6c2 adds `/items`, `/text` and `/file` for places that start with `bucket-`
 (admin only). `remote.ObjectStore` lists a folder (up to 50,000 items over all
@@ -232,6 +221,43 @@ pages), reads a size and opens an object, whole or in part. Object bytes are
 never held in memory; the 30-second limit covers only the wait for the first
 answer. `BucketPrivacy` hides the top folder `Vaults` of a bucket that a
 mirror uses, in any letter case.
+
+## Mirrors
+
+G6d1 ports the mirror list and its settings: `GET` and `POST /api/mirrors`,
+`DELETE /{id}`, `POST /{id}/sync`, `/allow-deletes`, `/use-drive` and
+`/pause`, and the live list `GET /api/mirrors/watch`. The checks before a
+mirror is made are the Rust ones, in the same order and with the same
+messages: the drive is shared and connected, the profile has keys, the bucket
+answers, no other mirror uses the drive (or a folder inside or around it) or
+the bucket, and the bucket is empty or carries this drive's mark. The mark is
+the file `.wharf-drive` on the drive and in the bucket. `pairs.json` has the
+Rust format, so both servers read the same file.
+
+Go requests run in separate processes, so nothing is kept in memory:
+
+- A pair's state is in `server-mirrors/pairs/<id>/status.json`. A mirror
+  without that file shows "starting".
+- "Sync now", "allow deletes" and "use this drive" leave an empty file
+  `wanted-<wish>` in the pair's folder. The sync worker (G6d2) takes it.
+- `pairs.json` changes under a file lock in the local temp folder.
+
+The live list is a streamed answer (KYCKR ADR 0159), not a `@StreamRoute`:
+the page listens for events named `mirrors`, and KYCKR's own streams have no
+event names. It sends the list when it changes and a heartbeat every 15
+seconds. Each open page holds one handler process, which ends at most 15
+seconds after the page closes.
+
+A live run against the Rust server gave the same answers, `pairs.json` and
+marks, except:
+
+- Nothing is copied yet: a mirror stays at "starting" until G6d2. Do not
+  switch production to Go before that.
+- Add answers 200 (Rust 201). The page reads only the body.
+- A request body with a missing or wrong field answers 400 with KYCKR's text;
+  the Rust server answers 422 with a plain-text parse error.
+- Go does not read a drive's volume id, so `volume_id` keeps the value the
+  file has. Network drives have none.
 
 ## Jobs
 
@@ -262,7 +288,9 @@ the file names in the title, so the list must be filtered by owner
 | G6b Person jobs | The job list, cancel and clear (`/api/jobs`), with copy and move (G5b) as the first jobs | Needs KYCKR (owner jobs) |
 | G6c1 Connected buckets | The bucket list, settings, add, remove and "Check again" (`/api/buckets`), account buckets from the AWS profiles every 60 seconds, and an S3 client in the Go standard library | Done, with the notes under Buckets |
 | G6c2 Bucket files | Browsing, opening and reading files inside a bucket; every file answer is now streamed by Go | Done, with the notes under Downloads and Buckets |
-| G6d Mirrors | The mirror routes and the sync work as admin `@Job` and `@Schedule` workers | |
+| G6d1 Mirror list | The mirror list, its settings and the live list (`/api/mirrors`) | Done, with the notes under Mirrors |
+| G6d2 Mirror sync | The copy work: the plan, the uploads, the delete guard and the finder for a moved drive, as a `@Schedule` worker | |
+| G6d3 Restore | `POST /api/mirrors/{id}/restore` | |
 | G7 Watch | Folder changes as streams that reconnect | |
 | G8 Zip | Zip and archive downloads, after KYCKR streams bodies | Needs KYCKR |
 | G9 S3 | The S3 server, after KYCKR has a second port or a prefix | Needs KYCKR |

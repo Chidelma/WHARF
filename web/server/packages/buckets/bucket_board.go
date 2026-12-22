@@ -258,13 +258,13 @@ func (BucketBoard) sortKey(host HostEntry) string {
 }
 
 func (board BucketBoard) checkedNow(bucket settings.ConnectedBucket) error {
-	store := board.storeOf(bucket)
+	store := board.StoreOf(bucket)
 	found, err := store.BucketState()
 	err = board.createdWhenMissing(store, found, err)
 	return board.refused(board.forgiven(Endpoint{bucket.Endpoint}, err))
 }
 
-func (board BucketBoard) storeOf(bucket settings.ConnectedBucket) remote.Store {
+func (board BucketBoard) StoreOf(bucket settings.ConnectedBucket) remote.Store {
 	return remote.NewStore(remote.Place{Endpoint: bucket.Endpoint, Region: bucket.Region, Bucket: bucket.Bucket}, board.aws.KeyOf(bucket.Profile))
 }
 
@@ -288,6 +288,26 @@ func (BucketBoard) refused(err error) error {
 		return problem.Messages{}.StorageRefused(RemoteSentence{}.Of(err))
 	}
 	return nil
+}
+
+func (board BucketBoard) Bucket(place string) (settings.ConnectedBucket, error) {
+	bucket, _, err := board.find(place)
+	return bucket, err
+}
+
+func (board BucketBoard) HasProfile(profile string) bool {
+	return board.aws.HasProfile(profile)
+}
+
+func (board BucketBoard) Matching(endpoint string, bucket string) (BucketView, bool) {
+	views := board.Views()
+	index := slices.IndexFunc(views, func(view BucketView) bool {
+		return Endpoint{view.Endpoint}.Plain() == Endpoint{endpoint}.Plain() && view.Bucket == bucket
+	})
+	if index < 0 {
+		return BucketView{}, false
+	}
+	return views[index], true
 }
 
 func (board BucketBoard) find(place string) (settings.ConnectedBucket, bool, error) {

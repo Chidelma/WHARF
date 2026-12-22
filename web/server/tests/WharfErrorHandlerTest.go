@@ -40,3 +40,11 @@ func (test *WharfErrorHandlerTest) TestStorageRefusedKeepsTheMessage() {
 	answer := (&WharfErrorHandler{}).StorageRefused(&problem.BadGateway{Message: "far away"})
 	Assert.Equals("far away", answer.Message)
 }
+
+func (test *WharfErrorHandlerTest) TestNoVisitorIsAskedToSignIn() {
+	Assert.Equals("sign in first", (&WharfErrorHandler{}).NoVisitor(&NotSignedIn{}).Message)
+}
+
+func (test *WharfErrorHandlerTest) TestNoAdminIsToldSo() {
+	Assert.Equals("only an admin can do this", (&WharfErrorHandler{}).NoAdmin(&RoleMissing{}).Message)
+}

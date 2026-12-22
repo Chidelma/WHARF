@@ -68,7 +68,7 @@ func (files BucketFiles) open(id string, path string) (remote.ObjectStore, Bucke
 		return remote.ObjectStore{}, BucketPrivacy{}, err
 	}
 	privacy := BucketPrivacy{mirror: drives.LoadMirrorPairs(files.board.found.Folder).UseBucket(bucket.Endpoint, bucket.Bucket)}
-	return files.board.storeOf(bucket).Objects(), privacy, privacy.Check(path)
+	return files.board.StoreOf(bucket).Objects(), privacy, privacy.Check(path)
 }
 
 func (files BucketFiles) file(id string, path string) (remote.ObjectStore, uint64, error) {

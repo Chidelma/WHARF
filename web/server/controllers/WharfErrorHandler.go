@@ -50,3 +50,13 @@ func (handler *WharfErrorHandler) NotAllowed(failure *problem.BadRequest) ErrorM
 func (handler *WharfErrorHandler) CannotOpen(failure *problem.Unopened) ErrorMessage {
 	return ErrorMessage{Message: failure.Message}
 }
+
+// @HandlesError
+func (handler *WharfErrorHandler) NoVisitor(failure *NotSignedIn) ErrorMessage {
+	return ErrorMessage{Message: problem.Messages{}.SignInFirst().Error()}
+}
+
+// @HandlesError
+func (handler *WharfErrorHandler) NoAdmin(failure *RoleMissing) ErrorMessage {
+	return ErrorMessage{Message: problem.Messages{}.AdminOnly().Error()}
+}

@@ -48,6 +48,12 @@
 - The Go back end shares and unshares a whole network drive for the admin,
   and refuses to unshare a drive that a mirror uses, as the Rust server
   does (G6a).
+- The Go back end lists, adds, removes and pauses mirrors, keeps "sync now",
+  "allow deletes" and "use this drive" for the sync worker, and streams the
+  live list (G6d1). It writes the same `pairs.json` and drive marks as the
+  Rust server. The copy work comes in G6d2.
+- A caller who is not signed in, and a person on an admin route, now get
+  Wharf's own JSON message from the Go back end, as in Rust.
 - The Go back end shows and changes how items are shared, one item or many
   at once, as the Rust server does (G5c). An empty item path now answers
   "this path is not allowed", as in Rust.

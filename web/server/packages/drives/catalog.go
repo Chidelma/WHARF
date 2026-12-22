@@ -144,6 +144,21 @@ func (catalog Catalog) openCheck(path string) error {
 	return nil
 }
 
+func (catalog Catalog) IdOf(path string) string {
+	return MirrorPairs{}.idOf(path, catalog.settings.SharedDrives)
+}
+
+func (catalog Catalog) NameOf(path string) string {
+	key := catalog.IdOf(path)
+	index := slices.IndexFunc(catalog.settings.SharedDrives, func(drive settings.SharedDrive) bool {
+		return DriveKey{}.Of(drive.Path) == key
+	})
+	if index < 0 {
+		return path
+	}
+	return filepath.Base(catalog.settings.SharedDrives[index].Path)
+}
+
 func (catalog Catalog) SharedDrives() []settings.SharedDrive {
 	return catalog.settings.SharedDrives
 }
