@@ -1,5 +1,6 @@
 import (
 	"net/http"
+	"time"
 
 	"wharf/drives"
 	"wharf/places"
@@ -62,6 +63,21 @@ func (controller *DrivesController) GetFile(
 		return nil, err
 	}
 	return found.Spots().File(controller.visitorOf(identity), id, request.URL.Query().Get("path"), preview.WantedFile{}.From(request))
+}
+
+// @GetRoute("/{id}/watch")
+func (controller *DrivesController) GetWatch(
+	// @FromIdentity
+	identity Identity,
+	// @FromPath
+	id string,
+	// @FromQuery
+	path *string) (*http.Response, error) {
+	feed, err := places.NewFolderNews(places.FromEnvironment, controller.pathOf(path)).Feed(controller.visitorOf(identity), id, time.Sleep)
+	if err != nil {
+		return nil, err
+	}
+	return feed.Answer(), nil
 }
 
 func (controller *DrivesController) views(found []drives.DriveView) []DriveView {

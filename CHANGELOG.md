@@ -92,6 +92,9 @@
   name clashes (ask, replace, keep both, skip) with the same answers as the Rust
   server. The file size limit for people is kept. A handler may now run for up
   to 300 seconds.
+- Live folder changes in the Go back end: an open folder reloads within about a
+  second, also when another computer changed the network drive or somebody
+  shared an item.
 
 ### Choose many items
 

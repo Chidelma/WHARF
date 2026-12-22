@@ -88,3 +88,19 @@ func (test *DrivesControllerTest) TestAFileWithoutSettingsFails() {
 func (test *DrivesControllerTest) fileRequest() *http.Request {
 	return &http.Request{Method: "GET", Header: http.Header{}, URL: &url.URL{RawQuery: "path=a.txt"}}
 }
+
+func (test *DrivesControllerTest) TestAWatchOfAnUnknownDriveIsNotShared() {
+	os.Setenv("WHARF_CONFIG", test.settingsFile())
+	_, err := (&DrivesController{}).GetWatch(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", nil)
+	os.Unsetenv("WHARF_CONFIG")
+	var missing *problem.NotFound
+	Assert.IsTrue(errors.As(err, &missing))
+}
+
+func (test *DrivesControllerTest) TestAWatchOfABucketStaysOpen() {
+	os.Setenv("WHARF_CONFIG", test.settingsFile())
+	answer, err := (&DrivesController{}).GetWatch(Identity{User: "admin", Roles: []string{"Admin"}}, "bucket-x", nil)
+	os.Unsetenv("WHARF_CONFIG")
+	Assert.IsTrue(err == nil)
+	Assert.Equals("text/event-stream", answer.Header.Get("Content-Type"))
+}

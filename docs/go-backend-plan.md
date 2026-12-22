@@ -159,6 +159,33 @@ except:
 - An upload does not show in the job list yet. That comes with G6b.
 - An unknown answer to a name clash gets Wharf's own message with status 400.
 
+## Folder changes
+
+G7 ports `GET /api/drives/{id}/watch`, the live events that make an open
+folder reload. It is a streamed answer (ADR 0159), like the live mirror list,
+and both use the same `live.Feed`. KYCKR gives the handler's place back when
+the answer starts, and the stream has no time limit.
+
+The Rust server listens to the file events of the operating system. The Go
+standard library has no such listener, so Go compares the folder view (what
+the page would show) once a second. When a look takes longer, the pause is 20
+times as long, up to 15 seconds. A live run of 14 checks on an NFS share gave
+the same status codes and events. A change showed after about half a second
+(Rust: at once). The differences:
+
+- Go also sees changes that another computer makes on a network drive, new
+  shares in the shared list, and a drive that goes away or comes back.
+- A part file of an upload that is still running is not a change.
+- When a person loses the right to a folder, the page gets one `changed` event
+  and its reload is refused. The Rust server ends the stream instead.
+
+Archives and buckets stay quiet, as in Rust: only the heartbeat every 15
+seconds.
+
+Each open stream keeps one handler process of about 13 MB. In a test, 40 open
+streams did not slow other requests, and closed streams stopped within 11
+seconds.
+
 ## Sharing
 
 G5c ports the four routes that read and change how a person's items are
@@ -338,7 +365,7 @@ job today, so G6d2b waits for a schedule that starts a job (KYCKR request 10).
 | G6d2a Mirror copy work | The plan, the uploads, the delete guard, the finder for a moved drive and one turn for one mirror | Done, with the notes under Mirrors |
 | G6d2b Mirror runner | What starts the turns without a person: after a start, every 5 minutes, on a wish, and when a drive comes back | Needs KYCKR (a schedule that starts a job) |
 | G6d3 Restore | `POST /api/mirrors/{id}/restore` | |
-| G7 Watch | Folder changes as streams that reconnect | |
+| G7 Watch | Live folder changes (`GET /watch`) | Done, with the notes under Folder changes |
 | G8 Zip | Zip and archive downloads, after KYCKR streams bodies | Needs KYCKR |
 | G9 S3 | The S3 server, after KYCKR has a second port or a prefix | Needs KYCKR |
 | G10 Switch | Production moves from the Rust server to KYCKR. The image then builds `kyckr` too, and the Dockerfile's KWYCKR pin (still 1915353 for the Rust-served page) moves to the gates' pin | Needs the owner's yes |

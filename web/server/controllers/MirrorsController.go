@@ -22,8 +22,7 @@ func (controller *MirrorsController) GetWatch(
 	// @FromIdentity
 	identity Identity) (*http.Response, error) {
 	news := mirrors.NewMirrorNews(controller.newsFor(places.Visitor{Roles: identity.Roles}), time.Sleep)
-	headers := http.Header{"Content-Type": {"text/event-stream"}, "Cache-Control": {"no-cache"}}
-	return &http.Response{StatusCode: http.StatusOK, Header: headers, Body: news, ContentLength: -1}, nil
+	return news.Answer(), nil
 }
 
 // @PostRoute
