@@ -101,6 +101,8 @@
 - Restoring a mirror to a new, empty drive in the Go back end. It goes on after
   a stop, and it notices when the new drive is unplugged. Like the other mirror
   work, it starts by itself only after slice G6d2b.
+- Downloading a folder or several items as one zip, and downloading a file
+  from inside a zip or tar, in the Go back end.
 
 ### Choose many items
 

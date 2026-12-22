@@ -102,8 +102,15 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
   - A PDF gets the rule `frame-ancestors 'self'`. Without a rule of its own,
     KWYCKR adds one that blocks the page's PDF preview.
   - A refused range (416) has a short text body; the Rust one is empty.
-  - A file inside an archive cannot be downloaded yet (422 with a message;
-    G8).
+- `GET` and `POST /api/drives/{id}/zip` and files inside a zip or tar (G8)
+  answer as Rust does, with the same names, contents and times in the zip and
+  the same byte ranges. The vaults stay out of the admin's zip. The `POST`
+  form from another site is refused by KYCKR (403, with KYCKR's text).
+- A download is checked before it starts: a locked file in the chosen archive
+  folder gives a refusal, not a broken download.
+- Where Go differs from Rust: a zip of one of Wharf's own names answers 404,
+  and a zip of a single file inside an archive answers "this is not a folder"
+  (Rust sends a broken download).
 
 ## Changes
 
@@ -380,7 +387,7 @@ job today, so G6d2b waits for a schedule that starts a job (KYCKR request 10).
 | G6d2b Mirror runner | What starts the turns without a person: after a start, every 5 minutes, on a wish, and when a drive comes back | Needs KYCKR (a schedule that starts a job) |
 | G6d3 Restore | `POST /api/mirrors/{id}/restore`, the download and the switch to the new drive | Done, with the notes under Mirrors; it runs when G6d2b starts the turns |
 | G7 Watch | Live folder changes (`GET /watch`) | Done, with the notes under Folder changes |
-| G8 Zip | Zip and archive downloads, after KYCKR streams bodies | Needs KYCKR |
+| G8 Zip | Zip downloads of folders, chosen items and archive folders, and files inside a zip or tar | Done, with the notes under Downloads |
 | G9 S3 | The S3 server, after KYCKR has a second port or a prefix | Needs KYCKR |
 | G10 Switch | Production moves from the Rust server to KYCKR. The image then builds `kyckr` too, and the Dockerfile's KWYCKR pin (still 1915353 for the Rust-served page) moves to the gates' pin | Needs the owner's yes |
 

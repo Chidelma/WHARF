@@ -79,7 +79,7 @@ func (Files) textOf(location Location) (preview.TextView, error) {
 
 func (Files) answerOf(location Location, wanted preview.WantedFile) (*http.Response, error) {
 	if location.InArchive {
-		return nil, problem.Messages{}.NotInArchivesYet()
+		return ArchiveFile{}.Answer(location.Place, wanted)
 	}
 	return preview.FileAnswer{}.Of(location.Real, wanted)
 }

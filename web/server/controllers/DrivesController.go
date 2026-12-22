@@ -62,7 +62,35 @@ func (controller *DrivesController) GetFile(
 	if err != nil {
 		return nil, err
 	}
-	return found.Spots().File(controller.visitorOf(identity), id, request.URL.Query().Get("path"), preview.WantedFile{}.From(request))
+	return found.Spots().File(controller.visitorOf(identity), id, request.URL.Query().Get(controller.pathName()), preview.WantedFile{}.From(request))
+}
+
+// @GetRoute("/{id}/zip")
+func (controller *DrivesController) GetZip(
+	// @FromIdentity
+	identity Identity,
+	// @FromPath
+	id string,
+	request *http.Request) (*http.Response, error) {
+	found, err := places.FromEnvironment()
+	if err != nil {
+		return nil, err
+	}
+	return found.Zipping().Folder(controller.visitorOf(identity), id, request.URL.Query().Get(controller.pathName()))
+}
+
+// @PostRoute("/{id}/zip")
+func (controller *DrivesController) PostZip(
+	// @FromIdentity
+	identity Identity,
+	// @FromPath
+	id string,
+	request *http.Request) (*http.Response, error) {
+	found, err := places.FromEnvironment()
+	if err != nil {
+		return nil, err
+	}
+	return found.Zipping().Many(controller.visitorOf(identity), id, request.PostFormValue(controller.pathName()), request.PostFormValue("names"))
 }
 
 // @GetRoute("/{id}/watch")
@@ -78,6 +106,10 @@ func (controller *DrivesController) GetWatch(
 		return nil, err
 	}
 	return feed.Answer(), nil
+}
+
+func (DrivesController) pathName() string {
+	return "path"
 }
 
 func (controller *DrivesController) views(found []drives.DriveView) []DriveView {

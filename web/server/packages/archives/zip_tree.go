@@ -3,7 +3,9 @@ package archives
 import (
 	"archive/zip"
 	"errors"
+	"io"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"wharf/problem"
@@ -37,6 +39,59 @@ func (tree ZipTree) Read(path string, position int, wanted uint64) ([]byte, erro
 	}
 	defer reader.Close()
 	return tree.readFile(reader.File[position], wanted)
+}
+
+func (tree ZipTree) CheckOpen(path string, members []ArchiveMember) error {
+	reader, err := tree.open(path)
+	if err != nil {
+		return err
+	}
+	defer reader.Close()
+	return tree.checkLocks(reader.File, members)
+}
+
+func (tree ZipTree) Each(path string, members []ArchiveMember, visit func(ArchiveMember, io.Reader) error) error {
+	reader, err := tree.open(path)
+	if err != nil {
+		return err
+	}
+	defer reader.Close()
+	return tree.visitAll(reader.File, members, visit)
+}
+
+func (tree ZipTree) checkLocks(files []*zip.File, members []ArchiveMember) error {
+	locked := slices.ContainsFunc(members, func(member ArchiveMember) bool {
+		return !member.Entry.Folder && files[member.Position].Flags&tree.encryptedFlag() != 0
+	})
+	if locked {
+		return problem.Messages{}.Locked()
+	}
+	return nil
+}
+
+func (tree ZipTree) visitAll(files []*zip.File, members []ArchiveMember, visit func(ArchiveMember, io.Reader) error) error {
+	for _, member := range members {
+		if err := tree.visitOne(files, member, visit); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (tree ZipTree) visitOne(files []*zip.File, member ArchiveMember, visit func(ArchiveMember, io.Reader) error) error {
+	if member.Entry.Folder {
+		return visit(member, nil)
+	}
+	return tree.visitFile(files[member.Position], member, visit)
+}
+
+func (ZipTree) visitFile(file *zip.File, member ArchiveMember, visit func(ArchiveMember, io.Reader) error) error {
+	opened, err := file.Open()
+	if err != nil {
+		return ArchiveFailure{}.Of(err)
+	}
+	defer opened.Close()
+	return visit(member, opened)
 }
 
 func (ZipTree) encryptedFlag() uint16 {

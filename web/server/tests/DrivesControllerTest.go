@@ -104,3 +104,31 @@ func (test *DrivesControllerTest) TestAWatchOfABucketStaysOpen() {
 	Assert.IsTrue(err == nil)
 	Assert.Equals("text/event-stream", answer.Header.Get("Content-Type"))
 }
+
+func (test *DrivesControllerTest) TestAZipDownloadNeedsASharedDrive() {
+	os.Setenv("WHARF_CONFIG", test.settingsFile())
+	request := &http.Request{URL: &url.URL{RawQuery: "path=Docs"}}
+	_, err := (&DrivesController{}).GetZip(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", request)
+	os.Unsetenv("WHARF_CONFIG")
+	var missing *problem.NotFound
+	Assert.IsTrue(errors.As(err, &missing))
+	Assert.Equals("this drive is not shared", missing.Message)
+}
+
+func (test *DrivesControllerTest) TestAZipOfNothingIsRefused() {
+	os.Setenv("WHARF_CONFIG", test.settingsFile())
+	request := &http.Request{Method: "POST", URL: &url.URL{}, PostForm: url.Values{}}
+	_, err := (&DrivesController{}).PostZip(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", request)
+	os.Unsetenv("WHARF_CONFIG")
+	var bad *problem.BadRequest
+	Assert.IsTrue(errors.As(err, &bad))
+}
+
+func (test *DrivesControllerTest) TestZipDownloadsWithoutSettingsFail() {
+	os.Setenv("WHARF_CONFIG", "/nowhere/server.json")
+	request := &http.Request{URL: &url.URL{}, PostForm: url.Values{}}
+	_, one := (&DrivesController{}).GetZip(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", request)
+	_, many := (&DrivesController{}).PostZip(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", request)
+	os.Unsetenv("WHARF_CONFIG")
+	Assert.IsTrue(one != nil && many != nil)
+}

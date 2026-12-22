@@ -63,8 +63,12 @@ func (Messages) EndsEarly() error {
 	return &Unopened{Message: "this file cannot be opened: the file inside ends too early"}
 }
 
-func (Messages) NotInArchivesYet() error {
-	return &Unopened{Message: "this file cannot be opened: files inside an archive cannot be downloaded from the Go back end yet"}
+func (Messages) OneAtATime() error {
+	return &Unopened{Message: "Download the items of an archive one at a time"}
+}
+
+func (Messages) TooManyForZip() error {
+	return &Unopened{Message: "Choose at most 10000 items for one zip"}
 }
 
 func (Messages) TooManyItems() error {

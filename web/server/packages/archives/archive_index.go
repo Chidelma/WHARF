@@ -51,6 +51,29 @@ func (index *ArchiveIndex) List(folder string) ([]TreeEntry, error) {
 	return index.children(folder), nil
 }
 
+func (index *ArchiveIndex) File(path string) (ArchiveMember, error) {
+	entry, position, err := index.FileAt(path)
+	return ArchiveMember{Path: entry.Name, Inner: path, Entry: entry, Position: position}, err
+}
+
+func (index *ArchiveIndex) Members(folder string) ([]ArchiveMember, error) {
+	err := index.checkFolder(folder)
+	if err != nil {
+		return nil, err
+	}
+	return index.below(folder, ""), nil
+}
+
+func (index *ArchiveIndex) below(folder string, prefix string) []ArchiveMember {
+	members := []ArchiveMember{}
+	for _, path := range index.folders[folder] {
+		entry := index.entries[path]
+		member := ArchiveMember{Path: prefix + entry.Name, Inner: path, Entry: entry, Position: index.positions[path]}
+		members = append(append(members, member), index.below(path, member.Path+"/")...)
+	}
+	return members
+}
+
 func (index *ArchiveIndex) Find(path string) (TreeEntry, error) {
 	return index.found(path)
 }

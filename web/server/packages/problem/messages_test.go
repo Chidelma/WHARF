@@ -86,5 +86,6 @@ func TestFileMessagesHaveTheirKinds(t *testing.T) {
 	testkit.NewCheck(t).True(errors.As(messages.Locked(), &refused))
 	testkit.NewCheck(t).True(errors.As(messages.OpenFirst(), &refused))
 	testkit.NewCheck(t).True(errors.As(messages.EndsEarly(), &unopened))
-	testkit.NewCheck(t).True(errors.As(messages.NotInArchivesYet(), &unopened))
+	testkit.NewCheck(t).True(errors.As(messages.OneAtATime(), &unopened))
+	testkit.NewCheck(t).True(errors.As(messages.TooManyForZip(), &unopened))
 }

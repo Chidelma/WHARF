@@ -32,7 +32,7 @@ func (FolderReader) fileKind() string {
 }
 
 func (reader FolderReader) Read(root string, path string) (FolderView, error) {
-	folder, err := reader.realFolder(root, path)
+	folder, err := reader.RealFolder(root, path)
 	if err != nil {
 		return FolderView{}, err
 	}
@@ -43,7 +43,7 @@ func (reader FolderReader) Read(root string, path string) (FolderView, error) {
 	return reader.viewOf(path, reader.sorted(reader.items(folder, entries))), nil
 }
 
-func (reader FolderReader) realFolder(root string, path string) (string, error) {
+func (reader FolderReader) RealFolder(root string, path string) (string, error) {
 	folder, err := reader.RealItem(root, path)
 	if err != nil {
 		return "", err

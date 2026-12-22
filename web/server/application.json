@@ -1,6 +1,7 @@
 {
   "server": {
     "port": 15840,
+    "maxbody": 2097152,
     "proxies": ["127.0.0.1", "::1"],
     "environment": ["WHARF_*", "AWS_SHARED_CREDENTIALS_FILE", "AWS_CONFIG_FILE"]
   },

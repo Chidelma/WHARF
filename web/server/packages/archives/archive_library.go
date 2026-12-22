@@ -1,5 +1,7 @@
 package archives
 
+import "io"
+
 type ArchiveLibrary struct{}
 
 func (ArchiveLibrary) mostEntries() int {
@@ -30,6 +32,45 @@ func (library ArchiveLibrary) Read(file string, inner string, limit uint64) ([]b
 	}
 	data, err := library.read(file, kind, position, min(entry.SizeBytes, limit))
 	return data, entry.SizeBytes, err
+}
+
+func (library ArchiveLibrary) File(file string, inner string) (ArchiveMember, error) {
+	index, err := library.index(file, ArchiveKind{}.Of(file))
+	if err != nil {
+		return ArchiveMember{}, err
+	}
+	member, err := index.File(inner)
+	if err != nil {
+		return ArchiveMember{}, err
+	}
+	return member, library.checkOpen(file, []ArchiveMember{member})
+}
+
+func (library ArchiveLibrary) Members(file string, folder string) ([]ArchiveMember, error) {
+	index, err := library.index(file, ArchiveKind{}.Of(file))
+	if err != nil {
+		return nil, err
+	}
+	members, err := index.Members(folder)
+	if err != nil {
+		return nil, err
+	}
+	return members, library.checkOpen(file, members)
+}
+
+func (library ArchiveLibrary) Each(file string, members []ArchiveMember, visit func(ArchiveMember, io.Reader) error) error {
+	kind := ArchiveKind{}.Of(file)
+	if kind == (ArchiveKind{}).Zip() {
+		return NewZipTree(library.mostEntries()).Each(file, members, visit)
+	}
+	return NewTarTree(library.mostEntries()).Each(file, kind, members, visit)
+}
+
+func (library ArchiveLibrary) checkOpen(file string, members []ArchiveMember) error {
+	if (ArchiveKind{}).Of(file) != (ArchiveKind{}).Zip() {
+		return nil
+	}
+	return NewZipTree(library.mostEntries()).CheckOpen(file, members)
 }
 
 func (library ArchiveLibrary) read(file string, kind string, position int, wanted uint64) ([]byte, error) {

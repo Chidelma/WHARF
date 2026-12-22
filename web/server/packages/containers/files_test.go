@@ -44,11 +44,6 @@ func TestAPlainFileIsSent(t *testing.T) {
 	testkit.NewCheck(t).True(response.StatusCode == 200)
 }
 
-func TestAFileInsideAZipCannotBeSentYet(t *testing.T) {
-	_, err := containers.Files{}.Answer(spot(fileDrive(t), "", "Photos/trip.zip/notes.txt"), preview.WantedFile{})
-	testkit.NewCheck(t).Equal("this file cannot be opened: files inside an archive cannot be downloaded from the Go back end yet", err.Error())
-}
-
 func TestAFolderIsNotAFile(t *testing.T) {
 	_, err := containers.Files{}.Answer(spot(fileDrive(t), "", "Docs"), preview.WantedFile{})
 	testkit.NewCheck(t).Equal("this is not a file", err.Error())

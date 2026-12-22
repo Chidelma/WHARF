@@ -45,6 +45,65 @@ func (tree TarTree) Read(path string, kind string, position int, wanted uint64) 
 	return tree.readAt(tar.NewReader(source), position, wanted)
 }
 
+func (tree TarTree) Each(path string, kind string, members []ArchiveMember, visit func(ArchiveMember, io.Reader) error) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return ArchiveFailure{}.Of(err)
+	}
+	defer file.Close()
+	source, err := tree.source(bufio.NewReader(file), kind)
+	if err != nil {
+		return ArchiveFailure{}.Of(err)
+	}
+	if err := tree.visitFolders(members, visit); err != nil {
+		return err
+	}
+	return tree.visitFiles(tar.NewReader(source), tree.filesByPosition(members), visit)
+}
+
+func (TarTree) visitFolders(members []ArchiveMember, visit func(ArchiveMember, io.Reader) error) error {
+	for _, member := range members {
+		if !member.Entry.Folder {
+			continue
+		}
+		if err := visit(member, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (TarTree) filesByPosition(members []ArchiveMember) map[int]ArchiveMember {
+	files := map[int]ArchiveMember{}
+	for _, member := range members {
+		if !member.Entry.Folder {
+			files[member.Position] = member
+		}
+	}
+	return files
+}
+
+func (tree TarTree) visitFiles(reader *tar.Reader, wanted map[int]ArchiveMember, visit func(ArchiveMember, io.Reader) error) error {
+	for position := 0; len(wanted) > 0; position++ {
+		if _, err := reader.Next(); err != nil {
+			return ArchiveFailure{}.Of(err)
+		}
+		if err := tree.visitWanted(reader, position, wanted, visit); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (TarTree) visitWanted(reader io.Reader, position int, wanted map[int]ArchiveMember, visit func(ArchiveMember, io.Reader) error) error {
+	member, found := wanted[position]
+	if !found {
+		return nil
+	}
+	delete(wanted, position)
+	return visit(member, reader)
+}
+
 func (TarTree) readAt(reader *tar.Reader, position int, wanted uint64) ([]byte, error) {
 	for range position + 1 {
 		_, err := reader.Next()
