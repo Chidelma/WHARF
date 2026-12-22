@@ -62,7 +62,7 @@ the client and appends the peer to `X-Forwarded-For`. So in Go:
 | G7 Watch | Folder changes as streams that reconnect | |
 | G8 Zip | Zip and archive downloads, after KYCKR streams bodies | Needs KYCKR |
 | G9 S3 | The S3 server, after KYCKR has a second port or a prefix | Needs KYCKR |
-| G10 Switch | Production moves from the Rust server to KYCKR | Needs the owner's yes |
+| G10 Switch | Production moves from the Rust server to KYCKR. The image then builds `kyckr` too, and the Dockerfile's KWYCKR pin (still 1915353 for the Rust-served page) moves to the gates' pin | Needs the owner's yes |
 
 The KYCKR features that G8, G9 and parts of G6 and G7 need are listed in the
 request sent to the KYCKR team on 2026-12-21.
