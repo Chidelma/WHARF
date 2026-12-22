@@ -13,6 +13,11 @@
   back. Before, a file that failed was missing on the new drive, and the next
   copy moved its backup to `.wharf-deleted/` in the bucket (kept for 30 days).
 
+### Go back end: search and recent files
+
+- The Go back end now answers search on a drive and the recent files, with the
+  same rules and limits as the Rust server.
+
 ### Go back end: app keys
 
 - The Go back end now answers `/api/settings/apps`: security groups, their

@@ -374,14 +374,37 @@ Differences from the Rust server:
 - The Rust server refuses to start when a drive is open for people and also
   holds a security group. Go does not check this at the start.
 
+## Search and recent
+
+G13 ports `GET /api/drives/{id}/search` and `GET /api/recent` with the Rust
+rules and limits: the same walk order and filters, at most 1000 hits, 500,000
+items and 30 seconds for a search, and the 50 newest files from at most
+200,000 items in 5 seconds for recent. Recent leaves out hidden files, links
+are not followed, disk images are not opened, and the admin never sees the
+vaults. A live run of 39 checks against the Rust server on an NFS share gave
+the same events and lists, except:
+
+- A wrong search number, and recent without `drive`, answer 400 with a JSON
+  message. The Rust server answers 400 with a plain-text parse error.
+- While one folder read takes over 15 seconds, Go sends no heartbeat. The
+  Rust server does.
+
 ## Jobs
 
-Person jobs (G6b) can start now: since KYCKR 14e5179 (ADR 0164) a job has an
-owner, a title and a failure text, a `@SignedIn` route lists and stops only
-the caller's own jobs, and `@ClearsJobs` clears finished ones. So each person
-can see only their own copy and move jobs. The mirror copies need a KYCKR job too, because a schedule
-run is cut after 300 seconds at most. But only a person's request can start a
-job today, so G6d2b waits for a schedule that starts a job (KYCKR request 10).
+Person jobs (G6b) wait for KYCKR. A probe on KYCKR 14e5179 (ADR 0164) showed
+that a Go job has an owner, a title and a failure text, that a `@SignedIn`
+route lists and stops only the caller's own jobs, and that `@ClearsJobs`
+clears finished ones. Two things are missing:
+
+- A Go route that starts a job cannot refuse the request (request 13): it
+  must return the job's input and nothing else, so it cannot answer 409 for a
+  name clash.
+- A Go job cannot see that it was stopped (request 14): it is killed after 5
+  seconds and cannot remove its part file.
+
+The mirror copies need a KYCKR job too, because a schedule run is cut after
+300 seconds at most. But only a person's request can start a job today, so
+G6d2b waits for a schedule that starts a job (KYCKR request 10).
 
 ## Slices
 
@@ -397,10 +420,10 @@ job today, so G6d2b waits for a schedule that starts a job (KYCKR request 10).
 | G3 Downloads | Text previews and files | Done, with the limits under Downloads |
 | G4 Uploads | Uploads through `@FromBodyFile` | Done, with the notes under Uploads |
 | G5a Changes | New folder, rename, trash, trash list, restore and empty trash, with shares kept in step | Done, with the notes under Changes |
-| G5b Copy and move | Copy and move between folders and drives (a job) | |
+| G5b Copy and move | Copy and move between folders and drives (a job) | Needs KYCKR (request 13) |
 | G5c Share settings | How items are shared: `GET` and `POST /sharing`, `/sharing/look` and `/sharing/many` | Done, with the notes under Sharing |
 | G6a Drive sharing | Sharing and unsharing a whole network drive (`POST` and `DELETE /share`), with the mirror check | Done, with the notes under Drive sharing |
-| G6b Person jobs | The job list, cancel and clear (`/api/jobs`), with copy and move (G5b) as the first jobs | Ready |
+| G6b Person jobs | The job list, cancel and clear (`/api/jobs`), with copy and move (G5b) as the first jobs | Needs KYCKR (request 13) |
 | G6c1 Connected buckets | The bucket list, settings, add, remove and "Check again" (`/api/buckets`), account buckets from the AWS profiles every 60 seconds, and an S3 client in the Go standard library | Done, with the notes under Buckets |
 | G6c2 Bucket files | Browsing, opening and reading files inside a bucket; every file answer is now streamed by Go | Done, with the notes under Downloads and Buckets |
 | G6d1 Mirror list | The mirror list, its settings and the live list (`/api/mirrors`) | Done, with the notes under Mirrors |
@@ -414,7 +437,7 @@ job today, so G6d2b waits for a schedule that starts a job (KYCKR request 10).
 | G9c S3 writing | `PUT`, copy, delete, delete many and multipart uploads | |
 | G11 People settings | The settings page for people (`/api/settings`, drives open for people, limits, admins and removing a person) | |
 | G12 Network folders | Network folders on the settings page (`/api/settings/network`) | |
-| G13 Search and recent | Search on a drive (`/search`) and the recent files (`/api/recent`) | |
+| G13 Search and recent | Search on a drive (`/search`) and the recent files (`/api/recent`) | Done, with the notes under Search and recent |
 | G10 Switch | Production moves from the Rust server to KYCKR. The image then builds `kyckr` too, and the Dockerfile's KWYCKR pin (still 1915353 for the Rust-served page) moves to the gates' pin | Needs the owner's yes |
 
 The KYCKR features that G8, G9 and parts of G6 and G7 need are listed in the

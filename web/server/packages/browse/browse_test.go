@@ -187,3 +187,10 @@ func TestItemsAreSortedFoldersFirst(t *testing.T) {
 	sorted := browse.FolderReader{}.Sorted([]browse.ItemView{{Name: "b", Kind: "file"}, {Name: "A", Kind: "folder"}})
 	testkit.NewCheck(t).Equal("A", sorted[0].Name)
 }
+
+func TestAnEntryIsViewedByItsDetails(t *testing.T) {
+	info, err := os.Stat(driveFolder(t))
+	testkit.NewCheck(t).NoError(err)
+	items := browse.FolderReader{}.ViewOfEntry("here", info)
+	testkit.NewCheck(t).True(len(items) == 1 && items[0].Kind == "folder")
+}

@@ -132,3 +132,25 @@ func (test *DrivesControllerTest) TestZipDownloadsWithoutSettingsFail() {
 	os.Unsetenv("WHARF_CONFIG")
 	Assert.IsTrue(one != nil && many != nil)
 }
+
+func (test *DrivesControllerTest) TestASearchWithABadNumberIsRefused() {
+	os.Setenv("WHARF_CONFIG", test.settingsFile())
+	request := &http.Request{URL: &url.URL{RawQuery: "query=plan&after=-1"}}
+	_, err := (&DrivesController{}).GetSearch(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", request)
+	os.Unsetenv("WHARF_CONFIG")
+	var bad *problem.BadRequest
+	Assert.IsTrue(errors.As(err, &bad))
+}
+
+func (test *DrivesControllerTest) TestASearchOfAnUnknownDriveIsNotShared() {
+	os.Setenv("WHARF_CONFIG", test.settingsFile())
+	_, err := (&DrivesController{}).GetSearch(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", test.fileRequest())
+	os.Unsetenv("WHARF_CONFIG")
+	var missing *problem.NotFound
+	Assert.IsTrue(errors.As(err, &missing))
+}
+
+func (test *DrivesControllerTest) TestASearchWithoutSettingsFails() {
+	_, err := (&DrivesController{}).GetSearch(Identity{User: "admin", Roles: []string{"Admin"}}, "0123456789abcdef", test.fileRequest())
+	Assert.IsTrue(err != nil)
+}

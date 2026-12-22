@@ -18,7 +18,7 @@ func (DiskImage) bands() string {
 }
 
 func (images DiskImage) Holds(path string) bool {
-	return slices.ContainsFunc(images.ancestors(path), images.isBundle)
+	return slices.ContainsFunc(images.ancestors(path), images.IsBundle)
 }
 
 func (DiskImage) ancestors(path string) []string {
@@ -29,7 +29,7 @@ func (DiskImage) ancestors(path string) []string {
 	return found
 }
 
-func (images DiskImage) isBundle(folder string) bool {
+func (images DiskImage) IsBundle(folder string) bool {
 	info, err := os.Stat(filepath.Join(folder, images.bands()))
 	return strings.HasSuffix(strings.ToLower(filepath.Base(folder)), images.ending()) && err == nil && info.IsDir()
 }

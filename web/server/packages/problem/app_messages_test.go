@@ -19,6 +19,7 @@ func TestAppMessagesHaveTheirKinds(t *testing.T) {
 	check := testkit.NewCheck(t)
 	check.True(errors.As(messages.BadAppName(), &bad))
 	check.True(errors.As(messages.NegativeBytes(), &unopened))
+	check.True(errors.As(messages.BadSearchNumber(), &bad))
 	check.True(errors.As(messages.BadPrefix(), &bad))
 	check.True(errors.As(messages.BadAddress("x"), &bad))
 	check.True(errors.As(messages.NoSuchApp(), &missing))

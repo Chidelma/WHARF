@@ -108,6 +108,20 @@ func (controller *DrivesController) GetWatch(
 	return feed.Answer(), nil
 }
 
+// @GetRoute("/{id}/search")
+func (controller *DrivesController) GetSearch(
+	// @FromIdentity
+	identity Identity,
+	// @FromPath
+	id string,
+	request *http.Request) (*http.Response, error) {
+	found, err := places.FromEnvironment()
+	if err != nil {
+		return nil, err
+	}
+	return found.Searching().Search(controller.visitorOf(identity), id, request.URL.Query())
+}
+
 func (DrivesController) pathName() string {
 	return "path"
 }

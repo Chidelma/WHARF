@@ -152,6 +152,10 @@ func (reader FolderReader) itemView(name string, kind string, info fs.FileInfo) 
 	}
 }
 
+func (reader FolderReader) ViewOfEntry(name string, info fs.FileInfo) []ItemView {
+	return reader.viewOfInfo(name, info)
+}
+
 func (reader FolderReader) View(path string, items []ItemView) FolderView {
 	return reader.viewOf(path, reader.sorted(items))
 }

@@ -213,3 +213,7 @@ func (Messages) FileTooLarge(size string, limit string) error {
 func (Messages) OneVersion() error {
 	return &Forbidden{Message: "A second copy cannot be kept next to a shared file. Choose Replace, or put the copy in My files"}
 }
+
+func (Messages) BadSearchNumber() error {
+	return &BadRequest{Message: "a search number must be 0 or more"}
+}

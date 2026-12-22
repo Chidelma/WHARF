@@ -27,21 +27,42 @@ func (SharedItems) editLevel() string {
 func (items SharedItems) List(drivePath string, driveKey string, visitor string) browse.FolderView {
 	key := accounts.AccountName{}.Key(visitor)
 	view := browse.FolderView{Items: []browse.ItemView{}, ReadOnly: true, Shares: map[string]browse.ShareMark{}}
-	for _, share := range items.shares.SharedWith(key, driveKey) {
-		items.add(&view, share, drivePath, key)
-	}
+	items.addAll(&view, items.Found(drivePath, driveKey, visitor), key)
 	view.Items = browse.FolderReader{}.Sorted(view.Items)
 	return view
 }
 
-func (items SharedItems) add(view *browse.FolderView, share Share, drivePath string, key string) {
-	owner, found := items.accounts.Find(share.Place.Owner)
-	listed := browse.FolderReader{}.Item(share.Label, items.target(drivePath, owner.Name, share))
-	if !found || len(listed) == 0 {
-		return
+func (items SharedItems) Found(drivePath string, driveKey string, visitor string) []SharedItem {
+	return items.readAll(drivePath, items.shares.SharedWith(accounts.AccountName{}.Key(visitor), driveKey))
+}
+
+func (items SharedItems) readAll(drivePath string, shares []Share) []SharedItem {
+	found := []SharedItem{}
+	for _, share := range shares {
+		found = append(found, items.read(drivePath, share)...)
 	}
-	view.Items = append(view.Items, listed...)
-	view.Shares[share.Label] = browse.ShareMark{Owner: owner.Name, Level: share.LevelFor(key), Everyone: share.ForEveryone()}
+	return found
+}
+
+func (items SharedItems) addAll(view *browse.FolderView, found []SharedItem, key string) {
+	for _, item := range found {
+		items.add(view, item, key)
+	}
+}
+
+func (items SharedItems) read(drivePath string, share Share) []SharedItem {
+	owner, found := items.accounts.Find(share.Place.Owner)
+	target := items.target(drivePath, owner.Name, share)
+	listed := browse.FolderReader{}.Item(share.Label, target)
+	if !found || len(listed) == 0 {
+		return nil
+	}
+	return []SharedItem{{Path: target, Item: listed[0], Owner: owner.Name, Share: share}}
+}
+
+func (SharedItems) add(view *browse.FolderView, found SharedItem, key string) {
+	view.Items = append(view.Items, found.Item)
+	view.Shares[found.Share.Label] = browse.ShareMark{Owner: found.Owner, Level: found.Share.LevelFor(key), Everyone: found.Share.ForEveryone()}
 }
 
 func (SharedItems) target(drivePath string, owner string, share Share) string {
