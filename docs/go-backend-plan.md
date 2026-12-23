@@ -327,9 +327,9 @@ marks, except:
   before every delete. When only the bucket's tag changed, the content is
   compared before anything is sent again.
 - A drive that lost its mark is shown as missing. The Rust server can also
-  know a drive by its volume id and then offers "use this drive". Network
-  drives have no volume id, so this is a small follow-up after G2c2. Until
-  then the wish only starts a turn.
+  know a drive by its volume id and then offers "use this drive". Only shared
+  network drives can be mirrored, and they have no volume id, so the Go back
+  end does not read volume ids. The wish only starts a turn.
 - `POST /{id}/restore` (G6d3) checks the new drive as Rust does (shared,
   writable, empty, not part of another mirror) and leaves the wish
   `wanted-restore.json`. The next turn copies the bucket to the drive and then
@@ -575,5 +575,3 @@ builds Go handlers with cgo when `handlers.go.cgo` is set in
   Without it the client address and `X-Forwarded-Proto` are lost, so the
   cookie would not be marked for HTTPS only.
 
-Mirrors can now ask for "use this drive" (G8). That needs an id for each
-volume, which the Go back end does not have yet. It is a small follow-up.
