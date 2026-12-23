@@ -56,9 +56,13 @@ func (Notes) parsed(data []byte) NoteRecord {
 }
 
 func (notes Notes) shelved(path string) []byte {
+	data, _ := os.ReadFile(notes.shelfPath(path))
+	return data
+}
+
+func (notes Notes) shelfPath(path string) string {
 	inside := strings.TrimPrefix(strings.TrimPrefix(path, notes.root), string(filepath.Separator))
 	digest := sha256.Sum256([]byte(inside))
 	name := hex.EncodeToString(digest[:])
-	data, _ := os.ReadFile(filepath.Join(notes.root, ".wharf", "notes", name[:notes.groupLetters()], name))
-	return data
+	return filepath.Join(notes.root, ".wharf", "notes", name[:notes.groupLetters()], name)
 }

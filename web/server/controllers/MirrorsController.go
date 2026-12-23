@@ -17,7 +17,7 @@ func (controller *MirrorsController) GetMirrors() (MirrorList, error) {
 }
 
 // @GetRoute("/watch")
-// @SignedIn
+// @Allow(Person, Admin)
 func (controller *MirrorsController) GetWatch(
 	// @FromIdentity
 	identity Identity) (*http.Response, error) {

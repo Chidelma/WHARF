@@ -8,7 +8,7 @@ type BucketReader struct {
 
 func (BucketReader) unsupported() []string {
 	return []string{
-		"uploads", "accelerate", "acl", "analytics", "cors", "encryption", "intelligent-tiering", "inventory",
+		"accelerate", "acl", "analytics", "cors", "encryption", "intelligent-tiering", "inventory",
 		"lifecycle", "logging", "metrics", "notification", "object-lock", "ownershipControls", "policy",
 		"publicAccessBlock", "replication", "requestPayment", "tagging", "website", "versions", "versioning",
 	}
@@ -19,12 +19,23 @@ func NewBucketReader(place Place) BucketReader {
 }
 
 func (reader BucketReader) Read(request *http.Request) (*http.Response, error) {
-	values := QueryReader{}.Values(request.URL.RawQuery)
+	return reader.route(request.Method, QueryReader{}.Values(request.URL.RawQuery))
+}
+
+func (reader BucketReader) route(method string, values map[string]string) (*http.Response, error) {
+	_, uploads := values["uploads"]
+	if uploads {
+		return NewUploadLists(reader.place).Uploads(values["prefix"])
+	}
+	return reader.plain(method, values)
+}
+
+func (reader BucketReader) plain(method string, values map[string]string) (*http.Response, error) {
 	err := Subresources{}.Check(values, reader.unsupported())
 	if err != nil {
 		return nil, err
 	}
-	return reader.choose(request.Method, values)
+	return reader.choose(method, values)
 }
 
 func (reader BucketReader) choose(method string, values map[string]string) (*http.Response, error) {

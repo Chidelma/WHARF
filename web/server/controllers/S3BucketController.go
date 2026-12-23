@@ -22,6 +22,30 @@ func (controller *S3BucketController) HeadBucket(
 	return s3.OpenGateway().Bucket(request)
 }
 
+// @PutRoute
+// @Allow(S3Key)
+func (controller *S3BucketController) PutBucket(
+	// @FromPath
+	bucket string, request *http.Request) *http.Response {
+	return s3.OpenGateway().WriteBucket(request)
+}
+
+// @PostRoute
+// @Allow(S3Key)
+func (controller *S3BucketController) PostBucket(
+	// @FromPath
+	bucket string, request *http.Request) *http.Response {
+	return s3.OpenGateway().WriteBucket(request)
+}
+
+// @DeleteRoute
+// @Allow(S3Key)
+func (controller *S3BucketController) DeleteBucket(
+	// @FromPath
+	bucket string, request *http.Request) *http.Response {
+	return s3.OpenGateway().WriteBucket(request)
+}
+
 // @GetRoute("/{key...}")
 func (controller *S3BucketController) GetObject(
 	// @FromPath
@@ -38,4 +62,38 @@ func (controller *S3BucketController) HeadObject(
 	// @FromPath
 	key string, request *http.Request) *http.Response {
 	return s3.OpenGateway().Object(request)
+}
+
+// @PutRoute("/{key...}")
+// @Allow(S3Key)
+func (controller *S3BucketController) PutObject(
+	// @FromPath
+	bucket string,
+	// @FromPath
+	key string,
+	// @FromBodyFile
+	body string, request *http.Request) *http.Response {
+	return s3.OpenGateway().Put(request, body)
+}
+
+// @PostRoute("/{key...}")
+// @Allow(S3Key)
+func (controller *S3BucketController) PostObject(
+	// @FromPath
+	bucket string,
+	// @FromPath
+	key string,
+	// @FromBodyFile
+	body string, request *http.Request) *http.Response {
+	return s3.OpenGateway().Post(request, body)
+}
+
+// @DeleteRoute("/{key...}")
+// @Allow(S3Key)
+func (controller *S3BucketController) DeleteObject(
+	// @FromPath
+	bucket string,
+	// @FromPath
+	key string, request *http.Request) *http.Response {
+	return s3.OpenGateway().Delete(request)
 }

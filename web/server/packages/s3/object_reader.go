@@ -14,7 +14,7 @@ type ObjectReader struct {
 }
 
 func (ObjectReader) unsupported() []string {
-	return []string{"uploadId", "acl", "attributes", "legal-hold", "retention", "torrent"}
+	return []string{"acl", "attributes", "legal-hold", "retention", "torrent"}
 }
 
 func NewObjectReader(place Place) ObjectReader {
@@ -22,19 +22,30 @@ func NewObjectReader(place Place) ObjectReader {
 }
 
 func (reader ObjectReader) Read(request *http.Request, key string) (*http.Response, error) {
-	values := QueryReader{}.Values(request.URL.RawQuery)
+	return reader.route(request, key, QueryReader{}.Values(request.URL.RawQuery))
+}
+
+func (reader ObjectReader) route(request *http.Request, key string, values map[string]string) (*http.Response, error) {
+	id, upload := values["uploadId"]
+	if upload {
+		return NewUploadLists(reader.place).Parts(key, id)
+	}
+	return reader.plain(request, key, values)
+}
+
+func (reader ObjectReader) plain(request *http.Request, key string, values map[string]string) (*http.Response, error) {
 	err := Subresources{}.Check(values, reader.unsupported())
 	if err != nil {
 		return nil, err
 	}
-	file, err := reader.file(key)
+	file, err := reader.File(key)
 	if err != nil {
 		return nil, err
 	}
 	return reader.answer(file, request, values)
 }
 
-func (reader ObjectReader) file(key string) (string, error) {
+func (reader ObjectReader) File(key string) (string, error) {
 	err := reader.checkName(key)
 	if err != nil {
 		return "", err

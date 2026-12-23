@@ -1,7 +1,7 @@
 import "wharf/places"
 
 // @RequestRoute("/api/drives")
-// @SignedIn
+// @Allow(Person, Admin)
 type DriveSharingController struct{}
 
 // @PostRoute("/{id}/share")

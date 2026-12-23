@@ -415,6 +415,41 @@ network drive) sent 72 requests to each.
 - KYCKR refuses a key with `%2F`, `//` or a `.` or `..` part before Wharf sees
   it, with a JSON answer. `OPTIONS` is answered by KYCKR, and `PATCH` gets 405.
 
+## S3 writing
+
+G9c adds the writes on the same listener: `PUT` (also folders, keys that end
+with `/`), copy, delete, delete many and uploads in parts, with copying a part
+from another file. `wharf/s3` holds them, and they keep the Rust server's notes,
+upload folders and error texts, so either server can finish what the other
+started.
+
+- **The key is checked before the file is received.** The write routes are
+  `@Allow(S3Key)`. The identity provider checks the signature, the time and the
+  address, and only then does KYCKR take the body. A forged or unsigned upload
+  is refused with no byte read.
+- KYCKR gives the identity step the method `GET` for every request. The real
+  method is in the header `yckr-request-method`, which the step uses for the
+  signature.
+- Every route for a person now says `@Allow(Person, Admin)` instead of
+  `@SignedIn`, so an app key can never reach them. A test fails if a controller
+  says `@SignedIn`.
+- KYCKR keeps the body in a temporary file (`handlers.bodyfile`, up to 1 TiB,
+  2 hours for a call) before Wharf copies it into place. An upload needs twice
+  its size in free disk for a moment, and `folder` is `/var/tmp` now. G10 must
+  choose a folder with room.
+- The space an app uses is kept in `rooms/<app>/` next to `server.json`, with
+  one hold file for each upload that runs.
+
+Differences from the Rust server:
+
+- A wrong signature on a write gets KYCKR's JSON 401, not the 403 XML answer.
+- KYCKR refuses a key with `%2F`, `//` or a `.` or `..` part with JSON 400,
+  also on delete.
+- A copy range past the end of a file is `InvalidArgument`. The Rust server
+  answers `InternalError` (500).
+- Half-written uploads do not count against an app's space. The Rust server
+  counts them.
+
 ## Search and recent
 
 G13 ports `GET /api/drives/{id}/search` and `GET /api/recent` with the Rust
@@ -500,7 +535,7 @@ clears finished ones. Two things are missing:
 | G8 Zip | Zip downloads of folders, chosen items and archive folders, and files inside a zip or tar | Done, with the notes under Downloads |
 | G9a App keys | Security groups and their keys (`/api/settings/apps`) | Done, with the notes under App keys |
 | G9b S3 reading | The S3 server on a second KYCKR listener: signature check, list, `HEAD` and `GET`, and the refused address in the settings report | Done, with the notes under S3 reading; error answers wait for KYCKR (request 16) |
-| G9c S3 writing | `PUT`, copy, delete, delete many and multipart uploads | |
+| G9c S3 writing | `PUT`, copy, delete, delete many and multipart uploads | Done, with the notes under S3 writing; error answers wait for KYCKR (request 16) |
 | G11 People settings | The settings page for people (`/api/settings`, drives open for people, limits, admins and removing a person) | Done, with the notes under People settings |
 | G12 Network setting | The VPN header that names people (`/api/settings/network`), used by the `network` commands | Done, with the notes under Network setting |
 | G13 Search and recent | Search on a drive (`/search`) and the recent files (`/api/recent`) | Done, with the notes under Search and recent |

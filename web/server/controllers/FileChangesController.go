@@ -4,7 +4,7 @@ import (
 )
 
 // @RequestRoute("/api/drives")
-// @SignedIn
+// @Allow(Person, Admin)
 type FileChangesController struct{}
 
 // @PostRoute("/{id}/folders")

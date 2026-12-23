@@ -4,7 +4,7 @@ import (
 )
 
 // @RequestRoute("/api/recent")
-// @SignedIn
+// @Allow(Person, Admin)
 type RecentController struct{}
 
 // @GetRoute

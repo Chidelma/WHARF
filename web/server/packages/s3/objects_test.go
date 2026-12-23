@@ -94,7 +94,7 @@ func TestTheAskedAnswerHeadersAreUsed(t *testing.T) {
 func TestAFileHasNoTags(t *testing.T) {
 	set := newRig(t)
 	set.expect(set.object("/demo/a%20b.txt?tagging"), http.StatusOK, "<TagSet></TagSet>")
-	for _, query := range []string{"uploadId=1", "acl"} {
+	for _, query := range []string{"acl", "torrent"} {
 		set.expect(set.object("/demo/a%20b.txt?"+query), http.StatusNotImplemented, "NotImplemented")
 	}
 }

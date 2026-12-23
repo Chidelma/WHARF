@@ -5,7 +5,7 @@ import (
 )
 
 // @RequestRoute("/api/drives")
-// @SignedIn
+// @Allow(Person, Admin)
 type UploadsController struct{}
 
 // @PostRoute("/{id}/uploads/check")

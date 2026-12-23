@@ -52,6 +52,17 @@ func (signed SignedRequest) Check(secret string, now time.Time) error {
 	return signed.checkTime(now.Truncate(time.Second))
 }
 
+func (signed SignedRequest) Proof(secret string) Proof {
+	return Proof{BodyHash: PayloadKind{}.Hash(signed.claim.Payload), Chunks: signed.chunks(secret)}
+}
+
+func (signed SignedRequest) chunks(secret string) *ChunkSigner {
+	if (PayloadKind{}).HasSignedChunks(signed.claim.Payload) {
+		return NewChunkSigner(NewSigningKey(secret, signed.claim.Scope), signed.claim)
+	}
+	return nil
+}
+
 func (signed SignedRequest) checkSignature(secret string) error {
 	if !NewSigningKey(secret, signed.claim.Scope).Signs(signed.text, signed.claim.Signature) {
 		return Faults{}.BadSignature()

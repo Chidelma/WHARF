@@ -16,7 +16,7 @@ func (provider *WharfIdentityProvider) Identify(request *http.Request) *Identity
 
 func (provider *WharfIdentityProvider) whoOf(request *http.Request) caller.Who {
 	if (s3.SignedMark{}).Present(request) {
-		return caller.Who{}
+		return s3.OpenGateway().KeyHolder(request)
 	}
 	return people.FromRequest(request)
 }

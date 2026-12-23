@@ -23,6 +23,13 @@
   through Wharf, when a drive comes back, on "sync now", and every 5 minutes.
   Restores run too.
 
+### Go back end: S3 writing
+
+- The Go back end now answers S3 writes: upload, copy, delete, delete many and
+  uploads in parts, with the limits of each app. The key is checked before the
+  file is received. Error answers still show as 500 until KYCKR allows answers
+  that are not JSON.
+
 ### Go back end: S3 reading
 
 - The Go back end now answers S3 reads on a second port: list, `HEAD` and

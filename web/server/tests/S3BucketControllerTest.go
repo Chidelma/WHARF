@@ -42,3 +42,33 @@ func (test *S3BucketControllerTest) TestAHeadRequestForAFileNeedsAKey() {
 	response := (&S3BucketController{}).HeadObject("demo", "a.txt", test.asked(http.MethodHead, "/demo/a.txt"))
 	Assert.IsTrue(response.StatusCode == http.StatusForbidden)
 }
+
+func (test *S3BucketControllerTest) TestAWriteToABucketNeedsAKey() {
+	response := (&S3BucketController{}).PutBucket("demo", test.asked(http.MethodPut, "/demo"))
+	Assert.IsTrue(response.StatusCode == http.StatusForbidden)
+}
+
+func (test *S3BucketControllerTest) TestAPostToABucketNeedsAKey() {
+	response := (&S3BucketController{}).PostBucket("demo", test.asked(http.MethodPost, "/demo?delete"))
+	Assert.IsTrue(response.StatusCode == http.StatusForbidden)
+}
+
+func (test *S3BucketControllerTest) TestARemovalOfABucketNeedsAKey() {
+	response := (&S3BucketController{}).DeleteBucket("demo", test.asked(http.MethodDelete, "/demo"))
+	Assert.IsTrue(response.StatusCode == http.StatusForbidden)
+}
+
+func (test *S3BucketControllerTest) TestAnUploadNeedsAKey() {
+	response := (&S3BucketController{}).PutObject("demo", "a.txt", "", test.asked(http.MethodPut, "/demo/a.txt"))
+	Assert.IsTrue(response.StatusCode == http.StatusForbidden)
+}
+
+func (test *S3BucketControllerTest) TestAPostToAFileNeedsAKey() {
+	response := (&S3BucketController{}).PostObject("demo", "a.txt", "", test.asked(http.MethodPost, "/demo/a.txt?uploads"))
+	Assert.IsTrue(response.StatusCode == http.StatusForbidden)
+}
+
+func (test *S3BucketControllerTest) TestARemovalOfAFileNeedsAKey() {
+	response := (&S3BucketController{}).DeleteObject("demo", "a.txt", test.asked(http.MethodDelete, "/demo/a.txt"))
+	Assert.IsTrue(response.StatusCode == http.StatusForbidden)
+}

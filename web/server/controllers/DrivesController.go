@@ -8,7 +8,7 @@ import (
 )
 
 // @RequestRoute("/api/drives")
-// @SignedIn
+// @Allow(Person, Admin)
 type DrivesController struct{}
 
 // @GetRoute

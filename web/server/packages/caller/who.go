@@ -4,6 +4,7 @@ type Who struct {
 	Name    string
 	Admin   bool
 	Problem string
+	Key     bool
 }
 
 func (Who) adminUser() string {
@@ -18,6 +19,10 @@ func (Who) PersonRole() string {
 	return "Person"
 }
 
+func (Who) KeyRole() string {
+	return "S3Key"
+}
+
 func (who Who) Known() bool {
 	return who.Admin || who.Name != ""
 }
@@ -30,8 +35,15 @@ func (who Who) User() string {
 }
 
 func (who Who) Roles() []string {
-	if who.Admin {
-		return []string{who.AdminRole()}
+	return []string{who.role()}
+}
+
+func (who Who) role() string {
+	switch {
+	case who.Admin:
+		return who.AdminRole()
+	case who.Key:
+		return who.KeyRole()
 	}
-	return []string{who.PersonRole()}
+	return who.PersonRole()
 }

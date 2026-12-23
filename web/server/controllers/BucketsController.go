@@ -8,7 +8,7 @@ import (
 type BucketsController struct{}
 
 // @GetRoute
-// @SignedIn
+// @Allow(Person, Admin)
 func (controller *BucketsController) GetBuckets(
 	// @FromIdentity
 	identity Identity) ([]BucketView, error) {
@@ -17,7 +17,7 @@ func (controller *BucketsController) GetBuckets(
 }
 
 // @GetRoute("/settings")
-// @SignedIn
+// @Allow(Person, Admin)
 func (controller *BucketsController) GetSettings(
 	// @FromIdentity
 	identity Identity) (BucketSettings, error) {

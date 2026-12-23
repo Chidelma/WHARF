@@ -82,7 +82,7 @@ func TestHiddenAndMissingFoldersListNothing(t *testing.T) {
 
 func TestOddListRequestsAreRefused(t *testing.T) {
 	set := newRig(t)
-	for _, query := range []string{"delimiter=x", "uploads", "acl", "versions"} {
+	for _, query := range []string{"delimiter=x", "acl", "versions"} {
 		set.expect(set.bucket("/demo?"+query), http.StatusNotImplemented, "<Code>NotImplemented</Code>")
 	}
 	set.expect(set.bucket("/demo?max-keys=abc"), http.StatusBadRequest, "max-keys must be a number.")

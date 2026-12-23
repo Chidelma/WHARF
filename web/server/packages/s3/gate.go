@@ -15,6 +15,7 @@ import (
 )
 
 type Gate struct {
+	settings string
 	catalog  drives.Catalog
 	store    apps.AppStore
 	refusals apps.RefusalBook
@@ -28,6 +29,7 @@ func (Gate) folderMode() fs.FileMode {
 
 func NewGate(found settings.ServerSettings, list volumes.VolumeList, now func() time.Time) Gate {
 	return Gate{
+		settings: found.Folder,
 		catalog:  drives.NewCatalog(found, drives.NewMountCheck(list.MountPaths())),
 		store:    apps.NewAppStore(found.Folder),
 		refusals: apps.NewRefusalBook(found.Folder),
@@ -36,24 +38,38 @@ func NewGate(found settings.ServerSettings, list volumes.VolumeList, now func() 
 	}
 }
 
-func (gate Gate) Open(request *http.Request) (Place, error) {
+func (gate Gate) Open(request *http.Request) (Visit, error) {
+	signed, pass, err := gate.admit(request)
+	if err != nil {
+		return Visit{}, err
+	}
+	place, err := gate.place(pass)
+	return Visit{Place: place, Proof: signed.Proof(pass.SecretKey)}, err
+}
+
+func (gate Gate) Signer(request *http.Request) (apps.Pass, error) {
+	_, pass, err := gate.admit(request)
+	return pass, err
+}
+
+func (gate Gate) admit(request *http.Request) (SignedRequest, apps.Pass, error) {
 	signed, err := ReadSignedRequest(request)
 	if err != nil {
-		return Place{}, err
+		return SignedRequest{}, apps.Pass{}, err
 	}
 	pass, err := gate.pass(signed.AccessKey())
 	if err != nil {
-		return Place{}, err
+		return SignedRequest{}, apps.Pass{}, err
 	}
 	err = signed.Check(pass.SecretKey, gate.now())
 	if err != nil {
-		return Place{}, err
+		return SignedRequest{}, apps.Pass{}, err
 	}
 	err = gate.checkAddress(pass.App, request)
 	if err != nil {
-		return Place{}, err
+		return SignedRequest{}, apps.Pass{}, err
 	}
-	return gate.place(pass)
+	return signed, pass, nil
 }
 
 func (gate Gate) pass(accessKey string) (apps.Pass, error) {
@@ -91,7 +107,14 @@ func (gate Gate) place(pass apps.Pass) (Place, error) {
 	}
 	folder := apps.AppFolder{}.Of(drive.Path, pass.App.Name)
 	err = gate.makeMissing(folder, drive.Writable())
-	return Place{Bucket: pass.App.Name, Folder: folder, Limit: pass.Limit}, err
+	return gate.described(pass, folder, drive), err
+}
+
+func (gate Gate) described(pass apps.Pass, folder string, drive settings.SharedDrive) Place {
+	return Place{
+		Bucket: pass.App.Name, Folder: folder, Limit: pass.Limit, Writable: drive.Writable(),
+		FileBytes: pass.App.FileBytes, SpaceBytes: pass.App.SpaceBytes, Settings: gate.settings,
+	}
 }
 
 func (gate Gate) drive(path string) (settings.SharedDrive, error) {
