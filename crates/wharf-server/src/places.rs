@@ -106,8 +106,8 @@ impl<'a> Places<'a> {
     }
 
     pub fn check_open(&self, id: &str, path: &str) -> Result<(), BrowseError> {
-        let root = self.root_of_drive(id)?;
-        Self::refuse_private(self.is_private(root.as_deref(), path))
+        let guard = self.guard_of_drive(id)?;
+        Self::refuse_private(Self::is_private(guard, path))
     }
 
     pub fn walk_start(&self, id: &str, path: &str) -> Result<WalkStart, BrowseError> {
@@ -131,7 +131,7 @@ impl<'a> Places<'a> {
         self.check_machine()?;
         Self::check_reading(need)?;
         let root = self.catalog.machine().root(drive)?;
-        let private = self.private_folders(&root);
+        let private = self.computer_private_folders(&root);
         Self::check_private(&private, &root, path)?;
         let spot = Spot::on_drive(root, path).with_level(ShareLevel::View);
         Ok(spot.keeping_private(private))
@@ -139,9 +139,16 @@ impl<'a> Places<'a> {
 
     fn private_folders(&self, root: &Path) -> PrivateFolders {
         let drives = self.catalog.connected_drives().into_iter();
-        let mut paths: Vec<PathBuf> = drives.map(|drive| drive.path).collect();
-        paths.push(root.to_path_buf());
-        PrivateFolders::of(&paths).with_system_areas()
+        Self::closed_folders(drives.map(|drive| drive.path).collect(), root)
+    }
+
+    fn computer_private_folders(&self, root: &Path) -> PrivateFolders {
+        Self::closed_folders(self.catalog.vault_drives(), root)
+    }
+
+    fn closed_folders(mut drives: Vec<PathBuf>, root: &Path) -> PrivateFolders {
+        drives.push(root.to_path_buf());
+        PrivateFolders::of(&drives).with_system_areas()
     }
 
     fn check_private(private: &PrivateFolders, root: &Path, path: &str) -> Result<(), BrowseError> {
@@ -155,16 +162,28 @@ impl<'a> Places<'a> {
         }
     }
 
-    fn root_of_drive(&self, id: &str) -> Result<Option<PathBuf>, BrowseError> {
+    fn guard_of_drive(&self, id: &str) -> Result<Option<(PathBuf, PrivateFolders)>, BrowseError> {
         match PlaceId::parse(id) {
-            PlaceId::Drive(drive) => Ok(Some(self.catalog.shared_root(&drive)?)),
-            PlaceId::Machine(drive) => Ok(Some(self.catalog.machine().root(&drive)?)),
+            PlaceId::Drive(drive) => Ok(Some(self.shared_guard(&drive)?)),
+            PlaceId::Machine(drive) => Ok(Some(self.computer_guard(&drive)?)),
             _ => Ok(None),
         }
     }
 
-    fn is_private(&self, root: Option<&Path>, path: &str) -> bool {
-        root.is_some_and(|root| self.private_folders(root).covers(root, path))
+    fn shared_guard(&self, drive: &str) -> Result<(PathBuf, PrivateFolders), BrowseError> {
+        let root = self.catalog.shared_root(drive)?;
+        let private = self.private_folders(&root);
+        Ok((root, private))
+    }
+
+    fn computer_guard(&self, drive: &str) -> Result<(PathBuf, PrivateFolders), BrowseError> {
+        let root = self.catalog.machine().root(drive)?;
+        let private = self.computer_private_folders(&root);
+        Ok((root, private))
+    }
+
+    fn is_private(guard: Option<(PathBuf, PrivateFolders)>, path: &str) -> bool {
+        guard.is_some_and(|(root, private)| private.covers(&root, path))
     }
 
     fn check_machine(&self) -> Result<(), BrowseError> {

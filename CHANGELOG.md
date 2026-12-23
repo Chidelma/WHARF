@@ -10,6 +10,10 @@
   check looked only at the path text. The server now also compares the folder
   itself, and closes `/dev`, `/proc`, `/sys`, `/.vol`, `/.nofollow` and
   `/.resolve` on those drives.
+- The computer's own drives also close the `Vaults` folder of every network
+  drive and of every drive kept for people. Before, they closed it only for
+  drives that were shared and connected, so the vaults of a drive you stopped
+  sharing could be opened.
 - The admin can no longer replace the private Vaults folder of a drive by
   accident. Before, an upload, a copy or a move of an item named `Vaults` to the
   top of the drive, with "Replace", put everyone's vaults in the trash. The

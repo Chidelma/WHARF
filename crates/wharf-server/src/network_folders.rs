@@ -23,6 +23,10 @@ impl NetworkFolders {
         }
     }
 
+    pub fn all(&self) -> Vec<PathBuf> {
+        (self.read)()
+    }
+
     pub fn check(&self, path: &Path) -> Result<(), BrowseError> {
         (self.read)()
             .iter()

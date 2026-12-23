@@ -12,8 +12,8 @@ use tempfile::TempDir;
 use tower::ServiceExt;
 use wharf_accounts::AddressRange;
 use wharf_server::{
-    DriveAccess, DriveCatalog, DriveKey, MachineDrives, MachineLogin, NetworkFolders, ServerConfig,
-    ServerOptions, ServerState, SharedDrive, VolumeSource, WebApp,
+    DriveAccess, DriveCatalog, DriveKey, MachineDrives, MachineLogin, NetworkFolders, PeopleSetup,
+    ServerConfig, ServerOptions, ServerState, SharedDrive, VolumeSource, WebApp,
 };
 use wharf_volumes::Volume;
 
@@ -36,6 +36,12 @@ impl Answer {
     }
 }
 
+#[derive(Default)]
+struct Drives {
+    network: Vec<PathBuf>,
+    people: Vec<PathBuf>,
+}
+
 struct Fixture {
     web: axum::Router,
     shared: TempDir,
@@ -49,15 +55,19 @@ impl Fixture {
     }
 
     fn with_login(login: MachineLogin) -> Self {
-        Self::build(login, None)
+        Self::build(login, None, Drives::default())
     }
 
     #[cfg(target_os = "macos")]
     fn with_disk(disk: &Path) -> Self {
-        Self::build(MachineLogin::fixed(USER, PASSWORD), Some(disk))
+        Self::with_drives(disk, Drives::default())
     }
 
-    fn build(login: MachineLogin, root: Option<&Path>) -> Self {
+    fn with_drives(disk: &Path, drives: Drives) -> Self {
+        Self::build(MachineLogin::fixed(USER, PASSWORD), Some(disk), drives)
+    }
+
+    fn build(login: MachineLogin, root: Option<&Path>, drives: Drives) -> Self {
         let (shared, computer) = (TempDir::new().unwrap(), TempDir::new().unwrap());
         let root = root.unwrap_or(computer.path()).to_path_buf();
         fs::write(computer.path().join("notes.txt"), "on the computer").unwrap();
@@ -67,6 +77,10 @@ impl Fixture {
                 access: DriveAccess::ReadWrite,
             }],
             admin_from: vec![AddressRange::parse("192.168.1.9").unwrap()],
+            people: PeopleSetup {
+                drives: drives.people,
+                ..PeopleSetup::default()
+            },
             ..ServerConfig::default()
         };
         let disk = Volume {
@@ -74,7 +88,8 @@ impl Fixture {
             path: root.clone(),
             space: None,
         };
-        let catalog = DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()]))
+        let network_folders = [std::env::temp_dir()].into_iter().chain(drives.network);
+        let catalog = DriveCatalog::new(config, NetworkFolders::fixed(network_folders.collect()))
             .with_machine(MachineDrives::fixed(vec![disk]));
         let network = Volume {
             name: String::from("Photos"),
@@ -364,4 +379,42 @@ async fn a_vault_cannot_be_reached_by_another_path_of_the_computer() {
     let listing = fixture.get(&cookie, &shown).await;
     assert_eq!(listing.status, StatusCode::OK);
     assert_eq!(listing.body["items"], json!([]));
+}
+
+async fn assert_the_vault_is_closed(fixture: Fixture) {
+    let cookie = fixture.signed_in().await;
+    let closed = fixture.computer_address("items?path=away/Vaults/ada");
+    assert_eq!(
+        fixture.get(&cookie, &closed).await.status,
+        StatusCode::NOT_FOUND
+    );
+    let shown = fixture.computer_address("items?path=away");
+    assert_eq!(fixture.get(&cookie, &shown).await.body["items"], json!([]));
+}
+
+fn disk_with_a_vault() -> (TempDir, PathBuf) {
+    let disk = TempDir::new().unwrap();
+    let away = disk.path().join("away");
+    fs::create_dir_all(away.join("Vaults/ada")).unwrap();
+    (disk, away)
+}
+
+#[tokio::test]
+async fn a_vault_on_a_network_drive_that_is_not_shared_stays_closed() {
+    let (disk, away) = disk_with_a_vault();
+    let drives = Drives {
+        network: vec![away],
+        ..Drives::default()
+    };
+    assert_the_vault_is_closed(Fixture::with_drives(disk.path(), drives)).await;
+}
+
+#[tokio::test]
+async fn a_vault_on_a_drive_kept_for_people_stays_closed() {
+    let (disk, away) = disk_with_a_vault();
+    let drives = Drives {
+        people: vec![away],
+        ..Drives::default()
+    };
+    assert_the_vault_is_closed(Fixture::with_drives(disk.path(), drives)).await;
 }

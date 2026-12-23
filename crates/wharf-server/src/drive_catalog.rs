@@ -173,6 +173,12 @@ impl DriveCatalog {
         drives
     }
 
+    pub fn vault_drives(&self) -> Vec<PathBuf> {
+        let mut drives = self.known_drives();
+        drives.extend(self.folders.all());
+        drives
+    }
+
     pub fn share(&self, volume: &Volume, access: DriveAccess) -> Result<(), BrowseError> {
         let mut drives = self.write();
         let drive = SharedDrive {
