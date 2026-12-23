@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [26.12.04.03] - 2026-12-23
+
+Two security fixes for the private `Vaults` folders, two fixes that keep files
+safe, and choosing many items: download them as one zip, or share them
+together. Update if people sign in with the computer's password.
+
+The Go back end sections below describe work that is not part of this image
+yet.
+
 ### Fixed
 
 - A person signed in with the computer's password can no longer reach the
