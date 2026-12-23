@@ -20,7 +20,7 @@ type mounted struct {
 	paths []string
 }
 
-func (mounts mounted) NetworkMounts() []string {
+func (mounts mounted) Mounts() []string {
 	return mounts.paths
 }
 

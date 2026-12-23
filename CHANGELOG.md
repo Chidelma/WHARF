@@ -27,6 +27,13 @@
   leaves that folder out, and a local check builds the page the way the image
   does.
 
+### Go back end: signing in with the computer's password
+
+- The Go back end now has the computer sign-in and the computer's own drives,
+  read only, on macOS and Linux. It works on Linux, where the Rust server's
+  sign-in never did.
+- An empty password is refused.
+
 ### Go back end: mirrors run by themselves
 
 - Mirrors now copy without anyone asking: when added, after a change made

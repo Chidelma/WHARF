@@ -13,7 +13,7 @@ type fixedMounts struct {
 	paths []string
 }
 
-func (mounts fixedMounts) NetworkMounts() []string {
+func (mounts fixedMounts) Mounts() []string {
 	return mounts.paths
 }
 

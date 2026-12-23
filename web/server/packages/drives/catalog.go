@@ -41,6 +41,14 @@ func (catalog Catalog) ifMounted(drive settings.SharedDrive) []settings.SharedDr
 	return []settings.SharedDrive{drive}
 }
 
+func (catalog Catalog) KnownDrives() []string {
+	known := slices.Clone(catalog.settings.People.Drives)
+	for _, drive := range catalog.settings.SharedDrives {
+		known = append(known, drive.Path)
+	}
+	return known
+}
+
 func (catalog Catalog) VaultFolders() []string {
 	folders := []string{}
 	for _, drive := range catalog.Connected() {

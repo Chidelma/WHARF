@@ -74,6 +74,8 @@ func (writes Writes) notShared(id string) error {
 
 func (writes Writes) route(visitor Visitor, id string, path string) (containers.Spot, error) {
 	switch {
+	case writes.places.Computer().Owns(id):
+		return containers.Spot{}, writes.places.Computer().Refusal(visitor)
 	case writes.IsVault(id):
 		return writes.mine(visitor, strings.TrimPrefix(id, writes.places.minePrefix()), path)
 	case strings.HasPrefix(id, writes.places.sharedPrefix()):

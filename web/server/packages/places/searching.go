@@ -87,7 +87,7 @@ func (searching Searching) folder(visitor Visitor, id string, path string) (sear
 	}
 	real, err := searching.realFolder(spot)
 	folders := []search.StartFolder{{Real: real, Shown: path}}
-	return search.Start{Folders: folders, Private: searching.places.Zipping().private(id)}, err
+	return search.Start{Folders: folders, Private: searching.places.Zipping().private(id, spot.Root)}, err
 }
 
 func (Searching) realFolder(spot containers.Spot) (string, error) {

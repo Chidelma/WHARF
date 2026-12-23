@@ -5,6 +5,7 @@ type Who struct {
 	Admin   bool
 	Problem string
 	Key     bool
+	Machine bool
 }
 
 func (Who) adminUser() string {
@@ -23,6 +24,10 @@ func (Who) KeyRole() string {
 	return "S3Key"
 }
 
+func (Who) MachineRole() string {
+	return "Machine"
+}
+
 func (who Who) Known() bool {
 	return who.Admin || who.Name != ""
 }
@@ -35,7 +40,14 @@ func (who Who) User() string {
 }
 
 func (who Who) Roles() []string {
-	return []string{who.role()}
+	return append([]string{who.role()}, who.computerRoles()...)
+}
+
+func (who Who) computerRoles() []string {
+	if !who.Machine {
+		return []string{}
+	}
+	return []string{who.MachineRole()}
 }
 
 func (who Who) role() string {

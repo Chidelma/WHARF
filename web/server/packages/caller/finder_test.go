@@ -104,3 +104,11 @@ func TestTheProxyAddressIsTheLastHop(t *testing.T) {
 	address := caller.NewFinder(settings.ServerSettings{}).ProxyAddress(request)
 	testkit.NewCheck(t).Equal("100.64.0.2", address.String())
 }
+
+func TestTheSourceAndTheNetworkNameOfAVisit(t *testing.T) {
+	finder := caller.NewFinder(homeSettings())
+	request := requestFrom("127.0.0.1", "127.0.0.1")
+	request.Header.Set("Tailscale-User-Login", "ada@example.com")
+	testkit.NewCheck(t).Equal("127.0.0.1", finder.Source(request))
+	testkit.NewCheck(t).Equal("ada@example.com", finder.NetworkName(request))
+}

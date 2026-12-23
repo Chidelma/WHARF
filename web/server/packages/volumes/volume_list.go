@@ -17,11 +17,11 @@ func SystemVolumes() VolumeList {
 }
 
 func (list VolumeList) MountPaths() []string {
-	return list.mounts.NetworkMounts()
+	return list.mounts.Mounts()
 }
 
 func (list VolumeList) Read() []Volume {
-	paths := list.mounts.NetworkMounts()
+	paths := list.mounts.Mounts()
 	spaces := list.spaces(paths)
 	found := make([]Volume, 0, len(paths))
 	for index, path := range paths {

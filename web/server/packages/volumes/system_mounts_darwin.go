@@ -19,7 +19,7 @@ func (SystemMounts) noWait() int {
 	return 2
 }
 
-func (mounts SystemMounts) NetworkMounts() []string {
+func (mounts SystemMounts) Mounts() []string {
 	found := []string{}
 	for _, mount := range mounts.table() {
 		found = append(found, mounts.networkPath(mount)...)

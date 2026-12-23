@@ -81,6 +81,8 @@ func (spots Spots) Find(visitor Visitor, id string, path string) (containers.Spo
 
 func (spots Spots) route(visitor Visitor, id string, path string) (containers.Spot, error) {
 	switch {
+	case spots.places.Computer().Owns(id):
+		return spots.places.Computer().Spot(visitor, id, path)
 	case strings.HasPrefix(id, spots.places.minePrefix()):
 		return spots.mine(visitor, strings.TrimPrefix(id, spots.places.minePrefix()), path)
 	case strings.HasPrefix(id, spots.places.sharedPrefix()):

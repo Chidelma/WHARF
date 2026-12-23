@@ -2,6 +2,7 @@ package places
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	"wharf/accounts"
@@ -16,11 +17,12 @@ import (
 )
 
 type Places struct {
-	catalog drives.Catalog
-	volumes volumes.VolumeList
-	folder  string
-	file    string
-	buckets buckets.BucketFiles
+	catalog  drives.Catalog
+	computer drives.ComputerDrives
+	volumes  volumes.VolumeList
+	folder   string
+	file     string
+	buckets  buckets.BucketFiles
 }
 
 func (Places) minePrefix() string {
@@ -34,7 +36,13 @@ func (Places) sharedPrefix() string {
 func New(found settings.ServerSettings, list volumes.VolumeList) Places {
 	catalog := drives.NewCatalog(found, drives.NewMountCheck(list.MountPaths()))
 	board := buckets.NewBucketBoard(found, buckets.UsualAwsFiles(), buckets.Endpoint{}.Ports())
-	return Places{buckets: buckets.NewBucketFiles(board), catalog: catalog, volumes: list, folder: found.Folder, file: found.File}
+	computer := drives.NewComputerDrives(volumes.SystemComputerVolumes())
+	return Places{buckets: buckets.NewBucketFiles(board), catalog: catalog, computer: computer, volumes: list, folder: found.Folder, file: found.File}
+}
+
+func (places Places) WithComputer(found volumes.ComputerVolumes) Places {
+	places.computer = drives.NewComputerDrives(found)
+	return places
 }
 
 func FromEnvironment() (Places, error) {
@@ -44,7 +52,7 @@ func FromEnvironment() (Places, error) {
 
 func (places Places) Drives(visitor Visitor) []drives.DriveView {
 	found := places.volumes.Read()
-	return append(places.homes(visitor, found), places.adminDrives(visitor, found)...)
+	return slices.Concat(places.homes(visitor, found), places.adminDrives(visitor, found), places.computerDrives(visitor))
 }
 
 func (places Places) homes(visitor Visitor, found []volumes.Volume) []drives.DriveView {
@@ -52,6 +60,13 @@ func (places Places) homes(visitor Visitor, found []volumes.Volume) []drives.Dri
 		return []drives.DriveView{}
 	}
 	return drives.NewHomePlaces(places.catalog, found).Views(!visitor.IsAdmin())
+}
+
+func (places Places) computerDrives(visitor Visitor) []drives.DriveView {
+	if !visitor.IsMachine() {
+		return []drives.DriveView{}
+	}
+	return places.computer.Views()
 }
 
 func (places Places) adminDrives(visitor Visitor, found []volumes.Volume) []drives.DriveView {
@@ -74,6 +89,8 @@ func (places Places) Items(visitor Visitor, id string, path string) (browse.Fold
 
 func (places Places) itemsOf(visitor Visitor, id string, path string) (browse.FolderView, error) {
 	switch {
+	case places.Computer().Owns(id):
+		return places.Computer().Items(visitor, id, path)
 	case strings.HasPrefix(id, places.minePrefix()):
 		return places.mine(visitor, strings.TrimPrefix(id, places.minePrefix()), path)
 	case strings.HasPrefix(id, places.sharedPrefix()):

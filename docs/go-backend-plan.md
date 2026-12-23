@@ -328,8 +328,8 @@ marks, except:
   compared before anything is sent again.
 - A drive that lost its mark is shown as missing. The Rust server can also
   know a drive by its volume id and then offers "use this drive". Network
-  drives have no volume id, so this comes with the computer's own drives
-  (G2c2). Until then the wish only starts a turn.
+  drives have no volume id, so this is a small follow-up after G2c2. Until
+  then the wish only starts a turn.
 - `POST /{id}/restore` (G6d3) checks the new drive as Rust does (shared,
   writable, empty, not part of another mirror) and leaves the wish
   `wanted-restore.json`. The next turn copies the bucket to the drive and then
@@ -516,7 +516,7 @@ clears finished ones. Two things are missing:
 | G2b1 People | Accounts, a vault on the first visit, My files and Shared places | Done |
 | G2b2 Sharing | The shared list, shared folders and share marks from `shares.json` | Done |
 | G2c1 Archives | Zip, tar, tar.gz and tar.bz2 files as read-only folders, Go standard library only | Done |
-| G2c2 The computer | Signing in on the computer and the computer's own drives | Needs KYCKR |
+| G2c2 The computer | Signing in on the computer and the computer's own drives | Done, with the notes under Computer sign-in |
 | G2d Admin key | The command line's `admin.key` (a `wharf_` bearer key) | Done |
 | G3 Downloads | Text previews and files | Done, with the limits under Downloads |
 | G4 Uploads | Uploads through `@FromBodyFile` | Done, with the notes under Uploads |
@@ -544,9 +544,36 @@ clears finished ones. Two things are missing:
 The KYCKR features that G8, G9 and parts of G6 and G7 need are listed in the
 request sent to the KYCKR team on 2026-12-21.
 
-G2c2 waits for KYCKR (the owner's choice, 2026-12-21). The Rust server checks
-the computer's password through PAM, which Go reaches only through cgo, and
-`kyckr serve` refuses a Go handler that uses cgo (YC2004, tested with
-f7fe8dc4). The fourth KYCKR request asks for cgo or a built-in password
-check. Until then the Go back end answers `can_sign_in: false` and has no
-computer drives.
+### Computer sign-in (G2c2)
+
+G2c2 waited for KYCKR, because Go reaches PAM only through cgo. KYCKR now
+builds Go handlers with cgo when `handlers.go.cgo` is set in
+`server/application.json` (KYCKR ADR 0161, pin 248f4f6bb).
+
+- Go asks PAM with the service `checkpw` on macOS and `login` on Linux. The
+  PAM library is opened while the server runs, so a computer without it only
+  has no sign-in.
+- macOS needs the password set on the PAM handle before the check. Linux-PAM
+  refuses that call and asks the program for the password instead. The code
+  does both. The Rust server stops at the refused call, so **the computer
+  sign-in never worked in the Rust server on Linux**. In Go it works: a
+  throwaway account in an Ubuntu container accepted the right password and
+  refused a wrong one (2026-12-22).
+- A right password on a real Mac account has not been tried. The account
+  service answers inside KYCKR's macOS sandbox, and the trial checked
+  everything that follows a sign-in with a session made for the test.
+- An empty password is always refused. The Rust server accepts it when the
+  account has no password.
+- A session lasts 12 hours. Wrong tries are counted for each client address:
+  after 5, the next ones wait for one minute.
+- The computer's drives are read only. The `Vaults` folder of every network
+  drive, every shared drive, every drive kept for people and the top of each
+  computer drive stays closed, also when macOS reaches it by another path.
+- Windows has no computer sign-in in Go. The Go back end does not build for
+  Windows at all, because it uses Unix file locks.
+- G10 must keep `server.proxies` naming the proxy in front of the server.
+  Without it the client address and `X-Forwarded-Proto` are lost, so the
+  cookie would not be marked for HTTPS only.
+
+Mirrors can now ask for "use this drive" (G8). That needs an id for each
+volume, which the Go back end does not have yet. It is a small follow-up.

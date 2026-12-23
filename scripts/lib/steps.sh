@@ -21,7 +21,7 @@ release_version() {
 }
 
 kwyckr_bin() {
-  echo "${KWYCKR_BIN:-$HOME/Developer/AnvilTargets/kwyckr-builds/3d50a0165cc8a961826d76c524d83d7d2a62f5a1/macos-arm64/kwyckr}"
+  echo "${KWYCKR_BIN:-$HOME/Developer/AnvilTargets/kwyckr-builds/fd27f719342bf40d4a3ce423913f60973abfb8b9/macos-arm64/kwyckr}"
 }
 
 image_kwyckr_bin() {
@@ -41,7 +41,7 @@ bundle_copy() {
 
 web_bundle() {
   local root="$1"
-  printf '%s\n' /dist/ /node_modules/ /.tachyon/ /coverage/ /server/workers/ |
+  printf '%s\n' /dist/ /node_modules/ /.tachyon/ /coverage/ |
     bundle_copy "${root}/web" "$(kwyckr_bin)"
 }
 

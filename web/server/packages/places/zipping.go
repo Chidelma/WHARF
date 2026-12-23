@@ -22,7 +22,7 @@ func (zipping Zipping) Folder(visitor Visitor, id string, path string) (*http.Re
 	if err != nil {
 		return nil, err
 	}
-	return containers.Downloads{}.Zip(spot, zipping.private(id), path)
+	return containers.Downloads{}.Zip(spot, zipping.private(id, spot.Root), path)
 }
 
 func (zipping Zipping) Many(visitor Visitor, id string, folder string, names string) (*http.Response, error) {
@@ -56,15 +56,18 @@ func (zipping Zipping) item(visitor Visitor, id string, folder string, name stri
 	if err != nil {
 		return zips.ZipItem{}, err
 	}
-	return containers.Downloads{}.Item(spot, name, zipping.private(id))
+	return containers.Downloads{}.Item(spot, name, zipping.private(id, spot.Root))
 }
 
 func (Zipping) joined(folder string, name string) string {
 	return strings.TrimPrefix(folder+"/"+name, "/")
 }
 
-func (zipping Zipping) private(id string) browse.PrivateFolders {
-	if zipping.ofAPerson(id) {
+func (zipping Zipping) private(id string, root string) browse.PrivateFolders {
+	switch {
+	case zipping.places.Computer().Owns(id):
+		return zipping.places.Computer().Private(root)
+	case zipping.ofAPerson(id):
 		return browse.NewPrivateFolders(nil)
 	}
 	return browse.NewPrivateFolders(zipping.places.catalog.VaultFolders())

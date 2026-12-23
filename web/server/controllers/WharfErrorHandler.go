@@ -58,6 +58,12 @@ func (handler *WharfErrorHandler) TooBig(failure *problem.TooLarge) ErrorMessage
 }
 
 // @HandlesError
+// @ResponseStatus(429)
+func (handler *WharfErrorHandler) TooOften(failure *problem.TooMany) ErrorMessage {
+	return ErrorMessage{Message: failure.Message}
+}
+
+// @HandlesError
 func (handler *WharfErrorHandler) NoVisitor(failure *NotSignedIn) ErrorMessage {
 	return ErrorMessage{Message: problem.Messages{}.SignInFirst().Error()}
 }

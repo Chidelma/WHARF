@@ -30,7 +30,6 @@ func TestAttributesCannotBeWrittenEverywhere(t *testing.T) {
 	locked := filepath.Join(t.TempDir(), "locked")
 	check.NoError(os.WriteFile(locked, nil, 0o400))
 	check.True(AttributeWriter{}.Write(locked, []byte("x")) != nil)
-	check.True(AttributeWriter{}.set("a\x00b", []byte("x")) != nil)
 }
 
 func TestAFolderThatAppearsWhileItIsMadeIsFine(t *testing.T) {

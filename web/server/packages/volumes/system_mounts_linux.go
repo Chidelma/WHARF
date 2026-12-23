@@ -8,7 +8,7 @@ func (SystemMounts) tablePath() string {
 	return "/proc/self/mounts"
 }
 
-func (mounts SystemMounts) NetworkMounts() []string {
+func (mounts SystemMounts) Mounts() []string {
 	text, _ := os.ReadFile(mounts.tablePath())
 	found := []string{}
 	for _, path := range (LinuxTable{}).NetworkPaths(string(text)) {

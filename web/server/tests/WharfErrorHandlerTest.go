@@ -52,3 +52,7 @@ func (test *WharfErrorHandlerTest) TestNoAdminIsToldSo() {
 func (test *WharfErrorHandlerTest) TestTooBigKeepsTheMessage() {
 	Assert.Equals("too big", (&WharfErrorHandler{}).TooBig(&problem.TooLarge{Message: "too big"}).Message)
 }
+
+func (test *WharfErrorHandlerTest) TestTooOftenKeepsTheMessage() {
+	Assert.Equals("wait", (&WharfErrorHandler{}).TooOften(&problem.TooMany{Message: "wait"}).Message)
+}

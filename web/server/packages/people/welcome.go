@@ -7,6 +7,7 @@ import (
 
 	"wharf/accounts"
 	"wharf/caller"
+	"wharf/computer"
 	"wharf/drives"
 	"wharf/settings"
 	"wharf/visits"
@@ -33,7 +34,7 @@ func FromRequest(request *http.Request) caller.Who {
 	given := caller.BearerKey{}.Read(request)
 	finder := caller.NewFinder(found)
 	welcome.note(given, visits.NewVisitBook(found.Folder), finder, request)
-	return welcome.at(door, given, finder, request)
+	return welcome.at(door, computer.NewSessions(found.Folder, time.Now), finder, request)
 }
 
 func (Welcome) note(given string, book visits.VisitBook, finder caller.Finder, request *http.Request) {
@@ -42,11 +43,19 @@ func (Welcome) note(given string, book visits.VisitBook, finder caller.Finder, r
 	}
 }
 
-func (welcome Welcome) at(door caller.KeyDoor, given string, finder caller.Finder, request *http.Request) caller.Who {
-	if given != "" {
+func (welcome Welcome) at(door caller.KeyDoor, sessions computer.Sessions, finder caller.Finder, request *http.Request) caller.Who {
+	given := caller.BearerKey{}.Read(request)
+	switch {
+	case given != "":
 		return door.Of(given)
+	case sessions.Knows(computer.Cookie{}.Read(request)):
+		return welcome.atComputer(finder.NetworkName(request))
 	}
 	return welcome.Of(finder.Find(request))
+}
+
+func (Welcome) atComputer(name string) caller.Who {
+	return caller.Who{Name: name, Admin: true, Machine: true}
 }
 
 func (Welcome) noVaults() error {
