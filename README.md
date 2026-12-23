@@ -14,10 +14,10 @@ be for people and another one for apps.
 People choose a network drive from a list. On each drive they see two places:
 **My files**, a folder that is only theirs, and **Shared**, the files and
 folders that other people share with them or with everyone. The person who runs
-the server chooses which drives are in the list, and how much room each person
-gets. Your VPN or sign-in service tells Wharf who people are, so there are no
-Wharf accounts and no passwords. Run Wharf behind your VPN or on your
-private network.
+the server chooses which drives are in the list, and how large a file each
+person may upload. Your VPN or sign-in service tells Wharf who people are, so
+there are no Wharf accounts and no passwords. Run Wharf behind your VPN or on
+your private network.
 
 A wharf is a controlled channel between two bodies of water. Wharf is a
 controlled, visible channel between your files and your buckets.
@@ -26,11 +26,19 @@ controlled, visible channel between your files and your buckets.
 
 Wharf is a web server, `wharf-server`. The web page, the S3 API, connected
 buckets and mirrors are built. It runs in a container, on Docker or K3s (see
-**Running in a container**). Each release is on the
-[Releases](https://github.com/Chidelma/WHARF/releases) page, and
-[CHANGELOG.md](CHANGELOG.md) says what is in it. The plan and
-its slices are in [docs/web-plan.md](docs/web-plan.md); the parts are
-described in [docs/architecture.md](docs/architecture.md).
+**Running in a container**). The image is for Linux servers with an x86-64 or
+arm64 processor. The code is also built and tested on macOS and Windows (see
+**Building**). The
+[newest release](https://github.com/Chidelma/WHARF/releases/latest) and all
+others are on the [Releases](https://github.com/Chidelma/WHARF/releases) page,
+and [CHANGELOG.md](CHANGELOG.md) says what is in them. A version is a date:
+year, month, week of the month and day of the week.
+
+A new back end in Go is being written in `web/server`. It is not in the image
+yet; the plan is in [docs/go-backend-plan.md](docs/go-backend-plan.md).
+
+The plan and its slices are in [docs/web-plan.md](docs/web-plan.md); the parts
+are described in [docs/architecture.md](docs/architecture.md).
 
 ## Using Wharf
 
@@ -43,8 +51,8 @@ described in [docs/architecture.md](docs/architecture.md).
    **Share…** (see **Sharing** below). Admins see every network drive in the
    list, with **All files** for the whole drive, and the buckets under
    **Buckets**. The disks inside the server and the disks plugged into it
-   never show. A drive that is not shared has **Share this drive…**, which
-   opens it to the admins (see **Building** below). Shared drives open like folders in
+   show only after the **computer login**, and only for reading. A drive that
+   is not shared has **Share this drive…**, which opens it to the admins (see **Building** below). Shared drives open like folders in
    Finder or File Explorer. Drag files in to upload them, and use the menus to copy, move,
    rename, preview, search and download. Right-click an item, or the empty
    area, for the menu: Open, Open in new tab, Download, New folder, Cut,
@@ -115,7 +123,7 @@ the container:
   "admin_from": ["192.168.1.20"],
   "people": {
     "drives": ["/drives/photos"],
-    "limits": { "file_bytes": 5000000000, "person_bytes": 100000000000 }
+    "limits": { "file_bytes": 5000000000 }
   }
 }
 ```
@@ -191,8 +199,8 @@ gets the same files on every device.
   readable only by the user that runs Wharf. Back it up with `server.json`.
   Files from older versions with passwords still open: their names now come in
   through the VPN, and the passwords are no longer used.
-- The folders of the people are normal folders. Admins can open them, and so
-  can anyone with access to the network drive. They are not encrypted.
+- The folders of the people are normal folders, and they are not encrypted.
+  Anyone who can open the network drive without Wharf can read them.
 
 ### The computer login
 
@@ -377,8 +385,7 @@ To show a bucket that no profile's account lists, connect it by hand:
    aws_secret_access_key = ...
    ```
 
-2. Open the web page from the server itself or from an address in
-   `admin_from`. Choose **+** next to **Buckets**, enter a name,
+2. Open the web page as an admin. Choose **+** next to **Buckets**, enter a name,
    the endpoint, the bucket and the region, pick the AWS profile, and choose
    **Connect**. Wharf checks the keys and creates the bucket if it does not
    exist. When the server has no profiles yet, the form says what to add and
@@ -407,8 +414,7 @@ Notes:
 A mirror keeps a copy of a shared drive in a connected bucket. One drive goes
 to one bucket, and the bucket must be empty the first time.
 
-1. Open the web page from the server itself or from an address in
-   `admin_from`, and connect an empty bucket (see above).
+1. Open the web page as an admin, and connect an empty bucket (see above).
 2. Point at a shared drive in the sidebar and choose its **Mirror to a
    bucket** button (top right of the drive), pick the bucket, and choose
    **Start mirror**. Wharf copies every file, then watches the drive and
@@ -421,7 +427,7 @@ to one bucket, and the bucket must be empty the first time.
 
 Buttons on a mirror:
 
-- **Check now** (the round arrow) runs a check at once. Anyone can use it.
+- **Check now** (the round arrow) runs a check at once.
 - **Pause** and **Resume**, and **Stop the mirror** (the cross). Stopping
   keeps the files on the drive and in the bucket.
 - **Allow the deletes** shows when many files left the drive at once. Wharf
@@ -443,8 +449,7 @@ Notes:
   restore that stops can be started again and goes on where it stopped.
 - A bucket that holds a mirror cannot be disconnected, and Paste into it is
   refused: copy to the drive instead.
-- Only the server itself, or an address in `admin_from`, can start, pause,
-  stop or restore a mirror.
+- Only an admin can start, check, pause, stop or restore a mirror.
 - The mirror uses the bucket's AWS profile. Mirror state lives in
   `server-mirrors/` next to `server.json`.
 
@@ -630,21 +635,32 @@ key, the command line is an admin only from an address in `admin_from`.
 ./scripts/gates.sh
 ```
 
-This runs `cargo fmt`, `cargo clippy`, the tests (`cargo nextest`) and
+This needs Rust 1.97 or newer and [cargo-nextest](https://nexte.st). It runs
+`cargo fmt`, `cargo clippy`, the tests (`cargo nextest`) and
 `cargo doc`. On Windows, `scripts/gates.ps1` runs the same steps.
 
 The web page: `scripts/gates-web.sh` runs its tests and builds it with
 KWYCKR (`KWYCKR_BIN` names the `kwyckr` program). It also builds the page the
 way the container image does, with the KWYCKR that the `Dockerfile` pins
 (`IMAGE_KWYCKR_BIN` names that program). `scripts/web-duvay.sh`
-rebuilds the DuVay files from the pinned commit. To try it:
+rebuilds the DuVay files from the pinned commit.
+
+`scripts/gates-web.sh` builds in a temporary folder and keeps nothing. To try
+the server without a container, let Docker build the page, copy it out, and
+start the server with it:
 
 ```sh
+docker build --target web -t wharf-web .
+docker create --name wharf-web wharf-web
+mkdir -p web/dist
+docker cp wharf-web:/web/dist/web web/dist/web
+docker rm wharf-web
 cargo run -p wharf-server -- --web web/dist/web --listen 127.0.0.1:8080
 ```
 
-The server lists every drive of its machine. To share one, open the page on
-the server itself (or from an address in `admin_from`), click the drive,
+The server lists the network drives of its machine. To share one, open the page
+and sign in with the **computer login** (or come from an address in
+`admin_from`), click the drive,
 choose **Read only** or **Read and write**, and press **Share this drive**.
 It opens at once for the admins.
 The **Sharing** button on a shared drive changes the access or stops
@@ -682,6 +698,12 @@ file, and `--host` adds to `hosts`. The server refuses a public address: use
 a loopback, private network or VPN address (in the container image,
 `WHARF_IN_CONTAINER=1` also allows `0.0.0.0` and `[::]`). `admin_from` is
 described in **Running in a container**; it works the same outside one.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change and which checks
+to run. Report a security problem privately, as [SECURITY.md](SECURITY.md)
+says. [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) says how we treat each other.
 
 ## License
 
