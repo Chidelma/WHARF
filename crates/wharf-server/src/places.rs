@@ -141,7 +141,7 @@ impl<'a> Places<'a> {
         let drives = self.catalog.connected_drives().into_iter();
         let mut paths: Vec<PathBuf> = drives.map(|drive| drive.path).collect();
         paths.push(root.to_path_buf());
-        PrivateFolders::of(&paths)
+        PrivateFolders::of(&paths).with_system_areas()
     }
 
     fn check_private(private: &PrivateFolders, root: &Path, path: &str) -> Result<(), BrowseError> {

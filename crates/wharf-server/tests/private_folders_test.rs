@@ -61,3 +61,44 @@ fn no_drive_covers_nothing() {
     let disk = disk_with_drive();
     assert!(!PrivateFolders::default().covers(disk.path(), "HAVEN/Vaults"));
 }
+
+#[test]
+fn the_system_areas_are_closed_when_asked() {
+    let folders = PrivateFolders::default().with_system_areas();
+    for path in ["dev/zero", ".vol/1/2", ".nofollow/tmp", ".resolve/1/tmp"] {
+        assert!(folders.covers(Path::new("/"), path), "{path}");
+        assert!(folders.hides(&Path::new("/").join(path.split('/').next().unwrap())));
+    }
+}
+
+#[test]
+fn a_folder_of_the_same_name_elsewhere_is_not_hidden() {
+    let disk = disk_with_drive();
+    fs::create_dir_all(disk.path().join("other/Vaults")).unwrap();
+    assert!(!folders(disk.path()).hides(&disk.path().join("other/Vaults")));
+}
+
+#[cfg(target_os = "macos")]
+fn through_the_data_volume(disk: &Path) -> std::path::PathBuf {
+    let real = fs::canonicalize(disk).unwrap();
+    Path::new("/System/Volumes/Data").join(real.strip_prefix("/").unwrap())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_path_through_the_data_volume_is_covered() {
+    let disk = disk_with_drive();
+    let other = through_the_data_volume(disk.path());
+    assert!(other.join("HAVEN/Vaults/ada").is_dir());
+    assert!(folders(disk.path()).covers(&other, "HAVEN/Vaults/ada"));
+    assert!(!folders(disk.path()).covers(&other, "HAVEN/Docs"));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn the_vaults_folder_is_hidden_through_the_data_volume() {
+    let disk = disk_with_drive();
+    let other = through_the_data_volume(disk.path());
+    assert!(folders(disk.path()).hides(&other.join("HAVEN/Vaults")));
+    assert!(!folders(disk.path()).hides(&other.join("HAVEN/Docs")));
+}

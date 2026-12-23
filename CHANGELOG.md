@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- A person signed in with the computer's password can no longer reach the
+  private Vaults folders through the computer's own drives. macOS has other
+  paths to the same folder (for example under `/System/Volumes/Data`), and the
+  check looked only at the path text. The server now also compares the folder
+  itself, and closes `/dev`, `/proc`, `/sys`, `/.vol`, `/.nofollow` and
+  `/.resolve` on those drives.
 - The admin can no longer replace the private Vaults folder of a drive by
   accident. Before, an upload, a copy or a move of an item named `Vaults` to the
   top of the drive, with "Replace", put everyone's vaults in the trash. The

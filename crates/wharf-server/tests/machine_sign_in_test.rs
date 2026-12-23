@@ -1,6 +1,6 @@
 use std::fs;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -40,6 +40,7 @@ struct Fixture {
     web: axum::Router,
     shared: TempDir,
     computer: TempDir,
+    disk: PathBuf,
 }
 
 impl Fixture {
@@ -48,7 +49,17 @@ impl Fixture {
     }
 
     fn with_login(login: MachineLogin) -> Self {
+        Self::build(login, None)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn with_disk(disk: &Path) -> Self {
+        Self::build(MachineLogin::fixed(USER, PASSWORD), Some(disk))
+    }
+
+    fn build(login: MachineLogin, root: Option<&Path>) -> Self {
         let (shared, computer) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+        let root = root.unwrap_or(computer.path()).to_path_buf();
         fs::write(computer.path().join("notes.txt"), "on the computer").unwrap();
         let config = ServerConfig {
             shared_drives: vec![SharedDrive {
@@ -60,7 +71,7 @@ impl Fixture {
         };
         let disk = Volume {
             name: String::from("Computer"),
-            path: computer.path().to_path_buf(),
+            path: root.clone(),
             space: None,
         };
         let catalog = DriveCatalog::new(config, NetworkFolders::fixed(vec![std::env::temp_dir()]))
@@ -83,6 +94,7 @@ impl Fixture {
             web: WebApp::shared_router(&options, Arc::new(state)),
             shared,
             computer,
+            disk: root,
         }
     }
 
@@ -130,10 +142,7 @@ impl Fixture {
     }
 
     fn computer_address(&self, part: &str) -> String {
-        format!(
-            "/api/drives/computer-{}/{part}",
-            DriveKey::of(self.computer.path())
-        )
+        format!("/api/drives/computer-{}/{part}", DriveKey::of(&self.disk))
     }
 }
 
@@ -335,4 +344,24 @@ async fn the_server_itself_is_no_admin_without_the_sign_in() {
         .send(SERVER, "GET", "/api/drives", ("x-test", "1"), Value::Null)
         .await;
     assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
+}
+
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn a_vault_cannot_be_reached_by_another_path_of_the_computer() {
+    let fixture = Fixture::with_disk(Path::new("/"));
+    let vault = fixture.shared.path().join("Vaults/ada");
+    fs::create_dir_all(&vault).unwrap();
+    let real = fs::canonicalize(fixture.shared.path()).unwrap();
+    let other = format!("System/Volumes/Data{}", real.display());
+    let cookie = fixture.signed_in().await;
+    let closed = fixture.computer_address(&format!("items?path={other}/Vaults/ada"));
+    let shown = fixture.computer_address(&format!("items?path={other}"));
+    assert_eq!(
+        fixture.get(&cookie, &closed).await.status,
+        StatusCode::NOT_FOUND
+    );
+    let listing = fixture.get(&cookie, &shown).await;
+    assert_eq!(listing.status, StatusCode::OK);
+    assert_eq!(listing.body["items"], json!([]));
 }
